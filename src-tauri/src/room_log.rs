@@ -207,11 +207,21 @@ fn legacy_path(app: &AppHandle) -> Result<PathBuf, String> {
 /// lines (one seat's connection) holds it open and writes each line whole, in
 /// one call, so lines from two seats do not interleave.
 pub fn open_probe(app: &AppHandle, name: &str) -> Option<std::fs::File> {
+    open_probe_with_write(app, name, false)
+}
+
+/// The activity probe also needs write access to truncate an oversized file.
+pub fn open_activity_probe(app: &AppHandle, name: &str) -> Option<std::fs::File> {
+    open_probe_with_write(app, name, true)
+}
+
+fn open_probe_with_write(app: &AppHandle, name: &str, write: bool) -> Option<std::fs::File> {
     let dir = app.path().app_data_dir().ok()?.join("logs");
     std::fs::create_dir_all(&dir).ok()?;
     std::fs::OpenOptions::new()
         .create(true)
-        .append(true)
+        .append(!write)
+        .write(write)
         .open(dir.join(name))
         .ok()
 }

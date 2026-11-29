@@ -37,6 +37,8 @@ const WATCH: Duration = Duration::from_millis(500);
 const PROBE_EARLY_MAX: usize = 1024;
 /// The probe's file, under the app's `logs` directory.
 const PROBE_FILE: &str = "codex-activity-probe.log";
+#[path = "activity_probe.rs"]
+mod activity_probe;
 /// How long a stopped seat's observer waits for each answer while it leaves
 /// its thread: the interrupt's (the turn has ended), then the unsubscribe's
 /// (#586).
@@ -204,9 +206,8 @@ impl Probe {
             return;
         };
         let line = probe_line(method, status, &self.topic_id, &self.account_id, at);
-        if file.write_all(format!("{line}\n").as_bytes()).is_err() {
-            self.file = None;
-        }
+        // A busy or broken diagnostic must not delay the seat's activity.
+        let _ = activity_probe::append(file, format!("{line}\n").as_bytes());
     }
 
     fn note(&mut self, message: &Value) {
@@ -445,7 +446,7 @@ impl Started {
             reporter: Reporter::new(topic_id, account_id, pty_id),
         };
         let mut probe = Probe {
-            file: crate::room_log::open_probe(app, PROBE_FILE),
+            file: crate::room_log::open_activity_probe(app, PROBE_FILE),
             topic_id: topic_id.to_string(),
             account_id: account_id.to_string(),
         };
