@@ -79,6 +79,13 @@ jobs:
         working-directory: src-tauri
         run: cargo check --target x86_64-pc-windows-gnu
 
+      - name: Test activity probe bounds and process locking
+        run: |
+          rustc --edition 2021 --test --target x86_64-pc-windows-gnu src-tauri/src/activity_probe.rs -o activity-probe-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./activity-probe-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check native Windows large icon lifetime
         run: cargo run --locked --manifest-path scripts/window-icon-check/Cargo.toml
 
