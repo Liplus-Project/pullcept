@@ -18,7 +18,7 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 
 ## 始め方
 
-[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラー（`*-setup.exe` または `.msi`）をダウンロードしてインストールします。リリース版は現在の main より古く、この README で紹介する機能と差がある場合があります。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
+[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラー（`*-setup.exe` または `.msi`）をダウンロードしてインストールします。v0.1.1（2026-10-30 公開）はこの README の main より古く、紹介する機能と差があります。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
 
 ソースから動かす場合は、[Windows での開発](#windows-での開発) を参照してください。
 
