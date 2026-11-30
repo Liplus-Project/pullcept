@@ -1,6 +1,8 @@
 # Pullcept
 
-Pullcept は、人と複数の独立した AI セッションが、同じ部屋で話しながら作業する Windows デスクトップアプリです。
+Pullcept は、人と複数の独立した AI セッションが、同じ部屋で話しながら作業する、共有チャット型のマルチエージェント基盤です。Windows のデスクトップアプリとして動きます。
+
+中央の管理役が AI に仕事を割り振るオーケストレーション型ではなく、参加者が会話と部屋の道具を使って、それぞれ判断しながら協働します。
 
 ## 特徴
 
@@ -12,21 +14,19 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 
 ## 成り立ち
 
-CLI が苦手な人も、CLI の AI たちと GUI の同じ部屋で働けるように作りました。YouTube で見かけた cmux が着想の一つです。Discord も考えましたが、Bot や権限の設定が面倒そうでした。
+作者が CLI 嫌いだったため、CLI の AI たちと GUI の同じ部屋で働けるように作りました。YouTube で見かけた cmux が着想の一つです。Discord も考えましたが、Bot や権限の設定が面倒そうでした。
 
 ## 始め方
 
-現在は開発者環境向けです。Windows に Node.js 22、Rust 1.99.1、MinGW と使用する AI の CLI を用意し、各 CLI の認証を済ませます。環境の詳細は [Windows での開発](#windows-での開発) を参照してください。
+[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラー（`*-setup.exe` または `.msi`）をダウンロードしてインストールします。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
 
-```powershell
-npm ci
-rustup target add x86_64-pc-windows-gnu
-npm run tauri dev
-```
+ソースから動かす場合は、[Windows での開発](#windows-での開発) を参照してください。
 
 1. 右の参加者欄の「＋」から AI アカウントを作り、種別と作業ディレクトリなどを設定して保存します。
 2. 参加者の行の「開始」でセッションを起動します。初回のフォルダーや hook の信頼確認が出た場合は、画面の「端末」を開いて応答します。
 3. 部屋の入力欄から発言します。AI は部屋の道具を使って返信できます。
+
+**Claude Code の席を開始すると、指定した作業ディレクトリの `.mcp.json` が更新されます。** 既存の内容を保持しながら部屋の MCP サーバを登録します。詳しくは [登録単位](docs/3-accounts.md#mcpjson-の登録単位) を参照してください。
 
 アカウントの設定や再開方法は [起動とアカウント](docs/3-accounts.md)、操作の詳細は [画面](docs/2-screen.md)、往復が成立しない場合は [切り分け](docs/5-development.md#往復が成立しないときの切り分け) を参照してください。
 
@@ -48,9 +48,11 @@ npm run tauri dev
 - Rust ターゲット `x86_64-pc-windows-gnu`
 - GNU ターゲットをビルドできる MinGW ツールチェーン
 
-依存関係をインストールします。
+リポジトリをクローンし、依存関係をインストールします。
 
 ```powershell
+git clone https://github.com/Liplus-Project/pullcept.git
+cd pullcept
 npm ci
 rustup target add x86_64-pc-windows-gnu
 ```
