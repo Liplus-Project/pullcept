@@ -110,17 +110,23 @@ MinGW のツールが、空白を含むビルド出力パスを扱えない場�
 ## 主な構成
 
 ```text
-docs/                 要求仕様（設計の source of truth。0-requirements.md が索引）
-sidecar/              部屋の MCP サーバ（Node）
-src/                  チャットルーム UI（TypeScript）
-src-tauri/src/        Tauri、部屋ソケット、PTY、設定・セッション保存の Rust 実装
-crates/mcp-config/    .mcp.json 登録と起動フラグ検査（tauri 非依存、テスト対象）
-crates/room-floor/    同時発話の順序付け（tauri 非依存、テスト対象）
-crates/topic-index/   トピックの保存と索引の照合（tauri 非依存、テスト対象）
-crates/mcp-servers/   アプリ本体が起動する MCP サーバの設定ファイルと欄の読み方（tauri 非依存、テスト対象）
-portable-pty-patch/   Windows 対応を含む portable-pty のローカルパッチ
-scripts/              インストール時に @xterm/addon-webgl へ当てるパッチ（#278）、開発版の再起動（#408）
-.github/workflows/    Windows CI とリリース用 CD
+docs/                   要求仕様（設計の source of truth。0-requirements.md が索引）
+sidecar/                部屋の MCP サーバ（Node）
+src/                    チャットルーム UI（TypeScript）
+src-tauri/src/          Tauri、部屋ソケット、PTY、設定・セッション保存の Rust 実装
+crates/mcp-config/      席の CLI（Claude Code・Codex）の起動設定と hook、状態・利用上限・許可確認の扱い、.mcp.json などへの部屋の登録と起動フラグ検査（tauri 非依存、テスト対象）
+crates/room-floor/      同時発話の順序付け（tauri 非依存、テスト対象）
+crates/topic-index/     トピックの保存と索引の照合（tauri 非依存、テスト対象）
+crates/mcp-servers/     アプリ本体が起動する MCP サーバの設定ファイルと欄の読み方（tauri 非依存、テスト対象）
+crates/account-env/     アカウントごとの環境変数の読み取り・伏せ字表示・DPAPI による暗号化（tauri 非依存、テスト対象）
+crates/character-file/  アカウントのキャラクターファイルの場所と名前の検査、読み書き（tauri 非依存、テスト対象）
+crates/codex-remote/    Codex の共有バックエンドへの席ごとの認証付き中継と制御（tauri 非依存、テスト対象）
+crates/post-link/       投稿内の URL とパスについて、開いてよいかと開き方の判定（tauri 非依存、テスト対象）
+crates/terminal-input/  部屋の投稿を席のターミナルへ打ち込む文面、宛先、保留の判定（tauri 非依存、テスト対象）
+crates/webhook-bridge/  アプリが起動する github-webhook-mcp との通信と、通知の読み取り・届け先の判定（tauri 非依存、テスト対象）
+portable-pty-patch/     Windows 対応を含む portable-pty のローカルパッチ
+scripts/                インストール時に @xterm/addon-webgl へ当てるパッチ（#278）、開発版の再起動（#408）、ライセンス表記の生成、Codex 共有接続のテスト、notify-stop hook の移行、ウィンドウアイコンの検査
+.github/workflows/      Windows CI とリリース用 CD
 ```
 
 ## ライセンス
