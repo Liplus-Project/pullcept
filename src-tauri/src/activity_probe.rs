@@ -26,16 +26,24 @@ pub fn append(file: &mut File, line: &[u8]) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::fs::OpenOptions;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
-    fn path() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("pullcept-probe-{}-{}", std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()))
+    fn temporary_file() -> (std::path::PathBuf, File) {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let path = std::env::temp_dir().join(format!("pullcept-probe-{}-{}",
+                std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+            match OpenOptions::new().create_new(true).write(true).open(&path) {
+                Ok(file) => return (path, file),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("failed to create temporary probe file: {error}"),
+            }
+        }
     }
 
     #[test]
     fn clears_oversized_file_and_preserves_complete_new_line() {
-        let path = path();
-        let mut file = OpenOptions::new().create_new(true).write(true).open(&path).unwrap();
+        let (path, mut file) = temporary_file();
         file.set_len(LIMIT + 1).unwrap();
         append(&mut file, b"new line\n").unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), b"new line\n");
@@ -54,8 +62,7 @@ mod tests {
 
     #[test]
     fn concurrent_processes_keep_complete_lines_and_bound() {
-        let path = path();
-        let file = OpenOptions::new().create_new(true).write(true).open(&path).unwrap();
+        let (path, file) = temporary_file();
         file.set_len(LIMIT + 1).unwrap();
         drop(file);
         let mut children: Vec<_> = (0..4).map(|_| std::process::Command::new(std::env::current_exe().unwrap())
