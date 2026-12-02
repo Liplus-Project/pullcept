@@ -1042,7 +1042,7 @@ pub async fn preview_launch_args(
             .or_else(|| app.path().home_dir().ok()).ok_or("作業フォルダーが見つかりません。")?;
         let previous = env.unwrap_or_default();
         let sealed = if let Some(text) = env_text { crate::config::seal_account_env(text, previous)? } else { previous };
-        let env = account_env::open_all(&sealed).map_err(|_| "環境変数を読めません。")?;
+        let env = crate::config::open_account_env(&sealed).map_err(|_| "環境変数を読めません。")?;
         return tauri::async_runtime::spawn_blocking(move || {
             mcp_config::codex::reject_options(&args)?;
             let effective = mcp_config::codex::effective_cwd(&cwd, &args)?;
@@ -1080,7 +1080,7 @@ pub async fn preview_launch_args(
         .or_else(|| app.path().home_dir().ok()).ok_or("作業フォルダーが見つかりません。")?;
     let previous = env.unwrap_or_default();
     let sealed = if let Some(text) = env_text { crate::config::seal_account_env(text, previous)? } else { previous };
-    let env = account_env::open_all(&sealed).map_err(|_| "環境変数を読めません。")?;
+    let env = crate::config::open_account_env(&sealed).map_err(|_| "環境変数を読めません。")?;
     tauri::async_runtime::spawn_blocking(move || {
         codex_character_args(&app, &command, &args, &cwd, &env, &entry, character.as_deref(), codex_output_style, composed).map(|launch| launch.preview)
     }).await.map_err(|_| "Codex のプレビュー処理を完了できませんでした。".to_string())?
@@ -1166,7 +1166,7 @@ fn transcript_found(
         return true;
     };
     if cli == Cli::CodexCli {
-        let env = match account_env::open_all(&account.env) {
+        let env = match crate::config::open_account_env(&account.env) {
             Ok(env) => env,
             Err(_) => return true,
         };
@@ -1176,7 +1176,7 @@ fn transcript_found(
             .unwrap_or(true);
     }
     if cli == Cli::ClaudeCode {
-        let Ok(env) = account_env::open_all(&account.env) else { return true; };
+        let Ok(env) = crate::config::open_account_env(&account.env) else { return true; };
         let root = mcp_config::claude_limit::projects(&home, cwd, &env);
         // Ambiguous or unreadable scopes are not proof of a missing session.
         return !matches!(mcp_config::claude_limit::search(&root, session_id), mcp_config::claude_limit::Search::Missing);
@@ -1664,7 +1664,7 @@ pub(crate) fn start_session_with_policy(
     // launch without it would start a CLI missing a token or a config directory
     // it was declared to have — running as somebody else, and looking fine.
     // The refusal names the variable, never its value.
-    let account_env = account_env::open_all(&account.env)
+    let account_env = crate::config::open_account_env(&account.env)
         .map_err(|err| format!("「{name}」は起動できません。{err}"))?;
     if account.kind == AccountKind::CodexCli {
         if account.args.iter().any(|arg| !console_safe(arg)) {

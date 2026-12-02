@@ -799,6 +799,13 @@ pub const LAUNCHED_AS_ENV: &str = "PULLCEPT_LAUNCHED_AS";
 /// value is the same one the registration carries under the same name.
 pub const ROOM_ID_ENV: &str = "PULLCEPT_ROOM_ID";
 
+/// Set on the app's own process at start (Windows), so every child inherits it:
+/// `cmd.exe` then resolves a bare command name through `PATH` only, not the
+/// working directory first. In `APP_LAUNCH_ENV`, and dropped from an account's
+/// variables where they are opened (`config::open_account_env`), so no account
+/// value replaces or blanks the inherited one.
+pub const NO_CWD_EXE_ENV: &str = "NoDefaultCurrentDirectoryInExePath";
+
 /// The variables the app sets on every launch itself.
 ///
 /// An account's own environment may not name them: refused where the field
@@ -825,6 +832,7 @@ pub const APP_LAUNCH_ENV: &[&str] = &[
     "PULLCEPT_AGENT_HUE",
     "PULLCEPT_UNSEEN_HISTORY",
     "PULLCEPT_CHARACTER", // Legacy reserved app variable; never forwarded.
+    NO_CWD_EXE_ENV,
 ];
 
 #[allow(clippy::too_many_arguments)]
@@ -3297,6 +3305,7 @@ mod nickname_tests {
     #[test]
     fn optional_nickname_has_no_original_name_alias() {
         assert!(super::APP_LAUNCH_ENV.contains(&"PULLCEPT_ACCOUNT_NAME"));
+        assert!(super::APP_LAUNCH_ENV.contains(&super::NO_CWD_EXE_ENV));
         assert_eq!(super::address_name("Codex Luna", Some(" Luna ")), "Luna");
         for nickname in [None, Some(""), Some("  ")] {
             assert_eq!(super::address_name(" Codex Luna ", nickname), "Codex Luna");
