@@ -27,6 +27,10 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before any thread or child exists, so every child process inherits it
+    // (`mcp_config::NO_CWD_EXE_ENV`).
+    #[cfg(windows)]
+    std::env::set_var(mcp_config::NO_CWD_EXE_ENV, "1");
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())

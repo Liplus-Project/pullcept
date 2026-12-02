@@ -357,6 +357,20 @@ pub fn seal_account_env(
     account_env::settle(&text, &previous, mcp_config::APP_LAUNCH_ENV)
 }
 
+/// An account's variables opened for use (`account_env::open_all`), less the
+/// ones the app's own process holds for every child (`mcp_config::NO_CWD_EXE_ENV`).
+///
+/// The save refuses such a name (`APP_LAUNCH_ENV`); this drop covers a value
+/// stored before the name was reserved, so it never reaches a child.
+pub fn open_account_env(vars: &[account_env::EnvVar]) -> Result<Vec<(String, String)>, String> {
+    account_env::open_all(vars).map(without_process_env)
+}
+
+fn without_process_env(mut env: Vec<(String, String)>) -> Vec<(String, String)> {
+    env.retain(|(key, _)| !key.eq_ignore_ascii_case(mcp_config::NO_CWD_EXE_ENV));
+    env
+}
+
 // ---------------------------------------------------------------------------
 // Account images (#236)
 // ---------------------------------------------------------------------------
@@ -509,5 +523,18 @@ pub fn load_sessions(app: AppHandle) -> Result<Vec<TabSessions>, String> {
 impl Account {
     pub fn address_name(&self) -> &str {
         mcp_config::address_name(&self.name, self.nickname.as_deref())
+    }
+}
+
+#[cfg(test)]
+mod process_env_tests {
+    #[test]
+    fn opened_account_env_drops_the_inherited_lookup_setting_in_any_case() {
+        let env = vec![
+            ("GH_TOKEN".to_string(), "x".to_string()),
+            ("nodefaultcurrentdirectoryinexepath".to_string(), String::new()),
+            (mcp_config::NO_CWD_EXE_ENV.to_string(), "0".to_string()),
+        ];
+        assert_eq!(super::without_process_env(env), vec![("GH_TOKEN".to_string(), "x".to_string())]);
     }
 }

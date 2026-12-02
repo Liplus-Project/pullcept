@@ -19,7 +19,7 @@ fn setup_style(cwd: &str, args: &[String], command: &str, sealed: &[account_env:
         return Err("起動オプションの --cd / -C と本文の保存先が異なります。作業ディレクトリ欄を実際のフォルダーに合わせ、--cd / -C を外してから保存してください。".into());
     }
     use mcp_config::codex::style_setup;
-    let env = account_env::open_all(sealed).map_err(|_| "環境変数を読めません。")?;
+    let env = crate::config::open_account_env(sealed).map_err(|_| "環境変数を読めません。")?;
     let home = style_setup::codex_home(base, &env)?;
     let home_scope = style_setup::home_scope(&effective, &home);
     style_setup::install_scoped(&effective, home_scope)?;
