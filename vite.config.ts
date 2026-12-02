@@ -1,4 +1,20 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+// Vite's dev server answers `/__open-in-editor`, which launches an editor on
+// the host. Pullcept never uses it, so the dev server returns 404 there.
+const blockOpenInEditor: Plugin = {
+  name: "block-open-in-editor",
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      if (req.url?.startsWith("/__open-in-editor")) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      next();
+    });
+  },
+};
 
 // The dev server port is not a preference: src-tauri/tauri.conf.json waits on
 // `build.devUrl` (http://localhost:1420), and Vite's own default is 5173. With
@@ -7,6 +23,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   // Tauri prints its own progress; clearing the screen eats it.
   clearScreen: false,
+
+  plugins: [blockOpenInEditor],
 
   server: {
     port: 1420,
