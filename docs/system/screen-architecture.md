@@ -1,0 +1,141 @@
+# 画面の構成
+
+画面（Tauri の webview）を支える部品、アプリから画面へ流れるもの、画面が持つ状態、HTML のプレビューの隔て方、使うライブラリをまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋の側の構成は [部屋の構成](room-architecture.md) が持つ。
+
+## 割り付け
+
+```
+窓
+├── タイトルバー（最上段）: アイコン / トピックの開閉 / トピック名・人数 / 端末 / 設定 / アカウントの開閉 / 窓の三つのボタン
+├── 左: トピックの一覧（#history）
+├── 中央（#conversation）
+│   ├── #room-frame: 会話面（#room）と「最新の発言へ」
+│   ├── 会話面の下の一行（#room-busy）
+│   ├── 診断面（#diagnostics）: 端末のタブと端末
+│   ├── 入力欄（#composer）
+│   └── 状況行（#status）
+├── HTML のプレビューの横の領域（開いている間。中身は子ビューが描く）
+└── 右: アカウントの一覧（#participants）: 一覧 / 状態 / TODO / 詳細
+```
+
+ダイアログ（設定・アカウント・セッションの終了・アプリの終了・トピックの削除・添付画像の大きな表示・投稿の詳細）は webview の中の `<dialog>` で出す。`window.confirm` はどこにも使わない。
+
+## 部品
+
+| 部品 | 持つもの |
+|---|---|
+| [index.html](../../index.html) | すべての面とダイアログの要素 |
+| [src/main.ts](../../src/main.ts) | 起動、アプリの事象の購読、各部品の配線、左右の面の開閉と `config.json` への保存 |
+| [src/screen/](../../src/screen/) | 面ごとの描画（`messages`・`room`・`composer`・`topics`・`participants`・`titlebar`・`diagnostics`・`end-confirm`・`layout`・`base`） |
+| [src/session-controller.ts](../../src/session-controller.ts) | 端末（xterm.js）の生成と破棄、出力と沈黙の観測、セッションの値 |
+| [src/seat-status.ts](../../src/seat-status.ts) | 席の様子の語の優先 |
+| [src/composer.ts](../../src/composer.ts) | 入力欄のエディター、`findCodeFences`、色分け |
+| [src/markdown.ts](../../src/markdown.ts) | 発言の Markdown と Mermaid |
+| [src/html-preview.ts](../../src/html-preview.ts)・[src/html-preview-document.ts](../../src/html-preview-document.ts)・[src/html-preview-host.ts](../../src/html-preview-host.ts) | HTML のプレビュー |
+| [src/participant-details.ts](../../src/participant-details.ts) | 作業と判断待ちの欄 |
+| [src/display-settings.ts](../../src/display-settings.ts) | 設定メニューの「表示」と三つの寸法の軸 |
+| [src/sidebar-resize.ts](../../src/sidebar-resize.ts) | 左右の面の幅のつまみ |
+| [src/account-dialog.ts](../../src/account-dialog.ts) | アカウントの窓 |
+| [src/styles/](../../src/styles/) | 面ごとの CSS。トークンは `base.css`、動きは `motion.css` だけに置く |
+
+## アプリから画面へ流れるもの
+
+画面はアプリの事象を購読して描く。画面が自分で部屋の状態を推し量ることはしない。
+
+| 事象 | 画面がすること |
+|---|---|
+| `room-message` | 会話面に行を足す（トピックの id で表示中のトピックかを見る） |
+| `room-participants` | 名簿を受け取り、アカウントの一覧・人数・宛先の候補を描き直す |
+| `room-topics` | トピックの一覧を描き直す |
+| `session-stats` | セッションの値・使用率・「制限中」を更新する |
+| `seat-activity` | 席が知らせる様子（Codex の app-server、Claude Code の hook）を更新する |
+| `permission-request` / `permission-resolved` | 許可の確認のカードを出す・終わらせる |
+| `work-status-changed` | 作業と判断待ちの欄を読み直す |
+| `room-log-error` | ログの追記の失敗を状況行に出す |
+| `room-ready` | 部屋ソケットの待ち受けを「詳細」に出す |
+| `pty-data-{id}` / `pty-exit-{id}` | 端末へ書く、終了を扱う（頼んだ終了かどうかは `requested`） |
+
+画面からアプリへは Tauri のコマンドで頼む（`room_post`・`room_join`・`start_session`・`kill_pty`・`save_config`・`open_post_url` など）。アプリのコマンドは本体の webview の capability だけが許す。
+
+## 画面が持つ状態
+
+| 置き場 | 鍵 | 中身 |
+|---|---|---|
+| `config.json`（アプリ） | `panels` | 左右の面の開閉 |
+| `localStorage` | `pullcept.room-font-size` / `pullcept.terminal-font-size` / `pullcept.terminal-cursor-style` / `pullcept.ui-scale` | 三つの寸法の軸と端末のカーソル |
+| `localStorage` | `pullcept.sidebar.{面の id}` | 左右の面の幅 |
+| `localStorage` | `pullcept.local-account` | この画面の人のアカウントの id |
+| `sessionStorage` | `pullcept.diagnostics-open` | 診断面の開閉（再読み込みを越える） |
+| メモリ | — | 宛先の記録、出力と沈黙の時計、席の様子、TODO・状態・詳細の折りたたみ、描いた `message_id` |
+
+画面の設定（寸法・幅）は参加者の属性ではなく、この窓のものである。部屋の名簿・席・索引の写しは画面が持つが、閉じてよいかなどの判定には使わず、アプリへ問い直す。
+
+## 寸法の三つの軸
+
+会話面の文字サイズ（`--room-font-size`）、端末の文字サイズ（xterm.js の `fontSize`）、UI 全体の大きさ（`:root` の `--ui-scale`）の三本は独立しており、互いに相対で乗らない。会話面は UI の倍率を割り戻す。端末は `px` で持ち、変えるたびに `fit` で桁数と行数を測り直してセッションへ伝える。範囲は継承ではなく、カスタムプロパティを載せる要素で決める。
+
+## 端末と部屋
+
+端末は CLI を映す表示器であり、部屋の発言の出所ではない。部屋に並ぶ発言は、画面の入力欄・`say_to_room`・アプリが受ける通知からだけ来る。アプリは部屋の発言を端末へ打ち、端末ペインのキーから打ちかけの有無と許可への答えのキーだけを読む。CLI の出力を解析して発言を取り出す形（liplus-desktop の `stream_parser.rs`）は採らない。
+
+## 窓の枠
+
+本体の窓は `decorations(false)` で開き、タイトルバーを画面が描く。Tauri の側で確かめたことと、Windows 11 のスナップの配置の一覧が出ない理由は [開発・テスト](../5-development.md#窓の枠は画面が描き題は残す) にある。
+
+## HTML のプレビューの隔て方
+
+- **横の領域は子ビュー。** 見出しとコード表示は本体の DOM に残し、中身の表示領域の上にだけ Tauri の child webview（ラベル `html-preview-pane`）を重ねる。本体のページの中に iframe を置くと main の権限で invoke が通ってしまうためである。子ビューは本体のページより常に手前に描かれるため、重なりうる要素（開いている `<dialog>`、`#account-menu`、`.lang-menu`）が開いている間は子ビューを隠す（`OVERLAYS`）。位置と大きさは物理ピクセルで `html_preview` コマンドの `pane` 引数として送り、変わったものだけを送る。
+- **独立ウィンドウ。** `decorations(false)` で開き、capability を持たない。帯の操作は `/html-preview-window/{drag,toggle-maximize,minimize,close}` への移動として出し、窓の `on_navigation` が止めて Rust 側で行う（`start_dragging`、最大化、`minimize`、`close`）。最大化の状態は窓の大きさが変わるたびに `eval` で知らせる。
+- **固定の文書。** 独立ウィンドウと子ビューのトップ文書は固定の `html-preview.html`（子ビューは `?pane`）であり、投稿の文書へ移動しない。文書・名前・コードは `window.eval` で JSON 文字列として渡す。受け取る側は、更新の合図より先に置かれていた文書も一度描く。`on_navigation` は固定の文書以外への移動を止める。
+- **投稿の組み直し。** `parse5` で読み、静的な要素と表示用の属性だけを組み直す。インラインの script はその中の `<!--`・`<script`・`</script` の `<` を `\x3C` に置き換え、parse5 が閉じた位置で閉じる。`html` のインライン CSS は CSP より後の `html` ルールへ移す。
+- **CSP と sandbox。** 文書の先頭に固定の CSP を置き、通信・画像・フォント・フレーム・フォーム・`base`・CSS の URL を禁止し、インラインの CSS と `script-src 'unsafe-inline'` だけを許す。投稿は opaque-origin の srcdoc iframe に入れ、sandbox は `allow-scripts` だけを足す。`html-preview.html` の `frame-src` は `about:` だけにする。
+- **ACL。** Windows の WebView2 では Tauri の初期化スクリプトが枠の中にも入るが、子ビューにも独立ウィンドウにも capability が無いため invoke は拒否される。ACL は「webview が一致、または window が一致」で許すため、main の capability はウィンドウではなく本体の webview（`webviews: ["main"]`）を指す。専用の Rust コマンドは呼び出し元の webview のラベル `main` を確かめ、本体ウィンドウは `get_window` で引く。
+- **ドロップの購読。** 子ビューに要る Tauri の `unstable` では本体の webview もウィンドウの子になり、ファイルのドロップは webview 宛てにだけ届く。入力欄へのドロップは `getCurrentWebview().onDragDropEvent` で受ける。
+
+アプリのコマンドの権限の作りは [開発・テスト](../5-development.md#アプリの-command-の権限449)、ブラウザ試験と native 試験の範囲は [開発・テスト](../5-development.md#html-プレビューの境界試験436) にある。
+
+## 使うライブラリとライセンス
+
+- 入力欄：Tiptap（中身は ProseMirror）、lowlight、highlight.js。MIT か BSD-3-Clause である。
+- 発言の描画：`marked`（MIT）と `mermaid`（MIT）と mermaid が使うライブラリ。MIT・ISC・BSD・Apache-2.0・Unlicense のどれかであり、`dompurify` は MPL-2.0 と Apache-2.0 の選択を Apache-2.0 で受ける。mermaid は 11 系を使う（12 系は EPL-2.0 の `elkjs` を直に引き込むため）。
+- HTML のプレビュー：`parse5` とその `entities`（MIT）。
+- 端末：`@xterm/xterm`・`@xterm/addon-fit`・`@xterm/addon-webgl`（MIT）。`@xterm/addon-webgl` にはインストール時にパッチを当てる（`scripts/patch-xterm-webgl.mjs`）。
+- Tauri の API：`@tauri-apps/api`・`@tauri-apps/plugin-clipboard-manager`（MIT と Apache-2.0 の選択）。
+- 線画の一部は Tabler Icons（MIT、`NOTICE.txt`）。
+
+GPL など縛りの強いものは入れない。採用した版ごとの名前・ライセンス・著作権表示と本文は `THIRD-PARTY-NOTICES.txt`（`scripts/third-party-notices.mjs` が `package-lock.json` と各パッケージの LICENSE から作る）に、Windows 版に入る Rust の crate は `THIRD-PARTY-NOTICES-RUST.txt`（`scripts/rust-notices.mjs` が `cargo metadata` から作る。MPL-2.0 の crate は書き換えずに使うため名前を挙げて受け、ライセンスのファイルを持たない crate は `scripts/rust-licences/` から写す）にまとめ、`NOTICE.txt` と一緒にインストーラーに同梱する（`src-tauri/tauri.conf.json` の `bundle.resources`）。
+
+## 設計キャンバス
+
+[Pullcept UI 設計](https://claude.ai/artifact/DzcKz75r1XnB2TbU5QAPAA) に二枚のアートボードを置く。左（`design/Main.dc.html`）は今の画面を描いたもので、色と寸法は `src/styles/base.css` のライトの実値を写す。右（`design/Vision.dc.html`）は初期の構想であり、基準ではない。実装の値を変えたら今の画面の絵も合わせる（`design/README.md`）。この UI は段階的に作り、機能と並行して改善する前提の暫定のものである。
+
+## 機能と部品の対応
+
+| 機能 | 画面（src） | アプリ・crate |
+|---|---|---|
+| [画面の人の行](../requirements/own-posts.md) | `screen/messages.ts`・`screen/participants.ts` | — |
+| [会話面の見た目](../requirements/conversation-view.md) | `screen/messages.ts`・`screen/base.ts` | `topic-index`（`from_app`） |
+| [タイトルバー](../requirements/titlebar.md) | `screen/titlebar.ts` | `capabilities/default.json` |
+| [左右の面の開閉と幅](../requirements/sidebars.md) | `main.ts`・`sidebar-resize.ts` | `config.rs`（`panels`） |
+| [画面の色とボタンの形](../requirements/screen-theme.md) | `styles/base.css`・`screen/base.ts` | — |
+| [参加者ごとの色](../requirements/participant-colors.md) | `screen/base.ts` | — |
+| [入力欄](../requirements/composer.md) | `composer.ts`・`screen/composer.ts` | — |
+| [入力欄の添付](../requirements/composer-attachments.md) | `screen/composer.ts` | `room_log.rs` |
+| [発言の描画](../requirements/post-rendering.md) | `markdown.ts`・`screen/messages.ts`・`composer.ts` | — |
+| [会話の中の添付](../requirements/post-attachments-view.md) | `screen/messages.ts` | `room_log.rs` |
+| [発言の URL とパス](../requirements/post-links.md) | `screen/messages.ts` | `post_link.rs`・`post-link` |
+| [HTML のプレビュー](../requirements/html-preview.md) | `html-preview*.ts`・`html-preview.html` | `html_preview.rs` |
+| [会話面のスクロール](../requirements/room-scrolling.md) | `screen/room.ts` | — |
+| [動き](../requirements/motion.md) | `styles/motion.css`・`screen/room.ts` | — |
+| [トピックの一覧](../requirements/topic-list.md) | `screen/topics.ts` | `topic-index` |
+| [アカウントの一覧](../requirements/account-panel.md) | `screen/participants.ts` | `room.rs`（名簿） |
+| [セッションの値と使用率](../requirements/session-facts.md) | `session-controller.ts` | `mcp-config`（`usage`） |
+| [席の様子](../requirements/seat-activity.md) | `seat-status.ts`・`session-controller.ts` | `mcp-config`（`codex::activity`・`hook_activity`）・`codex_app_server.rs`・`hook_activity.rs` |
+| [許可の確認](../requirements/permission-prompts.md) | `screen/messages.ts`・`main.ts` | `mcp-config`（`permission_prompt`・`prompt_hold`）・`hook_activity.rs`・`room.rs` |
+| [診断面](../requirements/terminal-pane.md) | `session-controller.ts`・`screen/diagnostics.ts`・`screen/end-confirm.ts` | `pty.rs`・`portable-pty-patch` |
+| [アプリの終了](../requirements/app-quit.md) | `screen/end-confirm.ts`・`screen/titlebar.ts` | `pty.rs` |
+| [会話面の文字サイズ](../requirements/conversation-text-size.md) | `display-settings.ts` | — |
+| [参加者の作業と判断待ち](../requirements/participant-details.md) | `participant-details.ts`・`codex-plan.ts` | `work_status.rs` |
+| [アカウントの窓の見た目](../requirements/account-dialog-view.md) | `account-dialog.ts` | — |
+
+`src-tauri` の単体テストは CI で走らない。画面の判断のうち CI で確かめるものは、`sidecar/test/` のテスト（画面のモジュールを Node で読む）と `tests/*.browser.test.mjs`（製品の `index.html` とスタイルを Chromium で開く）に置く（[開発・テスト](../5-development.md)）。
