@@ -1,5 +1,33 @@
 # 画面の設計
 
+> この文書の内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文は移行が終わるまでそのまま残す。食い違うときは新しいページが正である。
+>
+> - 構成: [画面の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/screen-architecture.md)
+> - 要求仕様: [画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md)
+> - 要求仕様: [会話面の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md)
+> - 要求仕様: [タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md)
+> - 要求仕様: [左右の面の開閉と幅](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidebars.md)
+> - 要求仕様: [画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md)
+> - 要求仕様: [参加者ごとの色](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-colors.md)
+> - 要求仕様: [入力欄](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer.md)
+> - 要求仕様: [入力欄の添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer-attachments.md)
+> - 要求仕様: [発言の描画](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-rendering.md)
+> - 要求仕様: [会話の中の添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-attachments-view.md)
+> - 要求仕様: [発言の URL とパス](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-links.md)
+> - 要求仕様: [HTML のプレビュー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/html-preview.md)
+> - 要求仕様: [会話面のスクロール](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-scrolling.md)
+> - 要求仕様: [動き](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/motion.md)
+> - 要求仕様: [トピックの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topic-list.md)
+> - 要求仕様: [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md)
+> - 要求仕様: [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)
+> - 要求仕様: [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)
+> - 要求仕様: [許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md)
+> - 要求仕様: [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md)
+> - 要求仕様: [アプリの終了](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-quit.md)
+> - 要求仕様: [会話面の文字サイズ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-text-size.md)
+> - 要求仕様: [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md)
+> - 要求仕様: [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md)
+
 ## 画面の人の発言は右に寄せる（#185）
 
 部屋の画面で、画面の人の発言だけを右端に寄せる。セッション（AI）の発言と通知の畳みは左のままである。チャットアプリと同じ見え方であり、誰の発言かを位置で見分けられるようにする（Master 要望、2026-09-27）。変わるのは画面の見え方だけであり、部屋・ログ・端末への入力・保存形式は変えない。
