@@ -665,6 +665,17 @@ Claude Code の席には、制限を問い合わせる口が無い。ログイ�
 
 ### Codex の席が利用上限で止まったとき（#294）
 
+> この節から「ニックネーム」の手前までの内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文は移行が終わるまでそのまま残す。食い違うときは新しいページが正である。
+>
+> - 構成: [利用上限の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/usage-limit-architecture.md)
+> - 要求仕様: [Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md)
+> - 要求仕様: [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)（app-server の知らせ）
+> - 要求仕様: [起動とサイドカーの対応](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidecar-admission.md)
+> - 要求仕様: [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md)
+> - 要求仕様: [利用上限の知らせの移行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/limit-notice-migration.md)
+> - 要求仕様: [解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md)
+> - 要求仕様: [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md)
+
 **Claude Code の席では手作りの hook がしていること（止まったら知らせ、解除後に再開させる）を、Codex の席ではアプリが担う。** Codex には「エラーで止まった」ときの hook が無い（#290）。Claude Code の席の挙動は変えない——以下はどれも Codex CLI の席だけに働く。
 
 **止まったことは rollout から読む。使用率からは読まない。** 利用上限で止まったターンは、rollout に `event_msg` / `task_complete` の行を書き、その `payload.error.codex_error_info` が `usage_limit_exceeded` である（2026-10-05、0.160.0 の実セッションで観測）。アプリは五欄と同じ見張り（上記）でこの行を読み、その席を「止まった」とする。rollout の使用率は止まった席で 99.0 のまま動かず（#290）、100% を待つ形では「制限中」が出なかった。パネルの「制限中」はこの判定から出し（`session-stats` の `limited`）、Codex の席では使用率の 100% を見ない。

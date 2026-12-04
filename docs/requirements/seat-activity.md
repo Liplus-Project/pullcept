@@ -33,6 +33,7 @@
   - スレッドの様子（`idle`／`active`／不明）を別に持つ。接続中でスレッドが `idle` なら、端末に文字が届いていても「待機」（利用上限なら「制限中」）とする。起動・再開の答えの `idle` とターン前の `idle` の知らせも、受け取ったときにそのまま使う。`systemError`・`notLoaded` は不明に戻し、`thread/closed` で不明に戻す。
   - ターンの始まりと終わり、スレッドが active でなくなったこと、閉じたことで仕事と flag を消す。接続が切れたら仕事と flag とスレッドの様子を消し、「様子不明」を出す（「待機」には戻さない）。
   - 承認には答えない。承認は端末（TUI）で行う。
+  - 起動・再開の答えを待つ間に届いた知らせも捨てずに同じ様子へ渡す。新しいスレッドの id が分かる前に届いた知らせは 256 件まで持っておき、id が決まってから席のスレッドのものだけを読む。
 - **R-6 席が知らせる語（Claude Code の hook）** — Claude Code の席は、起動の `--settings` に載せた http 型の hook の知らせから語を足す。
 
   | 札 | 長い形 | 出所 |
@@ -52,6 +53,7 @@
 - **R-10 色** — 「考え中…」「出力中」と仕事の語は `--ok` の札で明滅し、「許可待ち」「答え待ち」は同じ色で明滅しない。「待機」「制限中」「様子不明」は地の色（`--muted`）である。
 - **R-11 再読み込みを越えないもの** — 知らせは変わったときだけ届くため、再読み込みで拾い直した画面は次の変化まで席の様子を知らない。宛先の記録も同じである。使用率と、アプリが止まりを見つけて立てる「制限中」は、席の見張りが毎秒送り直すため再読み込みを越える（[Claude Code の席のステータスライン](claude-status-line.md) R-12、[Codex の席の rollout](codex-rollout.md) R-11）。同じ席を起動し直せば、新しい端末の席として空の様子から始める。
 - **R-12 描き直しは語が変わるときだけ** — 出力のバーストごとに描き直すのは、出力が始まった時と 1 秒の沈黙で消える時だけである。
+- **R-13 届いた知らせの種類の記録（Codex の app-server 方式）** — 席のスレッドに届いた知らせ（`id` を持たないもの）ごとに、`[codex-activity-probe] <method> room=<トピック id> account=<アカウント id> thread=<params.status.type か -> at=<UTC 時刻>` の一行を `%APPDATA%\org.liplus-project.pullcept\logs\codex-activity-probe.log` に追記する。書くのは method 名と `params.status.type` だけで（制御文字と空白を落とし 80 文字まで）、本文・コマンド・引数・文章は書かない。起動・再開の間に届いたものは 1024 件まで持っておき、端末を繋いだ時点で席のスレッドのものだけを先に書く。追記で 10 MiB を超えるときは中身を消してから新しい行を書き、既に超えているファイルも次の書き込みで縮む。同じ方式の書き手はファイルのロックで協調し、ロックを取れない・書けないときはその行を捨てて、様子の表示を妨げない。標準エラーには出さない。
 
 ## 適用範囲
 
@@ -72,13 +74,14 @@
 - **R-1**・**R-2** — 未。
 - **R-3** — `sidecar/test/claude-limit-ui.test.mjs`「confirmed Claude parent rejection outranks stale delegation and terminal repaint without removing it」「a Codex seat stopped at its limit outranks leftover work and terminal repaint (#372)」。使用率からの判定は未。
 - **R-4** — `sidecar/test/nickname-ui.test.mjs`「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」、`sidecar/test/claude-limit-ui.test.mjs`「room addressing is explicit and never inferred from history」。
-- **R-5** — `mcp-config` の `codex::activity` のテスト（`a_command_shows_its_kind_and_never_its_text`、`approval_flag_outranks_an_item_started_before_approval`、`user_input_flag_says_waiting_for_an_answer`、`parallel_items_are_a_set`、`messages_and_reasoning_are_not_shown`、`a_sub_agent_call_says_delegating_until_it_completes`、`a_child_threads_sub_agent_call_is_not_this_seats`、`turn_completion_clears_items_and_flags`、`disconnect_is_unknown_and_stays_so`、`idle_from_a_status_before_any_turn_says_idle`、`the_start_answers_status_is_told_at_once`、`errors_unloaded_and_closed_threads_are_not_idle`、`a_disconnect_forgets_the_thread_status` ほか）。
+- **R-5** — `mcp-config` の `codex::activity` のテスト（`notifications_before_the_thread_is_known_are_not_lost`、`early_notifications_of_another_thread_are_dropped_on_replay`、`requests_and_answers_are_not_read`、`a_command_shows_its_kind_and_never_its_text`、`approval_flag_outranks_an_item_started_before_approval`、`user_input_flag_says_waiting_for_an_answer`、`parallel_items_are_a_set`、`messages_and_reasoning_are_not_shown`、`a_sub_agent_call_says_delegating_until_it_completes`、`a_child_threads_sub_agent_call_is_not_this_seats`、`turn_completion_clears_items_and_flags`、`disconnect_is_unknown_and_stays_so`、`idle_from_a_status_before_any_turn_says_idle`、`the_start_answers_status_is_told_at_once`、`errors_unloaded_and_closed_threads_are_not_idle`、`a_disconnect_forgets_the_thread_status` ほか）。
 - **R-6** — `mcp-config` の `hook_activity` のテスト（`a_permission_wait_outranks_tools_and_its_tools_end_also_ends_it`、`an_answer_typed_into_the_terminal_drops_the_wait_and_claims_nothing`、`moving_in_the_prompt_answers_nothing`、`a_typed_answer_leaves_a_subagents_wait_alone`、`a_denied_tool_goes_with_its_wait_at_the_next_call`、`stop_and_a_new_prompt_clear_the_turn`、`stop_and_a_new_prompt_clear_even_when_their_body_is_unreadable`、`a_truncated_post_drops_every_running_tool_and_wait`、`other_unreadable_events_are_not_counted`、`a_body_naming_another_event_is_not_read`、`a_subagent_shows_until_it_stops_and_its_tools_stay_its_own`、`internal_agents_are_not_counted`、`a_subagents_permission_prompt_is_a_wait`、`a_turns_end_keeps_background_subagents`、`what_is_held_is_bounded`）。
 - **R-7** — `mcp-config` の `hook_activity` の `a_tool_shows_its_name_and_never_its_input`、`names_are_cleaned_and_cut`。`codex::activity` の `a_tool_name_is_cleaned_and_cut`。
 - **R-8** — `sidecar/test/claude-limit-ui.test.mjs`「confirmed Claude parent rejection outranks stale delegation and terminal repaint without removing it」「a Codex seat stopped at its limit outranks leftover work and terminal repaint (#372)」。
 - **R-9**・**R-10** — 未。
 - **R-11** — `sidecar/test/claude-limit-ui.test.mjs`「reloaded views accept the current PTY snapshot and reject delayed old-launch stats」。
 - **R-12** — 未。
+- **R-13** — `mcp-config` の `the_probe_keeps_the_method_and_status_only`。10 MiB の上限とロックは `src-tauri/src/activity_probe.rs` のテスト（CI の「Test activity probe bounds and process locking」）。
 
 ## 実現
 
@@ -87,3 +90,4 @@
 - [crates/mcp-config/src/codex/activity.rs](../../crates/mcp-config/src/codex/activity.rs) — Codex の席の知らせの読み方
 - [crates/mcp-config/src/hook_activity.rs](../../crates/mcp-config/src/hook_activity.rs) — Claude Code の席の hook の読み方
 - [src-tauri/src/hook_activity.rs](../../src-tauri/src/hook_activity.rs)・[src-tauri/src/codex_app_server.rs](../../src-tauri/src/codex_app_server.rs) — 知らせの受け口と `seat-activity` の事象
+- [src-tauri/src/activity_probe.rs](../../src-tauri/src/activity_probe.rs) — 知らせの種類の記録の上限とロック

@@ -22,7 +22,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 ## 適用範囲
 
 - 種別 `Claude Code` の席。`disableAllHooks` が効く環境では hook が届かず、その席は端末の出力と沈黙から決める語だけを出す（[席の様子](seat-activity.md) R-1〜R-3）。受け入れた範囲である。
-- `StopFailure` の知らせの扱いは、利用上限の仕様（docs/3-accounts.md の「Claude 親の利用上限と手動再開」以降）が持つ。
+- `StopFailure` の知らせの扱いは [Claude Code の親の利用上限](claude-usage-limit.md) が持つ。
 
 ## 合格条件
 
