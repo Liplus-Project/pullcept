@@ -1,0 +1,60 @@
+# トピック
+
+## 目的
+
+トピックを会話の器として持ち、開き直せば、そこに居た CLI セッションが自分の文脈を持って戻り、続きを話せるようにする。戻れない席にも、来る前の発言を自分で読む手段と、読む理由があることを渡す。
+
+## 要求
+
+- **R-1 区切りと作成** — トピックは人が「新規」で切る。アプリの起動時は新しいトピックを開き、前のトピックを自動では開かない。新しいトピックは、最初の発言が着くか、そのトピックで席が起動した時点で索引とファイルができる。それまでは一覧に行として描かない。
+- **R-2 トピックは部屋** — トピックごとに床と席を持つ。画面がトピックを切り替えても、どの部屋の床も空にせず、そこで走るセッションも止めない。同じアカウントは複数のトピックで同時に動ける。部屋はトピックを開いたときに作り、削除したときに捨てる。席の起動先は、起動を押した時点で画面に出ていたトピックである。
+- **R-3 再開は会話が在るときだけ** — 席を起動するとき、そのトピックにそのアカウントのセッション id の記録があり、アカウントの種別が再開の一行を持ち、その id の会話ファイルが CLI の保存場所に在るときだけ、再開の線で起動する。どれかが欠ければ通常の起動とする。記録があるのに会話ファイルが無ければ、その場で記録を外す。見るのはファイルの有無だけで、CLI の出力も中身も読まない。
+- **R-4 新しいセッションへ id を渡す** — 種別が id を渡す方法を持つとき（Claude Code の `--session-id`、起動オプションの置換子）、新しいセッションへ id を渡して記録する。持たなければ渡さない。
+- **R-5 戻れなかった再開先を外す** — 再開の線で起動したセッションが、部屋の名簿に一度も現れないまま自分で終了したら、記録がまだその id のときだけ、そのトピックからその記録を外す。人が止めた終了（行の停止・トピックの削除・アプリの終了）は数えない。外すのは戻り道だけで、トピックの項目と発言は残す。自動では起動し直さない。
+- **R-6 再開の結果を人に言う** — 再開したか、記録を外して通常起動したかを画面の状況行で言う。
+- **R-7 読み出しの道具** — `read_room_history` は、呼んだ席が居る部屋のトピックのそれまでの発言を古い順で返す（既定 50 件、上限 200 件、`before` に `message_id` を渡すとその手前）。結果は、これらの発言が届いたものではなく、今の宛先でもないことを明示する。この道具は発言しない。部屋は過去の発言を自分から席へ配らない。
+- **R-8 来る前の発言があることを席に伝える** — そのトピックに既に発言が在り、かつ起動が再開の線に入らなかった席には、`instructions` のさかのぼりの一行を「来る前の発言がある」形に替えて伝える。件数は伝えず、アプリが代わりに読み出しを呼ぶこともしない。
+- **R-9 トピックの削除** — トピックは一覧から消せる（題の無い行も、走っているセッションを持つトピックも）。消す前に必ず確認のダイアログを出し、走っているセッションがあれば止まることを述べる。消すときは、そのトピックで起動した席を止め、トピックのファイル・添付・印・作業記録を消し、最後に索引の項目を消し、部屋を捨てる。開いているトピックを消したら、新しいトピックへ移る。
+- **R-10 題** — 題は最初の発言の冒頭から一度だけ作り、後から手で変えられる。既に名前のあるトピックの名前を最初の発言で上書きしない。
+
+## 適用範囲
+
+- このアプリが起動する席。再開の判定は種別が CLI の作法を持つ Claude Code（`~/.claude/projects/<作業ディレクトリのスラッグ>/<id>.jsonl`）と Codex CLI（`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`）に当たる。保存場所の形は種別ごとの答え一つに閉じる。
+- スリープからの復帰は PTY が生きたまま席を引き取る別の仕組みであり、R-3〜R-5 を通らない。
+
+## 合格条件
+
+- **R-1** — 起動して何も話さずに閉じても、一覧に行が増えない。席を起動しただけのトピックは、発言が無くても一覧に残る。
+- **R-2** — トピック A で走るセッションは、画面がトピック B を開いている間も A で話し続け、その発言は A のログへ入る。
+- **R-3** — 記録と再開の一行と会話ファイルが揃う席だけが再開の行で起動する。会話ファイルを消した席は通常の行で起動し、記録が外れ、状況行がそう言う。
+- **R-4** — Claude Code の席の起動の行に `--session-id <id>` があり、その id がトピックに記録される。
+- **R-5** — 再開の直後に確認で止めたまま CLI が自分で終わると、次の起動は通常の行で立つ。その間に同じアカウントが新しい id を書いていれば、その記録は外れない。人が止めた席の記録は外れない。
+  - 失敗時: 会話ファイルが在るのに CLI が再開を拒む場合も、この取り消しで次の起動が通常の行になる。
+- **R-7** — 呼んだ席の部屋の発言だけが古い順に返り、`before` で手前のページが読める。発言の無いトピックでは「何も言われていない」と返る。
+- **R-8** — 発言のあるトピックへ通常起動した席の `instructions` だけが「来る前の発言がある」形になる。
+- **R-9** — 確認で取り消すと何も消えない。消すと、そのトピックの席が止まり、ファイル・添付・印・作業記録・索引の項目が消え、他のトピックのものは残る。
+  - 失敗時: 途中で失敗すると「項目は在るがファイルが無い」状態が一覧に残り、押し直せば消える。索引の項目だけを消してファイルを残すことはしない（次の読み出しで復活するため）。
+- **R-10** — 最初の発言の冒頭が題になり、先に手で付けた名前は変わらない。
+
+## 確認方法
+
+- **R-1** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`（題の作り方）。遅延生成は未。
+- **R-2** — 未。
+- **R-3** — `mcp-config` の `the_transcript_of_a_session_sits_under_the_slug_of_its_directory`、`a_directory_too_long_to_spell_out_names_no_transcript`、`the_transcript_a_kind_names_is_the_layout_of_the_cli_it_names`、`the_resume_line_of_a_kind_names_where_the_id_goes`、`explicit_native_resume_and_missing_transcript`。起動時に記録を外す動作は未。
+- **R-4** — `mcp-config` の `the_claude_code_kind_hands_over_the_session_id_itself`、`a_session_id_is_substituted_wherever_the_account_wrote_it`、`options_with_no_placeholder_declare_no_session_id`、`options_naming_the_placeholder_declare_a_session_id`。
+- **R-5** — `topic-index` の `forgetting_a_session_leaves_the_topic_and_the_other_accounts`、`forgetting_takes_only_the_id_it_was_told_about`。終了の観測から外すまでは未。
+- **R-6** — 未。
+- **R-7** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（読み出しの往復と `request_id` による対応）。件数の上限は未。
+- **R-8** — `sidecar/test/round-trip.test.mjs`「a session seated in a topic that already holds posts is told so」、`mcp-config` の `the_unseen_history_flag_is_written_only_for_a_seat_that_has_one`、`topic-index` の `a_topic_with_posts_is_told_from_one_without_them`。
+- **R-9** — `topic-index` の `deleting_takes_the_file_and_the_entry_together`、`removing_only_the_entry_lets_the_next_read_resurrect_the_topic`、`deleting_one_topic_leaves_the_others_where_they_were`、`deleting_an_entry_whose_file_is_missing_is_not_a_failure`、`deleting_a_topic_takes_its_attachments_and_only_its_own`、`deleting_a_topic_takes_its_mailboxes_and_only_its_own`、`topic_delete_takes_only_its_work_journal`。確認ダイアログと席の停止は未。
+- **R-10** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`。手で付けた名前を守ることは未。
+
+## 実現
+
+- [crates/topic-index/src/lib.rs](../../crates/topic-index/src/lib.rs) — 索引、発言の有無、記録の取り消し、削除
+- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 種別ごとの再開の一行・id の渡し方・会話ファイルの場所（`Cli::transcript_path`）、`PULLCEPT_UNSEEN_HISTORY` の書き込み
+- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動の解決、再開先の取り消し
+- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`）
+- [src-tauri/src/room_log.rs](../../src-tauri/src/room_log.rs) — トピックの削除
+- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `read_room_history`、さかのぼりの一行
+- [src/screen/topics.ts](../../src/screen/topics.ts) — 一覧、削除の確認
