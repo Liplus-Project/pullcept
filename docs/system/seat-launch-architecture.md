@@ -21,6 +21,22 @@
 
 値の秘密（部屋のトークン・セッション操作の capability・app-server のトークン）は起動した子の環境にだけ置き、行・設定・プレビューには変数の名前だけが載る。アカウントの環境変数は、アプリが起動で置く変数（`APP_LAUNCH_ENV`）を上書きできない。
 
+## 部屋のサーバの登録
+
+`Claude Code` と `CLI（汎用）` の席は、作業ディレクトリの `.mcp.json` に（アカウント, トピック）ごとの一本を書き、起動の行の `--settings` で自分の一本を承認し、ほかの一本を止める。
+
+```
+起動の組み立て
+  1. .mcp.json を読む（壊れていれば何も書かずに拒む）
+  2. 止める一覧 = pullcept-room で始まる鍵 − 自分の一本 − 今回の掃除で消える鍵
+  3. 自前の --settings とキャラクター・止める一覧が並べば拒む
+  4. 登録を書く: 前回の実行のアドレスを持つ pullcept-room のエントリを消し、自分の一本を書く
+  5. 行の --settings: enabledMcpjsonServers = [自分の一本]、disabledMcpjsonServers = 止める一覧
+  6. 子の環境: PULLCEPT_LAUNCHED_AS（アカウント）・PULLCEPT_LAUNCHED_ROOM（トピック）
+CLI が .mcp.json を読み、止められていないサイドカーを起動する
+  サイドカー: 受け継いだ LAUNCHED_AS / LAUNCHED_ROOM と、自分のエントリの ACCOUNT_ID / ROOM_ID を比べ、違えば部屋に入らない
+```
+
 ## Codex の席の二つの経路
 
 | | app-server 方式（標準） | hook 方式（互換） |
@@ -65,5 +81,9 @@ server の停止は三重である: 席ごとの見張り（端末の終わり�
 | [起動オプション](../requirements/launch-options.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
 | [再開コマンド](../requirements/resume-command.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
 | [作業ディレクトリ](../requirements/working-directory.md) | — | — | — | `session-controller.ts`・`account-dialog.ts` |
+| [部屋のサーバの登録](../requirements/room-registration.md) | `session.rs` | `mcp-config` | — | — |
+| [他の部屋の登録を起動しない](../requirements/sibling-registrations.md) | `session.rs` | `mcp-config` | `index.ts`（`SEAT_REFUSAL`） | `account-dialog.ts` |
+
+席が自分の値と様子をアプリへ届ける経路は [席の報告の構成](seat-report-architecture.md) が持つ。
 
 `src-tauri` の単体テストは CI で走らない。起動の行の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](../5-development.md)）。

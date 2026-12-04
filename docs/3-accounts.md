@@ -476,6 +476,18 @@ Windows ではセッションの起動が `cmd.exe /C` を通る（`src-tauri/sr
 
 ## `.mcp.json` の登録単位
 
+> この節（「Codex の席が利用上限で止まったとき」の手前まで）の内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文は移行が終わるまでそのまま残す。食い違うときは新しいページが正である。
+>
+> - 構成: [席の起動の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-launch-architecture.md)
+> - 構成: [席の報告の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-report-architecture.md)
+> - 要求仕様: [部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md)
+> - 要求仕様: [他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md)
+> - 要求仕様: [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md)
+> - 要求仕様: [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md)
+> - 要求仕様: [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)
+> - 要求仕様: [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)
+> - 要求仕様: [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)
+
 `.mcp.json` の登録鍵はアカウントと部屋の組ごとに分ける。名前は `pullcept-room-<slug>-<hash>` であり、**アカウント id と部屋（トピック）の id だけから決まる**。slug はアカウント id から作り、hash は二つの id の組から作る。
 
 **部屋を鍵に入れるのは、一つのアカウントが同時に複数の部屋に居られるためである（#141、決定4）。** 二つのトピックで同じアカウントを起動すると、どちらもそのアカウントの作業ディレクトリへ書く。鍵がアカウントだけであれば、後の起動が前の起動のエントリ——部屋の id を含む——を、前のセッションが走っている間に書き換える。#40 と同じ形が一つ軸をずらして現れる。部屋を URL（パス）で分ける形は採らない。起動時の「アドレスが違う登録は死んだ登録」という掃除（下記）が他の部屋の登録を消すためである。同じ実行の部屋はアドレスを共有するため、鍵に部屋を入れればその掃除は変えずに済む。

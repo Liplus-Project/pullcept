@@ -8,7 +8,7 @@
 
 - **R-1 アカウントの属性** — 起動オプションはアカウントの属性であり、アカウントの窓で編集し、保存するまで保存しない。
 - **R-2 人が足すものだけを書く** — 起動オプションは、その人が足したいものだけを書く欄である。CLI ごとの作法は種別が持ち、セッション id の渡し方もその一つである（種別 `Claude Code` の席には `--session-id {session_id}` が種別の側から載る）。
-- **R-3 アプリが足すもの** — `Claude Code` と `CLI（汎用）` の起動の行へアプリが足すのは `--settings` の JSON 文字列である。部屋のサーバの承認（`enabledMcpjsonServers`）、起動しない兄弟の登録（`disabledMcpjsonServers`）、アカウントのキャラクターがそこに載る（`Claude Code` ではステータスラインと hook も載る）。承認するサーバの名前はアカウントごとに異なり、`.mcp.json` の登録の鍵と同じ一つの値である。アプリは channel のエントリを足さない。利用者が自分で書いた `--dangerously-load-development-channels` や `--channels` は、拒まず、書かれたまま載る。
+- **R-3 アプリが足すもの** — `Claude Code` と `CLI（汎用）` の起動の行へアプリが足すのは `--settings` の JSON 文字列である。部屋のサーバの承認（`enabledMcpjsonServers`）、起動しない兄弟の登録（`disabledMcpjsonServers`）、アカウントのキャラクターがそこに載る（`Claude Code` ではステータスラインと hook も載る）。承認するサーバの名前はアカウントとトピックの組ごとに異なり、`.mcp.json` の登録の鍵と同じ一つの値である（[部屋のサーバの登録](room-registration.md)、[他の部屋の登録を起動しない](sibling-registrations.md)）。アプリは channel のエントリを足さない。利用者が自分で書いた `--dangerously-load-development-channels` や `--channels` は、拒まず、書かれたまま載る。
 - **R-4 二つ目の `--settings` を作らない** — 起動オプションに自分の `--settings` があり、アプリが足すもの（キャラクター・兄弟の登録）が無ければ、その行をそのまま使う。アプリが `--settings` を足す必要がある行に人の `--settings` があるときは、二つを並べずに起動を拒む。
 - **R-5 走る行を見せる** — 実際に起動する行を、アカウントの窓の起動オプションの欄の隣に出す。表示は省略記号で切らずに折り返す。名前の欄を変えても表示は動かない（承認する名前はアカウント id から決まる）。
 - **R-6 汎用の CLI と id** — 種別 `CLI（汎用）` にはセッション id の作法が無い。起動オプションに `{session_id}` を書けば、新しいセッションを始めるときにアプリが決めた UUID がそこへ入り、書かなければ id は配られない。
