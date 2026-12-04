@@ -1,5 +1,17 @@
 # 起動とアカウント
 
+> 「[アカウント](#アカウント)」より前の節（アカウント設定の保存から作業ディレクトリまで）の内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文は移行が終わるまでそのまま残す。食い違うときは新しいページが正である。
+>
+> - 構成: [席の起動の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-launch-architecture.md)
+> - 要求仕様: [アカウント設定の保存](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-save.md)
+> - 要求仕様: [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)
+> - 要求仕様: [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md)
+> - 要求仕様: [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md)
+> - 要求仕様: [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)
+> - 要求仕様: [起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md)
+> - 要求仕様: [再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md)
+> - 要求仕様: [作業ディレクトリ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/working-directory.md)
+
 ## アカウント設定の保存（#547）
 
 「保存」は設定の書き込み成功後も窓を開いたままにし、新規作成後は同じ ID の編集へ移る。「閉じる」と Escape は、開いてから（または最後に保存に成功してから）欄を一つも操作していなければそのまま閉じる。操作していれば、アプリ内の確認（`#account-close-dialog`、`window.confirm` は使わない）で「保存して閉じる」「保存せずに閉じる」「キャンセル」を問う（#549）。焦点は「キャンセル」に置き、確認での Escape も同じ答えで、窓と書きかけの欄はそのまま残る。「保存せずに閉じる」は未保存分を捨てて閉じ、「保存して閉じる」は保存に成功したときだけ閉じる（失敗すれば理由を出して窓に残る）。操作の有無は人が欄に入力・変更したかで決め、値を元に戻しても操作したものとして問う。両ボタンは通常時の背景を透明にし、文字・枠・キーボードフォーカスを保つ。保存中はフォーム操作と閉じる操作を止め、失敗時は理由を窓に表示して編集を続けられる。アカウント設定の保存に失敗した変更はアカウント一覧へ確定しない。キャラクター本文・画像・MCP サーバーのファイルは別々の書き込みであり、一部が済んだ後の再試行では同じ対象を使う。新規 MCP サーバーの作成済み ID を保持し、画像や設定保存の再試行で重複作成しない。保存しているあいだはフォームを触れなくし、ボタンの文字は変えずに横へ「保存中…」を出す。成功したらそこを「保存しました」にして3秒で消す（#561）。メイン画面下の状態表示は窓の後ろに隠れるため（#557）。
