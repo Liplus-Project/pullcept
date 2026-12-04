@@ -79,7 +79,7 @@ Pullcept (Tauri app)  =  部屋の壁
 | `/hooks/codex-session` | Codex の席の native SessionStart の会話 id |
 | `/room/sidecar-admission` | サイドカーの `initialize` 前の起動の照合 |
 
-`/hooks/status` は [Claude Code の席のステータスライン](../requirements/claude-status-line.md)、`/hooks/activity` は [Claude Code の席の hook](../requirements/claude-hooks.md) が扱いを述べ、経路の全体は [席の報告の構成](seat-report-architecture.md) が持つ。ほかのパスが運ぶものの扱いは [docs/3-accounts.md](../3-accounts.md) が述べる。
+`/hooks/status` は [Claude Code の席のステータスライン](../requirements/claude-status-line.md)、`/hooks/activity` は [Claude Code の席の hook](../requirements/claude-hooks.md) が扱いを述べ、経路の全体は [席の報告の構成](seat-report-architecture.md) が持つ。`/hooks/claude-limit` は [Claude Code の親の利用上限](../requirements/claude-usage-limit.md)、`/hooks/codex-session` は [Codex CLI の起動と再開](../requirements/codex-launch.md)、`/room/sidecar-admission` は [起動とサイドカーの対応](../requirements/sidecar-admission.md) が扱いを述べ、利用上限の経路の全体は [利用上限の構成](usage-limit-architecture.md) が持つ。
 
 ## サイドカーの起動形
 
