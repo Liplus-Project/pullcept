@@ -1,0 +1,115 @@
+# 部屋の構成
+
+部屋の機能を支える部品、その責任分担、部品の間を流れるもの、部屋とサイドカーの間の約束をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。
+
+## 部品
+
+```
+Pullcept (Tauri app)  =  部屋の壁
+├── UI Layer (WebView)
+│   ├── チャットルーム（メッセージ一覧 / 発言者表示 / 入力欄）
+│   └── アカウントとセッション制御（作成 / 編集 / 削除 / 起動）
+├── App Layer (Rust)
+│   ├── PTY 管理（portable-pty: spawn / write / resize / kill）— 対話セッションの保持
+│   ├── 部屋の発言を各セッションの端末へ入力（札付き、打ちかけ・許可待ちの間は待たせる）
+│   ├── config（アカウント）/ sessions / トピックの索引とログの永続化
+│   ├── ローカル MCP サーバ（既定は github-webhook-mcp のブリッジ）を自分のクライアントとして起動
+│   └── Tauri IPC（invoke / emit）
+├── MCP Server（Node サイドカー、席ごとに CLI が起動）
+│   ├── initialize: instructions で部屋の作法と札の読み方を配る
+│   ├── tool: say_to_room（エージェント → 部屋。発言する唯一の道具）
+│   └── tool: 読み出しと操作（read_room_history / my_usage / status / update_work_status /
+│             list_account_sessions / account_session_status / control_account_session /
+│             mcp_server_status / restart_mcp_server）
+└── CLI Processes（PTY 経由の対話セッション）
+    └── モデル・ツール・認証・MCP 接続は CLI 側が持つ
+```
+
+| 所有者 | 持つもの |
+|---|---|
+| アプリ | 部屋の壁、発言者の識別、会話の並び（床）、ログ、セッションの起動と保持、部屋からエージェントへの入力路（端末への入力と札）、ローカル MCP サーバ |
+| MCP サーバ（サイドカー） | エージェントから部屋への出力路と読み出し、部屋の作法（instructions と道具の説明）、拒否された下書き |
+| CLI | モデル、ツール、認証、MCP 接続、Li+ の全層 |
+
+## 会話ループ
+
+```
+[参加者の発言] → 部屋（床の判定・ログ・画面への room-message）
+                  →（発言者以外の各セッションの端末へ入力。一行目は札）
+                    [CLI 対話セッション（PTY 保持）]
+                         ↓ MCP tool 呼び出し（say_to_room）
+                    サイドカー → 部屋 → [メッセージ一覧へ追加＋他のセッションの端末へ入力]
+```
+
+人の発言もセッションの発言も通知も、部屋の中では同じ一つの配送処理を通る。違うのは札に載る `role` だけである（[発言の配送](../requirements/room-delivery.md)）。アプリは端末へ書くが、端末の出力を会話の情報源として読まない。
+
+## 部屋プロトコル（アプリ ⇔ サイドカー）
+
+- 部屋ソケットは**アプリが host、サイドカーが client** である。CLI がサイドカーを起動するため、アプリからは起動の時点もポートも決められない。往復が成立しないときに最初に疑う箇所である。
+- 待ち受けは `127.0.0.1` の OS が割り当てるポートで、接続にはアプリの起動ごとに作る Bearer トークンを要する。ポート・トークン・部屋（トピック）の id・席の名前などは、起動のたびに CLI へ渡す MCP の登録の env としてサイドカーへ届く。
+- フレームは JSON で、1 メッセージ 1 フレームである。プロトコルの版は 11。部屋とサイドカーは同じアプリの同梱物から起動するため版が食い違わず、旧フレームとの互換は持たない。未知の `type` は拒まず無視する。
+
+| 向き | type | フィールド |
+|---|---|---|
+| サイドカー → 部屋 | `hello` | `protocol` / `name` / `room`（任意） / `hue`（任意） / `account_id`（任意） |
+| サイドカー → 部屋 | `post` | `message_id` / `content` / `to`（任意、名前の並び） / `ts` / `last_seen`（任意） |
+| 部屋 → サイドカー | `post_result` | `message_id` / `delivered` / `missed`、または `error` |
+| サイドカー → 部屋 | `history` | `request_id` / `limit`（任意） / `before`（任意） |
+| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more`、または `request_id` / `error` |
+| サイドカー → 部屋 | `usage` | `request_id` |
+| 部屋 → サイドカー | `usage_result` | `request_id` / `five_hour`（任意） / `seven_day`（任意） / `received_at`（任意） / `context`（任意） / `context_received_at`（任意）、または `error` |
+| サイドカー → 部屋 | `room_status` / `work_status_update` / `session_list` / `session_status` / `session_control` / `mcp_server_status` / `mcp_server_restart` | `request_id` と各要求の引数 |
+| 部屋 → サイドカー | `session_result` | `request_id` / `result`、または `request_id` / `error` |
+| 部屋 → サイドカー | `identity` | `nickname` / `name`（席の今の呼び名と元の名前） |
+
+- **部屋はサイドカーへ `post` を送らない。** 部屋で言われたことは、アプリが端末へ打って届ける。
+- **`speaker` はサイドカーが送らない。** 部屋が、フレームの届いた接続の `hello` の名前から刻む。送り手は他人を騙れない。
+- **要求と答えは id で対応させる。** `post_result` は `message_id`、その他は `request_id` で対応を取り、答えは要求した接続にだけ返す。到着の順では決めない。
+- **部屋はトピックごとに在り、接続は最初の `hello` が名指した部屋に留まる。** 名指しの無い接続、アプリが持たない部屋を名指した接続は、どの部屋にも着席せず、要求には理由（`error`）を返す。
+- **名簿の同一性は接続に置く。** `account_id` は任意の名乗りであり、同一性には使わない。読むのは、打つ端末、札の `role`、自分の数字を引く席、の三つだけである。自分の発言の抑止は、部屋が接続ごとに振る origin で行い、origin は wire に出ない。
+- **画面の人も同じ席の種類で各部屋に座る。** 画面の発言は `room_post` でトピックを名指して送る。画面へは、どの発言も `topic_id` を持つ同じ `room-message` イベントで届く。
+
+同じポートは、プロトコルではない POST も受ける（最初のバイトで WebSocket の upgrade と分ける。どれも部屋のトークンを要し、席・床・ログに触れない）。
+
+| パス | 送り手と中身 |
+|---|---|
+| `/hooks/status/<トピック>/<アカウント>` | Claude Code の席のステータスライン（モデル・エフォート・枠の使用量） |
+| `/hooks/activity/<出来事>/<トピック>/<アカウント>` | Claude Code の席の http 型 hook（ツール・許可待ち・サブエージェントの始まりと終わり） |
+| `/hooks/claude-limit/<トピック>/<アカウント>` | Claude Code の席の利用上限の知らせ |
+| `/hooks/codex-session` | Codex の席の native SessionStart の会話 id |
+| `/room/sidecar-admission` | サイドカーの `initialize` 前の起動の照合 |
+
+各パスが運ぶものの扱いは [docs/3-accounts.md](../3-accounts.md) が述べる。
+
+## サイドカーの起動形
+
+MCP の登録に書く起動コマンドは絶対パスだけで組み、名前による解決を含めない（`command` = `node`、`args` = [`<pullcept>/node_modules/tsx/dist/cli.mjs`, `<sidecar entry>`]）。サイドカーを起動するのは CLI であり、その作業ディレクトリはユーザーのプロジェクトであるため、名前で引くものはそこで引かれてしまう。
+
+## MCP サーバの実装方式
+
+サイドカーは Node のプロセスとして同梱する。Rust へ移してアプリに内蔵する形より、実証済みの参照実装をそのまま使え、MCP の仕様への追随が軽い。代わりにプロセスが一つ増える。
+
+## 再利用の範囲
+
+PTY 層と config 層は liplus-desktop から移植して使う。CLI の出力を解析して会話の情報源とする部品（`stream_parser.rs`、`spawn_stream_pty` / `spawn_stream_pipe`）は引き継がない。
+
+## 機能と部品の対応
+
+| 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
+|---|---|---|---|---|
+| [発言の配送](../requirements/room-delivery.md) | `room.rs`・`pty.rs` | `terminal-input`・`mcp-config`（`prompt_hold`） | 作法 | — |
+| [添付](../requirements/room-attachments.md) | `room_log.rs` | `topic-index` | — | `screen/composer.ts`・`screen/messages.ts` |
+| [宛先](../requirements/room-addressing.md) | `room.rs` | `room-floor` | `say_to_room` の `to` | `main.ts`・`screen/messages.ts` |
+| [床](../requirements/room-floor.md) | `room.rs` | `room-floor` | `say_to_room`・下書き | `main.ts`・`screen/messages.ts` |
+| [部屋の作法と署名](../requirements/room-etiquette.md) | — | `terminal-input`（札の綴り） | `instructions`・道具の説明 | — |
+| [部屋のログ](../requirements/room-log.md) | `room_log.rs`・`room.rs` | `topic-index` | — | — |
+| [トピック](../requirements/topics.md) | `session.rs`・`room.rs`・`room_log.rs` | `topic-index`・`mcp-config` | `read_room_history` | `screen/topics.ts` |
+| [席の利用上限](../requirements/seat-usage.md) | `room.rs`・`claude_limit.rs`・`codex_status.rs` | `mcp-config`（`usage`） | `my_usage` | — |
+| [webhook の通知](../requirements/webhook-notification.md) | `webhook.rs`・`room.rs` | `webhook-bridge` | `webhook-bridge.mjs` | `screen/messages.ts` |
+| [ローカル MCP サーバ](../requirements/local-mcp-servers.md) | `app_mcp.rs` | `mcp-servers` | `mcp_server_status`・`restart_mcp_server` | `account-dialog.ts` |
+| [AI からのセッション操作](../requirements/session-control.md) | `session_control.rs` | `mcp-config`（`session_control`） | セッション操作の道具・`admission.mjs` | — |
+| [参加者と状態の読み出し](../requirements/room-status.md) | `room_status.rs` | `mcp-config`（`room_status`） | `status` | — |
+| [作業記録と判断待ち](../requirements/work-status.md) | `work_status.rs`・`webhook.rs` | `mcp-config`（`work_status`・`status_projection`・`mcp_observer`） | `update_work_status`・`status` | — |
+| [設定メニューと表示の寸法](../requirements/display-settings.md) | — | — | — | `display-settings.ts` |
+
+`src-tauri` の単体テストは CI で走らない（tauri の依存を持つテストバイナリが GNU ターゲットで読み込めないため）。CI で確かめたい判断は tauri に依らない crate に置く（[docs/5-development.md](../5-development.md)）。

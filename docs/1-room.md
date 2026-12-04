@@ -1,5 +1,23 @@
 # architecture
 
+> この文書の内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文は移行が終わるまでそのまま残す。食い違うときは新しいページが正である。
+>
+> - 構成: [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md)
+> - 要求仕様: [発言の配送（端末への入力）](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md)
+> - 要求仕様: [添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-attachments.md)
+> - 要求仕様: [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md)
+> - 要求仕様: [床（同時発話の順序付け）](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-floor.md)
+> - 要求仕様: [部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md)
+> - 要求仕様: [部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md)
+> - 要求仕様: [トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md)
+> - 要求仕様: [席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-usage.md)
+> - 要求仕様: [webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md)
+> - 要求仕様: [ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md)
+> - 要求仕様: [AI からのセッション操作](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-control.md)
+> - 要求仕様: [参加者と状態の読み出し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-status.md)
+> - 要求仕様: [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md)
+> - 要求仕様: [設定メニューと表示の寸法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/display-settings.md)
+
 Codex CLI の席も、札が付いた端末入力と標準 MCP の返信・履歴を使う（#272）。配送・床・宛先・自己配送抑止は同じである。Codex の初回 ID は実会話時の native SessionStart から保存し、トピック／アカウントの組に明示して再開する。詳細は「[Codex CLI の起動と再開](3-accounts.md#codex-cli-の起動と再開272)」を参照。
 
 
