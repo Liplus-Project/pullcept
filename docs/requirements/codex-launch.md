@@ -20,7 +20,7 @@
 ## 適用範囲
 
 - このアプリが起動する種別 `Codex CLI` の席。app-server 方式の起動の順序と option の振り分けは [Codex の席を app-server 経由で起動する](codex-app-server.md)、キャラクターの届け方は [Codex のキャラ選択](codex-character.md) が持つ。
-- スマホからの接続と、共有の Codex 接続はこのページの外である。
+- スマホからの接続は [Codex の席へスマホから接続する](codex-remote-control.md)、共有の Codex 接続は [共通の Codex 接続](codex-shared-backend.md) が持つ。
 
 ## 合格条件
 

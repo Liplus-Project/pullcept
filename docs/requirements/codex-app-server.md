@@ -24,7 +24,7 @@ Codex の席を、アプリが立てた app-server の上に本物の TUI を繋
 
 ## 適用範囲
 
-- app-server 方式を選んだ種別 `Codex CLI` の席の、席ごとの server での起動と再開。スマホからの接続で使う共有の Codex 接続の所有と認証はこのページの外である。server の知らせから描く席の様子は [席の様子](seat-activity.md) が持つ。
+- app-server 方式を選んだ種別 `Codex CLI` の席の、席ごとの server での起動と再開。スマホからの接続は [Codex の席へスマホから接続する](codex-remote-control.md)、共有の Codex 接続の所有と認証は [共通の Codex 接続](codex-shared-backend.md) と [席の関所](codex-seat-gateway.md) が持つ。server の知らせから描く席の様子は [席の様子](seat-activity.md) が持つ。
 
 ## 合格条件
 

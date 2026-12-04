@@ -838,6 +838,17 @@ installer は元 hook を同じ folder の一意な `.legacy-*.ps1` に byte 一
 
 ### ニックネーム（#383）
 
+> この節からファイルの終わりまでの内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文はそのまま残す。食い違うときは新しいページが正である。
+>
+> - 構成: [スマホ接続の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/codex-remote-architecture.md)
+> - 要求仕様: [ニックネーム](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/nickname.md)
+> - 要求仕様: [Claude Code の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-remote-control.md)
+> - 要求仕様: [Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md)（中継が「別の接続が使用中」と断るときを含む）
+> - 要求仕様: [共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md)（Windows の専用DB保存先を含む）
+> - 要求仕様: [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md)
+> - 要求仕様: [参加者と状態の読み出し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-status.md)（部屋の `status`）
+> - 要求仕様: [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md)（作業メモと自動 plan）
+
 Account.nickname は任意の文字列で、作成・編集時に保存する。null・未設定・空白のみは name を呼称として使う。name は元の名前という表示属性であり、nickname が設定されていれば宛先の別名にしない。人間・Claude Code・Codex CLI（PTY と app-server）・汎用 CLI は同じ呼称を使用する。MCP サーバ通知は nickname/name の対応を投稿時に読むが、従来どおり席を取らず宛先候補には出ない。キャラクターや CLI の設定・個人の実値は変更しない。
 
 保存成功後、全 topic の接続席を account id で更新する。接続 id・floor 位置は保ち、稼働中の席の発言・応答待ち解除には更新後の呼称を使う。再接続でも保存済み設定を採用する。切断中の行は設定の呼称を表示する。過去の投稿の呼称・元の名前・宛先は保存時のままで、旧設定や旧ログを一括書換えしない。

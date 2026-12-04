@@ -85,6 +85,6 @@ server の停止は三重である: 席ごとの見張り（端末の終わり�
 | [他の部屋の登録を起動しない](../requirements/sibling-registrations.md) | `session.rs` | `mcp-config` | `index.ts`（`SEAT_REFUSAL`） | `account-dialog.ts` |
 | [起動とサイドカーの対応](../requirements/sidecar-admission.md) | `session.rs`・`room.rs` | `mcp-config`（`codex::admission`） | `admission.mjs`・`index.ts` | — |
 
-席が自分の値と様子をアプリへ届ける経路は [席の報告の構成](seat-report-architecture.md)、利用上限の経路は [利用上限の構成](usage-limit-architecture.md) が持つ。
+席が自分の値と様子をアプリへ届ける経路は [席の報告の構成](seat-report-architecture.md)、利用上限の経路は [利用上限の構成](usage-limit-architecture.md)、スマホ接続の server と関所は [スマホ接続の構成](codex-remote-architecture.md) が持つ。
 
 `src-tauri` の単体テストは CI で走らない。起動の行の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](../5-development.md)）。
