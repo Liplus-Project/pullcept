@@ -1,0 +1,33 @@
+# CI と配布のビルド
+
+## 目的
+
+main へ入る変更を、アプリが動く Windows の上で型・ビルド・テストに通してから取り込めるようにし、リリースを公開したら同じ形のビルドでインストーラーを作ってそのリリースに付ける。
+
+## 要求
+
+- **R-1 Windows で確かめる** — main への push と main へ向けた pull request で、Windows の上で次を走らせる：依存を `npm ci` で入れること、画面の型検査とビルド、サイドカーの型検査とテスト、HTML プレビューの Edge での試験、`src-tauri` の Rust のコンパイル確認（`x86_64-pc-windows-gnu`）、tauri に依存しない各 crate のテスト、パッチした portable-pty の ConPTY の終了の試験、版を固定した Codex CLI でのモデルを呼ばない試験、大きいアイコンの確認。
+- **R-2 webhook のブリッジを Node 24 でも確かめる** — 同じ契機で、Node 24 の上で webhook のブリッジのテスト（`sidecar/test/webhook-bridge.test.mjs`）を別のジョブとして走らせる。
+- **R-3 一つの関門** — ブランチ保護が求める状態は `CI` の一つだけである。`CI` は R-1 と R-2 のジョブの結果を待ち、どちらかが成功でなければ失敗する。ジョブを足したら `CI` の待つ先に足し、ブランチ保護の設定は変えない。
+- **R-4 Rust の版を固定する** — CI と配布のビルドは同じ Rust の版（`RUST_TOOLCHAIN`）で走る。版を上げるときは、その版で tauri のビルドが通ることと一緒に上げる。Rust のキャッシュの鍵は版を含み、別の版で作ったものを戻さない。
+- **R-5 リリースの公開でインストーラーを作る** — GitHub のリリースが公開されたら、Windows の上で依存を `npm ci` で入れ、tauri-action でアプリをビルドし、できたインストーラーをそのリリース（同じタグ・名前・id）に付ける。
+
+## 適用範囲
+
+- このリポジトリの GitHub Actions（`.github/workflows/ci.yml`・`cd.yml`）。
+- リリースを作ること、Latest にすることは人の判断であり、ここでは扱わない。インストーラーに同梱するものは [第三者のライセンス表記](third-party-notices.md) R-5 が持つ。
+
+## 合格条件
+
+- **R-1** — main へ向けた pull request で、R-1 の各段が走り、どれかが失敗すれば `CI` が失敗する。
+- **R-3** — `check` か `bridge-node24` のどちらかが失敗・取消のとき、`CI` が失敗する。
+- **R-5** — リリースを公開すると、そのリリースにインストーラーが付く。
+
+## 確認方法
+
+- **R-1**〜**R-5** — 未（ワークフローそのものを試すテストは無い）。
+
+## 実現
+
+- [.github/workflows/ci.yml](../../.github/workflows/ci.yml) — `check`・`bridge-node24`・関門の `CI`、Rust の版の固定
+- [.github/workflows/cd.yml](../../.github/workflows/cd.yml) — リリースの公開でのビルドと添付

@@ -220,6 +220,60 @@ app-server 方式の Codex の席について、席の server がアプリへ送
 
 ## 実装済み
 
+> この節からファイルの終わりまで（実装済み、実機で確認済み、未実装、永続作業・判断待ち・MCP 観測）が述べる挙動は、機能ごとの要求仕様のページが持つ。以下の本文は経緯の記録としてそのまま残す。食い違うときは要求仕様のページが正である。実機での確認の記録と、未実装の節の実機確認の項目は記録であり、要求には移していない。未実装の節のうち機能の項目は、持たないこととして要求仕様のページの適用範囲にある（順番の付与は床、クラッシュの後始末と孤児の引き取りはアプリの終了、読み戻した行の引用は部屋のログ）。CLI の出力から状態を読む形は、出力を読まずに hook と app-server の知らせで席の様子を出す形として実装された（Claude Code の席の hook、席の様子）。plugin としての allowlist 掲載は、部屋が channel を使わなくなって条件から外れた。
+>
+> - 構成: [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md)（アプリの基盤、PTY、設定とセッションの永続化、部屋ソケット、サイドカー）
+> - 要求仕様: [部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md)
+> - 要求仕様: [部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md)
+> - 要求仕様: [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md)
+> - 要求仕様: [床（同時発話の順序付け）](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-floor.md)
+> - 要求仕様: [部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md)（R-10 トピックの前の一本のログの移し入れ）
+> - 要求仕様: [トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md)
+> - 要求仕様: [トピックの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topic-list.md)
+> - 要求仕様: [席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-usage.md)
+> - 要求仕様: [発言の配送（端末への入力）](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md)
+> - 要求仕様: [アカウント](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/accounts.md)
+> - 要求仕様: [アカウントの席と繋ぎ直し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-seats.md)
+> - 要求仕様: [既存設定からの移行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/config-migration.md)
+> - 要求仕様: [起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md)
+> - 要求仕様: [再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md)
+> - 要求仕様: [起動の行に載せられない値](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-field-check.md)
+> - 要求仕様: [Claude Code の席のキャラクター](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-character.md)
+> - 要求仕様: [アカウントの環境変数](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-env.md)
+> - 要求仕様: [他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md)
+> - 要求仕様: [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md)
+> - 要求仕様: [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)
+> - 要求仕様: [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)
+> - 要求仕様: [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)
+> - 要求仕様: [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)
+> - 要求仕様: [Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md)
+> - 要求仕様: [参加者ごとの色](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-colors.md)
+> - 要求仕様: [入力欄](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer.md)
+> - 要求仕様: [入力欄の添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer-attachments.md)
+> - 要求仕様: [添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-attachments.md)
+> - 要求仕様: [会話面の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md)
+> - 要求仕様: [会話面の文字サイズ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-text-size.md)
+> - 要求仕様: [会話面のスクロール](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-scrolling.md)
+> - 要求仕様: [画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md)
+> - 要求仕様: [画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md)
+> - 要求仕様: [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md)
+> - 要求仕様: [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md)
+> - 要求仕様: [アカウントの削除](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-delete.md)
+> - 要求仕様: [アカウントの画像](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-avatar.md)
+> - 要求仕様: [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md)
+> - 要求仕様: [アプリの終了](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-quit.md)
+> - 要求仕様: [左右の面の開閉と幅](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidebars.md)
+> - 要求仕様: [タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md)（R-9 窓の題）
+> - 要求仕様: [アプリのアイコン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-icon.md)
+> - 要求仕様: [設定メニューと表示の寸法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/display-settings.md)
+> - 要求仕様: [ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md)
+> - 要求仕様: [webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md)
+> - 要求仕様: [CI と配布のビルド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/ci-cd.md)（Windows CI とリリース公開時の CD）
+> - 要求仕様: [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md)
+> - 要求仕様: [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md)
+> - 要求仕様: [参加者と状態の読み出し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-status.md)
+> - 要求仕様: [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md)
+
 - Tauri 2 による Windows デスクトップアプリの基盤
 - Rust の PTY コマンド（起動 / 入力 / リサイズ / 終了）
 - アカウント設定とセッションデータの JSON 永続化
