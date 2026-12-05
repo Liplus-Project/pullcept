@@ -30,6 +30,7 @@ Claude Code の席の親セッションが利用上限で止まったこと、�
 - 記録の行の形（`isApiErrorMessage`・`error`・`quotaLimits`）は Claude Code の公開仕様ではなく、実際の記録で観測した形である。
 - アカウントが再開の指示を切っているときの知らせの違いは [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md) が持つ。
 - 実機での親の制限 → 再開 → 正常な応答の確認は、合成試験の成功だけでは完了としない。
+- 止まっている間に打たれた発言（R-11）はそれぞれ利用上限で終わるターンになり、解除の後にまとめは渡らない。席は要るなら `read_room_history` で読む。
 
 ## 合格条件
 

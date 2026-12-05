@@ -20,7 +20,10 @@ GitHub の webhook イベントをアプリ本体が受け、AI の席が居る�
 ## 適用範囲
 
 - アプリが起動するローカル MCP サーバのうち、channel の通知を送るもの（既定は同梱の `github-webhook-mcp` のブリッジ）。
-- 席が自分の CLI に読み込んだ `github-webhook-mcp`（`.mcp.json` など）はこの仕組みの外であり、変わらず受け続ける。
+- 席が自分の CLI に読み込んだ `github-webhook-mcp`（`.mcp.json` など）はこの仕組みの外であり、変わらず受け続ける。その席には同じイベントがその channel と部屋の通知の二度届く。
+- 受ける形はブリッジの `notifications/claude/channel`（Claude Code の experimental な channel の形）であり、その形が変われば受け方を直すことになる。
+- 通知は入る部屋の数だけそれぞれのログに残り、各部屋の席が反応すればそのぶん利用枠を使う。
+- 既に描いた畳みは、トピックを描き直すまで描いた時点の名前と色のままである。
 
 ## 合格条件
 

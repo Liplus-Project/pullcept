@@ -112,4 +112,4 @@ PTY 層と config 層は liplus-desktop から移植して使う。CLI の出力
 | [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md) | `work_status.rs`・`webhook.rs` | `mcp-config`（`work_status`・`status_projection`・`mcp_observer`） | `update_work_status`・`status` | — |
 | [設定メニューと表示の寸法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/display-settings.md) | — | — | — | `display-settings.ts` |
 
-`src-tauri` の単体テストは CI で走らない（tauri の依存を持つテストバイナリが GNU ターゲットで読み込めないため）。CI で確かめたい判断は tauri に依らない crate に置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。
+`src-tauri` の単体テストは CI で走らない（tauri の依存を持つテストバイナリが GNU ターゲットで読み込めないため）。CI で確かめたい判断は tauri に依らない crate に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。

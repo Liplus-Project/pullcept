@@ -21,6 +21,7 @@
 - このアプリのサイドカーを読み込むすべての席（Claude Code・Codex CLI・汎用 CLI）。
 - Claude Code は server instructions を `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`（既定 2048）で切る。Codex CLI は通常の MCP サーバとして登録するため、この長さでは切られない。
 - 署名の対象は本文のある書き込みだけで、push・ラベル・workflow_run は対象外である。
+- 席の環境に残った旧い `PULLCEPT_CHARACTER` は読まず、`instructions` に入れない（R-1 の確認方法のテストが見る）。
 
 ## 合格条件
 

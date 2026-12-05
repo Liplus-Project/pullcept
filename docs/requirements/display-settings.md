@@ -16,6 +16,7 @@
 ## 適用範囲
 
 - アプリの画面全体。ローカル MCP サーバの設定は各 `mcp` アカウントの窓にある（[ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md)）。
+- 左右の面も UI の大きさに従うため、大きくすると会話面の幅が減る。狭い窓では面を畳んで受ける。面の幅だけを UI の大きさから外すことはしない。
 
 ## 合格条件
 

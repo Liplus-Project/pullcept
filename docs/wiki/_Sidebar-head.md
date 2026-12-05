@@ -94,6 +94,7 @@
 
 - [[アカウントの構成|system-account-architecture]]
 - [[スマホ接続の構成|system-codex-remote-architecture]]
+- [[開発とテストの構成|system-development-architecture]]
 - [[部屋の構成|system-room-architecture]]
 - [[画面の構成|system-screen-architecture]]
 - [[席の起動の構成|system-seat-launch-architecture]]

@@ -1,5 +1,21 @@
 # 開発・テスト・配布
 
+> この文書の内容は、機能ごとの要求仕様と構成のページへ移している。以下の本文は経緯の記録としてそのまま残す。食い違うときは新しいページが正である。日付つきの手元での確認の記録、配布の段階（一般配布の条件は部屋が channel を使わなくなって外れた）は記録であり、移していない。本文の第三者のライセンス表記の起点と許すライセンスの一覧、部屋の作法の長さの上限（1024 字）は古く、要求仕様のページが正である。
+>
+> - 構成: [開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)（判断を置く crate、画面のコードの分け方、テストの置き場、手で走らせる試験、依存とビルドの手当て、往復が成立しないときの切り分け）
+> - 構成: [画面の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/screen-architecture.md)（窓の枠、アプリのコマンドの権限）
+> - 要求仕様: [CI と配布のビルド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/ci-cd.md)（CI が走らせるもの、Rust の版の固定）
+> - 要求仕様: [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md)
+> - 要求仕様: [アプリのアイコン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-icon.md)
+> - 要求仕様: [タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md)（窓の枠と窓の題）
+> - 要求仕様: [HTML のプレビュー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/html-preview.md)（プレビューに権限を与えないこと）
+> - 要求仕様: [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md)（ブロック要素の塗り方）
+> - 要求仕様: [部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md)（作法の長さと冒頭、旧い `PULLCEPT_CHARACTER` を入れないこと）
+> - 要求仕様: [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)（R-11 プレビューは画面を止めない）
+> - 要求仕様: [webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md)（ブリッジに頼る性質）
+> - 要求仕様: [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md)・[共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md)（native relay と保存先の回帰の境界）
+> - 要求仕様: [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)（標準の方式）
+
 ## フロントエンドの責務（#379）
 
 `src/main.ts` は画面の組み立て（DOM の要素の取得、部分どうしで共有する状態、`main()` の起動とリスナーの結線、各部分の factory の生成）を持つ。画面の部分ごとの描画と操作は `src/screen/` に、`src/styles/` の CSS と同じ単位で置く（#616）。`base.ts`（ボタンの絵・話し手の色相・時刻の書き方）、`titlebar.ts`（部屋の見出し・窓のボタン）、`layout.ts`（二つの欄の開け閉め）、`room.ts`（部屋のスクロールと考え中の行）、`messages.ts`（発言の描画・許可の確認・宛先の待ち・本文のリンクとコード・添付の表示）、`composer.ts`（宛先の候補・添付・送信。エディター本体は `src/composer.ts`）、`diagnostics.ts`（診断の欄）、`topics.ts`（トピックの一覧・名前の変更・削除の確認）、`participants.ts`（参加者の欄・行のメニュー・参加）、`end-confirm.ts`（席の終了とアプリの終了の確認）である。`base.ts` は `main.ts` の名前を読まないので普通の export で、他は `create…(deps)` の factory であり、`main.ts` に残る名前は `deps` を通して読み書きする。席の表示語と使用量の判定は `src/seat-status.ts` の純粋関数が持ち、部屋が返事を待っているかは呼び出し側が渡す。端末、選択中の席、トピックごとの選択、席の読み戻し、PTY の購読と破棄、出力の静けさを測るタイマー、起動・再開・終了、席の統計と活動通知の適用は `src/session-controller.ts` の factory が所有する。外へ渡すのは照会と操作であり、内部の Map は渡さない。破棄済みの席へ遅れて届く PTY の callback と、購読待ちの間に破棄された席の listener もここで拒否・解除する。
@@ -45,7 +61,7 @@ webhook の通知（#169）のうち、ブリッジへ書く三つの行、ブ�
 
 画面に入れるライブラリを足したり版を上げたりしたら、`node scripts/third-party-notices.mjs` で `THIRD-PARTY-NOTICES.txt` を作り直す（#354）。ファイルは `src/composer.ts` が読み込むパッケージを起点に、`package-lock.json` の依存（peer を含む）をたどり、各パッケージが `node_modules` に持つ LICENSE の本文を写す。許すライセンス（MIT・BSD・ISC・Apache-2.0）の外のものや LICENSE の無いものがあれば、作らずに止まる。`sidecar/test/third-party-notices.test.mjs` は、ファイルが今のロックファイルから作ったものと一致しないとき、`src/composer.ts` が一覧に無いパッケージを読み込んだとき、インストーラーの同梱物（`src-tauri/tauri.conf.json` の `bundle.resources`）から外れたときに落ちる。Rust の crate を足したり版を上げたりしたら、`node scripts/rust-notices.mjs` で `THIRD-PARTY-NOTICES-RUST.txt` を作り直す（#360、cargo と crate のソースが要る）。許すライセンスの外のもの（名前を挙げた MPL-2.0 の 5 件を除く）や、ライセンスのファイルが無く `scripts/rust-licences/` にも挙げていないものがあれば止まる。テストは cargo を使わず、ファイルが挙げる crate と版が `src-tauri/Cargo.lock` にすべてあることを確かめる。
 
-開発版の再起動スクリプト `scripts/restart-pullcept.ps1`（#408、使い方は [README.md](../README.md#作り直して再起動する408)）は、`sidecar/test/restart-pullcept.test.mjs` が一時ディレクトリに作った偽のクローンへ `-DryRun` で走らせて確かめる。`.cargo/config.toml` の `target-dir` を読むこと、ログを書くこと、クローンでないディレクトリを拒むことまでであり、プロセスの終了と `tauri dev` の起動は走らせない。実機で通したかは未確認である。
+開発版の再起動スクリプト `scripts/restart-pullcept.ps1`（#408、使い方は [README.md](https://github.com/Liplus-Project/pullcept/blob/main/README.md#作り直して再起動する408)）は、`sidecar/test/restart-pullcept.test.mjs` が一時ディレクトリに作った偽のクローンへ `-DryRun` で走らせて確かめる。`.cargo/config.toml` の `target-dir` を読むこと、ログを書くこと、クローンでないディレクトリを拒むことまでであり、プロセスの終了と `tauri dev` の起動は走らせない。実機で通したかは未確認である。
 
 理由は依存の正しさと、テストが実行できることの両方である。これらのロジックが tauri を必要とする理由はそもそも無い。加えて `src-tauri` 側に置くと、テストバイナリが tauri の依存ツリー全体をリンクするため、GNU ターゲットでは `STATUS_ENTRYPOINT_NOT_FOUND`（`0xc0000139`）でプロセスが起動せず、アサーションが一度も実行されない。これはローカル環境固有ではなく CI でも再現する（run 32431917979）。特定の依存クレートまでは切り分けていない。
 
@@ -145,7 +161,7 @@ npx tauri icon src-tauri/app-icon.svg -o src-tauri/icons
 
 ## 開発環境とビルド手順
 
-[README.md](../README.md) を参照。本仕様では再記述しない。
+[README.md](https://github.com/Liplus-Project/pullcept/blob/main/README.md) を参照。本仕様では再記述しない。
 
 ## `@xterm/addon-webgl` へのパッチ（#278）
 

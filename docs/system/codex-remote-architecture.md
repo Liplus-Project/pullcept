@@ -67,4 +67,4 @@ server 自身は保存先のログ DB に接続ごとの要求を記録してい
 | [共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md) | `session.rs`・`codex_app_server.rs` | `mcp-config`（`codex::remote`・`codex::app_server`）・`codex-remote`（`pool`・`credential`・`detach`） | `shared-seat.mjs` | `codex-remote.ts` |
 | [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md) | `codex_app_server.rs` | `codex-remote`（`gateway`） | — | — |
 
-`crates/codex-remote` の試験は CI で走る。固定版の CLI（`@openai/codex@0.162.1`）を使う試験（`tests/native_shared.rs`）は、モデルを呼ばずに `scripts/test-codex-shared.mjs` から走る。`src-tauri` の単体テストは CI で走らない（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。
+`crates/codex-remote` の試験は CI で走る。固定版の CLI（`@openai/codex@0.162.1`）を使う試験（`tests/native_shared.rs`）は、モデルを呼ばずに `scripts/test-codex-shared.mjs` から走る。`src-tauri` の単体テストは CI で走らない（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。

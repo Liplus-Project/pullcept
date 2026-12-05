@@ -59,6 +59,7 @@
 
 - 走っている AI の席の語（アカウントの一覧の札、会話面の下の一行）。起動前後の語（未起動・起動中・終了・起動失敗）は [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) が持つ。
 - 「出力中」は部屋へ発言が来ることを主張しない。「待機」は入力待ちと確認の画面での停止を区別しない。どちらも受け入れた範囲である。
+- 「制限中」の札に解除の時刻を添えない。時刻は「状態」の欄（[セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) R-5）が出す。
 
 ## 合格条件
 
