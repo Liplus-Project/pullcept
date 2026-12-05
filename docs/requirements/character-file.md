@@ -10,16 +10,16 @@
 - **R-2 読む** — 開いたときに読み、ファイルが無ければ空で開いてそのことを出す。種別・作業ディレクトリ・キャラクターのどれかが変われば読み直す。本文に保存していない変更があるときは読み直さず、変更が捨てられることを出して「読み直す」を置く。場所が変わったまま保存すれば、書き先が決まらないため保存を止める。キャラクター欄が空なら本文の欄は使えず、名前を書くよう出す。
 - **R-3 書く** — 保存のとき、本文が変わっていればそのパスへ書き、変わっていなければ書かない。`output-styles` のフォルダーもファイルも無ければ作る。空の本文で新しいファイルは作らない。閉じるは何も書かない。削除の操作は持たない。
 - **R-4 同じファイルを着ている他のアカウント** — キャラクター欄に名前を書いた他のアカウントが同じファイルを着ていれば、その名前を出し、もう一度の保存で保存する。キャラクター欄が空のアカウントは数えない。
-- **R-5 Codex のフォルダーが無いとき** — 種別 `Codex CLI` の作業ディレクトリに `.codex/output-styles` が無ければ、そのことを出す。output-style がオンなら本文より先に読み込み役を設置する（[アカウントから読み込み役を用意する](codex-style-setup.md)）。オフのまま本文を保存してフォルダーを作るときは、その作業ディレクトリの Codex の席がファイル方式になることを出し、もう一度の保存で作る。
+- **R-5 Codex のフォルダーが無いとき** — 種別 `Codex CLI` の作業ディレクトリに `.codex/output-styles` が無ければ、そのことを出す。output-style がオンなら本文より先に読み込み役を設置する（[アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md)）。オフのまま本文を保存してフォルダーを作るときは、その作業ディレクトリの Codex の席がファイル方式になることを出し、もう一度の保存で作る。
 - **R-6 外での変更** — 開いた後に他所でファイルが変わっていれば、上書きせずに止める。開いた時のバイト列の指紋と照らす。
 - **R-7 frontmatter の名前** — frontmatter の `name:` がキャラクター欄と違うファイルには、そのことを出す（Claude は `name:` で選ぶため選ばれず、Codex の読み込み役はファイル名と違う `name:` で起動を止める）。
-- **R-8 パスの検査** — 書き込みはアプリの側で行う。キャラクターは 128 文字以下の素のファイル名である（区切り文字・`..`・`.` で終わる名前・Windows が予約する名前・制御文字・前後の空白を含まない。Codex は [Codex のキャラ選択](codex-character.md) R-1 の文法）。作業ディレクトリは在る絶対パスであり、書き先は junction やリンクを辿っても作業ディレクトリの中に在る。在るファイルはその場で書き換え、リンクで共有されたファイルは一つのままである。
+- **R-8 パスの検査** — 書き込みはアプリの側で行う。キャラクターは 128 文字以下の素のファイル名である（区切り文字・`..`・`.` で終わる名前・Windows が予約する名前・制御文字・前後の空白を含まない。Codex は [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) R-1 の文法）。作業ディレクトリは在る絶対パスであり、書き先は junction やリンクを辿っても作業ディレクトリの中に在る。在るファイルはその場で書き換え、リンクで共有されたファイルは一つのままである。
 - **R-9 文字コードと大きさ** — UTF-8 であり、読めた改行の形（CRLF／LF）と BOM を保って書き戻す。UTF-8 として読めないファイルは開かない。大きさは読みも書きも 128 KiB までである。
 - **R-10 効くのは次の起動から** — 保存した本文が効くのはその席の次の起動からであり、欄の下にそう書く。
 
 ## 適用範囲
 
-- アカウントの窓の「キャラクター」の項目の本文の欄。キャラクターの選び方は [Claude Code の席のキャラクター](claude-character.md) と [Codex のキャラ選択](codex-character.md) が持つ。Li+ の更新が style のファイルを上書きしないことはこのアプリの外の事実であり、このページは頼らない。
+- アカウントの窓の「キャラクター」の項目の本文の欄。キャラクターの選び方は [Claude Code の席のキャラクター](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-character.md) と [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) が持つ。Li+ の更新が style のファイルを上書きしないことはこのアプリの外の事実であり、このページは頼らない。
 
 ## 合格条件
 
@@ -45,7 +45,7 @@
 
 ## 実現
 
-- [crates/character-file/src/lib.rs](../../crates/character-file/src/lib.rs) — 場所、名前の検査、読み書き、指紋、着ているアカウント
-- [src-tauri/src/character_editor.rs](../../src-tauri/src/character_editor.rs) — 窓からの呼び出し
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 本文の欄、読み直し、二度目の保存
-- [index.html](../../index.html) — 欄の下の注記
+- [crates/character-file/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/character-file/src/lib.rs) — 場所、名前の検査、読み書き、指紋、着ているアカウント
+- [src-tauri/src/character_editor.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/character_editor.rs) — 窓からの呼び出し
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 本文の欄、読み直し、二度目の保存
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) — 欄の下の注記

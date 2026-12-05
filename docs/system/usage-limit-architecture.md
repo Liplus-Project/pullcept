@@ -1,6 +1,6 @@
 # 利用上限の構成
 
-席が利用上限で止まったことを読み、部屋に知らせ、解除後に再開を促す経路と、各部品の持ち場をまとめる。どの経路も端末の出力は読まず、CLI が構造化して書くもの（会話の記録・rollout）と、Codex の app-server の答えだけを読む。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。値と様子の経路は [席の報告の構成](seat-report-architecture.md) が持つ。
+席が利用上限で止まったことを読み、部屋に知らせ、解除後に再開を促す経路と、各部品の持ち場をまとめる。どの経路も端末の出力は読まず、CLI が構造化して書くもの（会話の記録・rollout）と、Codex の app-server の答えだけを読む。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。値と様子の経路は [席の報告の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-report-architecture.md) が持つ。
 
 ## 二つの席の違い
 
@@ -41,10 +41,10 @@ Codex CLI の席
 
 | 機能 | アプリ（src-tauri） | crate | サイドカー・スクリプト | 画面（src） |
 |---|---|---|---|---|
-| [Codex の席の利用上限](../requirements/codex-usage-limit.md) | `codex_limit.rs`・`codex_status.rs` | `mcp-config`（`codex::limit`・`codex::status`）・`topic-index`（`mailboxes_path`） | — | `seat-status.ts` |
-| [Claude Code の親の利用上限](../requirements/claude-usage-limit.md) | `claude_limit.rs`・`session.rs`・`room.rs` | `mcp-config`（`claude_limit`・`claude_notice`） | — | `seat-status.ts` |
-| [解除予定時刻の再開の指示](../requirements/claude-resume.md) | `claude_limit.rs`・`hook_activity.rs` | `mcp-config`（`claude_resume`・`claude_notice`・`hook_activity`） | — | — |
-| [再開の指示を切る](../requirements/resume-notice.md) | `config.rs`・`config/account.rs`・`claude_limit.rs`・`codex_limit.rs` | — | — | `account-dialog.ts` |
-| [利用上限の知らせの移行](../requirements/limit-notice-migration.md) | `room.rs`・`session.rs` | `room-floor`・`mcp-config`（`claude_notice`） | `scripts/notify-stop-migration.ps1`・`scripts/install-notify-stop-migration.ps1` | — |
+| [Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md) | `codex_limit.rs`・`codex_status.rs` | `mcp-config`（`codex::limit`・`codex::status`）・`topic-index`（`mailboxes_path`） | — | `seat-status.ts` |
+| [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) | `claude_limit.rs`・`session.rs`・`room.rs` | `mcp-config`（`claude_limit`・`claude_notice`） | — | `seat-status.ts` |
+| [解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md) | `claude_limit.rs`・`hook_activity.rs` | `mcp-config`（`claude_resume`・`claude_notice`・`hook_activity`） | — | — |
+| [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md) | `config.rs`・`config/account.rs`・`claude_limit.rs`・`codex_limit.rs` | — | — | `account-dialog.ts` |
+| [利用上限の知らせの移行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/limit-notice-migration.md) | `room.rs`・`session.rs` | `room-floor`・`mcp-config`（`claude_notice`） | `scripts/notify-stop-migration.ps1`・`scripts/install-notify-stop-migration.ps1` | — |
 
-`src-tauri` の単体テストは CI で走らない。判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](../5-development.md)）。
+`src-tauri` の単体テストは CI で走らない。判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

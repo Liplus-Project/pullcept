@@ -31,7 +31,7 @@
 - **R-6** — 呼び名 `Lin`・元の名前 `Claude Lin` の席の `instructions` が両方を示し、署名の行が `— Claude Lin` である。
 - **R-7** — `tools/list` に発言する道具が `say_to_room` だけである。
 - **R-8** — 配達できた `say_to_room` の結果に、他の席の札に載るのと同じ `message_id` がある。
-- **R-9** — 部屋の席が書いた本文の最終行が上の形をとり、アプリの webhook 通知でその名前が読み取れる（[webhook の通知](webhook-notification.md) R-6）。
+- **R-9** — 部屋の席が書いた本文の最終行が上の形をとり、アプリの webhook 通知でその名前が読み取れる（[webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md) R-6）。
 
 ## 確認方法
 
@@ -43,6 +43,6 @@
 
 ## 実現
 
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `instructions()` と各道具の説明
-- [sidecar/test/round-trip.test.mjs](../../sidecar/test/round-trip.test.mjs) — 作法の全文と長さ
-- [crates/terminal-input/src/lib.rs](../../crates/terminal-input/src/lib.rs) — 作法が名指す札の綴り
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `instructions()` と各道具の説明
+- [sidecar/test/round-trip.test.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/test/round-trip.test.mjs) — 作法の全文と長さ
+- [crates/terminal-input/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/terminal-input/src/lib.rs) — 作法が名指す札の綴り

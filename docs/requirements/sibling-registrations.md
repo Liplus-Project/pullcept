@@ -9,7 +9,7 @@
 - **R-1 名指して止める** — 起動の行の `--settings` に `disabledMcpjsonServers` を載せ、作業ディレクトリの `.mcp.json` に在る `pullcept-room` で始まる鍵のうち、この起動自身の一本を除く全部を名指す。同じアカウントの別のトピックのエントリもここに入る。止める登録が無ければ載せない。
 - **R-2 起動の鍵では絞らない** — 止めるのは `disabledMcpjsonServers` だけである。`enabledMcpjsonServers` は承認の鍵であって起動の鍵ではなく、そこに自分の一本だけを挙げても他は止まらない。
 - **R-3 出所はファイル** — 名指す一覧は `.mcp.json` の実物から読み、アカウントの一覧からは作らない。アプリから削除されたアカウントの登録や、別の経路で書かれた `pullcept-room` 接頭辞の登録も名指す。
-- **R-4 書く前に読む** — 一覧は登録を書く前に読み、登録が書いた後に残すファイル（[部屋のサーバの登録](room-registration.md) R-5 の掃除と同じ判定を通したもの）について答える。JSON として読めない `.mcp.json` は、何も書かないうちに理由を示して起動を拒む。
+- **R-4 書く前に読む** — 一覧は登録を書く前に読み、登録が書いた後に残すファイル（[部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md) R-5 の掃除と同じ判定を通したもの）について答える。JSON として読めない `.mcp.json` は、何も書かないうちに理由を示して起動を拒む。
 - **R-5 止める登録があれば `--settings` を載せる** — キャラクターを宣言しないアカウントでも、止める登録があれば `--settings` を載せる。起動オプションが自前の `--settings` を持つアカウントは、キャラクターを宣言しているときに加えて止める登録があるときも、二つを並べずに起動を拒む。拒否の文面は、キャラクターのためか止める登録のためかを言い分ける。
 - **R-6 走る行の表示にも載る** — アカウントの窓の走る行の表示にも同じ名指しが載る。表示は作業ディレクトリの欄が指すディレクトリを読み、そこに `.mcp.json` が読めなければ何も名指さない。
 - **R-7 サイドカーが起動した者を確かめる** — サイドカーは、自分を起動した CLI のプロセスから受け継いだ `PULLCEPT_LAUNCHED_AS`（起動したアカウント）と `PULLCEPT_LAUNCHED_ROOM`（起動したトピック）を、自分のエントリの `PULLCEPT_ACCOUNT_ID` と `PULLCEPT_ROOM_ID` と比べる。アカウントが違うとき、アカウントを名指すエントリで部屋が違うとき、部屋に入らない。名指しを読んでから CLI がファイルを読むまでの間に別の起動が足したエントリも、これで閉じる。
@@ -20,7 +20,7 @@
 ## 適用範囲
 
 - 種別 `Claude Code` と `CLI（汎用）` の席。種別 `Codex CLI` の席は起動の行に自分の一本だけを持ち、他の登録を名指さない。
-- 一アカウント一席（[アカウントの席と繋ぎ直し](account-seats.md)）はアプリの中の制約であり、他のプロセスが同じ id で入る経路はこのページの R-7・R-8 が閉じる範囲だけを閉じる。
+- 一アカウント一席（[アカウントの席と繋ぎ直し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-seats.md)）はアプリの中の制約であり、他のプロセスが同じ id で入る経路はこのページの R-7・R-8 が閉じる範囲だけを閉じる。
 
 ## 合格条件
 
@@ -44,6 +44,6 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 名指す一覧（`other_room_servers`）、`--settings` への載せ方（`settings_launch_args`）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動の前の読み取りと拒否、走る行の表示
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — 起動した者の突き合わせ（`SEAT_REFUSAL`）
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 名指す一覧（`other_room_servers`）、`--settings` への載せ方（`settings_launch_args`）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動の前の読み取りと拒否、走る行の表示
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — 起動した者の突き合わせ（`SEAT_REFUSAL`）

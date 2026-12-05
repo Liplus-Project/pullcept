@@ -20,8 +20,8 @@
   - 起動オプションの `-c` のうち `hooks`・`tools`・`mcp_servers` に関わるものは server の行に載せず、会話ごとの設定として渡す。model・effort・作業フォルダー・承認と sandbox・指示・計画のツール・止める style hook・部屋の MCP も会話ごとに渡す。
   - 会話ごとの設定では、その席の部屋の MCP だけを有効にし、server の設定にあるほかの Pullcept の部屋の MCP は明示的に無効にする。
   - 購読者の無い待機中の会話を閉じるまでの時間（`thread_unload_delay_secs`）は、利用者が書いていなければ 0 秒にする。
-  - 部屋の MCP の定義と Codex の起動の他の要求は [Codex の席を app-server 経由で起動する](codex-app-server.md) と同じである。
-- **R-7 部屋の資格は席の寿命に縛る** — 部屋のトークン・投稿先・起動の capability は、server の引数にも設定にも載せない。席ごとに作業先へ一回限りのファイル（`seat-<UUID>.json`）を新しく作り、サイドカーの環境に要る `PULLCEPT_` の値だけを書き、会話の設定にはそのパスだけを載せる。サイドカーの起動補助はファイルを読んで環境に移し、読めたことを `.ready` の印で知らせる。アプリは印を 30 秒まで待ち、来なければ起動を止める。ファイルは席が止まるまで残し、Windows ではアプリのハンドルが閉じれば消える（delete-on-close）ので、正常に終わってもアプリが落ちても残らない。部屋への参加は起動の世代を照合するので、別の起動がファイルを読んで席を取り直すことはできない（[起動とサイドカーの対応](sidecar-admission.md)）。
+  - 部屋の MCP の定義と Codex の起動の他の要求は [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) と同じである。
+- **R-7 部屋の資格は席の寿命に縛る** — 部屋のトークン・投稿先・起動の capability は、server の引数にも設定にも載せない。席ごとに作業先へ一回限りのファイル（`seat-<UUID>.json`）を新しく作り、サイドカーの環境に要る `PULLCEPT_` の値だけを書き、会話の設定にはそのパスだけを載せる。サイドカーの起動補助はファイルを読んで環境に移し、読めたことを `.ready` の印で知らせる。アプリは印を 30 秒まで待ち、来なければ起動を止める。ファイルは席が止まるまで残し、Windows ではアプリのハンドルが閉じれば消える（delete-on-close）ので、正常に終わってもアプリが落ちても残らない。部屋への参加は起動の世代を照合するので、別の起動がファイルを読んで席を取り直すことはできない（[起動とサイドカーの対応](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidecar-admission.md)）。
 - **R-8 接続画面** — 共有の席の接続画面は見出しを「共通の Codex スマホ接続」とし、同じログインと互換な設定の席で共有すること、別のトピック・作業フォルダーでもペアリングが共通であること、最初の移行で再ペアリングが要ること、席を止めても共通接続は残ること、スマホで会話を開いたままだと席を再開できない場合があることを示す。「共有接続を停止」を押すと全席とスマホへの影響を示して止めず、二度目の「全席の共有接続を停止する」で初めて止める。アプリの側も確認の無い停止を断る。ブラウザの確認の窓は使わない。
 - **R-9 寿命** — 共有の server は最初に使う席の起動で作り、最後の席が閉じても、アプリが終わるまで残す。作りかけが失敗すれば次の席が作り直せる。スマホ接続は server を作ったときに一度だけ始め、席を足しても人の止めた接続を始め直さない。アプリの終了で各 server を一度だけ止め、Windows ではアプリが落ちても job object が server の木を止める。server が自分で終われば、その席は切断として知らせ、以後の起動は「共有 Codex 接続が終了しました。Pullcept を起動し直してください。」で止める。アプリが勝手に起動し直したり、繋ぎ直し続けたりしない。
 - **R-10 席の停止は部屋から離れること** — 共有の席を止めるのは、その席が部屋から離れることであり、共有の接続の停止ではない。その席の関所・端末・見張り・資格のファイルと部屋への参加を失効させる。見張りは、走っているターンがあれば中断を送ってその答え（ターンの終わり）を最大 5 秒待ち、次に会話の購読をやめてその答えを最大 5 秒待ってから接続を閉じる。会話の予約はこの後始末が終わってから外す。ほかの席と server は止めない。スマホが会話を購読していれば、server は会話と書き手を持ち続け、スマホからの会話は続けられるが、止めた席の部屋の道具は使えない。書き手が解放されたとは表示しない。
@@ -34,8 +34,8 @@
 
 ## 適用範囲
 
-- スマホ接続を選んだ種別 `Codex CLI` の席（[Codex の席へスマホから接続する](codex-remote-control.md) R-1）。スマホ接続を選んでいない席、hook 方式の席、Claude Code の席、人、ローカル MCP サーバの経路は変えない。
-- 席から共有の server への通り道は [席の関所](codex-seat-gateway.md) が持つ。
+- スマホ接続を選んだ種別 `Codex CLI` の席（[Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md) R-1）。スマホ接続を選んでいない席、hook 方式の席、Claude Code の席、人、ローカル MCP サーバの経路は変えない。
+- 席から共有の server への通り道は [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md) が持つ。
 - server の API は会話の購読者を返さないので、R-11 で再開を止めた時点では保持者を名指せない。保持者は R-12 の行の pid と時刻から、保存先の CLI 自身のログ DB を引いて後から読む。ログ DB の会話を持たない行は server のプロセスごとに一定の数しか残らず、使っている間は古い行から消える。
 - 合成の試験は起動の組み立て・答えの対応・秘密の除外・画面の寿命を扱う。実機での共有、分けた後の既存の会話の再開と書き手の錠、複数の端末の表示と送り先、承認、切断と再接続、長時間の共存は、別に実機で確かめる。接続済みの表示や CI の成功を、これらの実証とは扱わない。スマホ側で会話を閉じたときに購読が外れるかは確かめていない。
 
@@ -70,12 +70,12 @@
 
 ## 実現
 
-- [crates/mcp-config/src/codex/remote.rs](../../crates/mcp-config/src/codex/remote.rs) — ログインの識別（`auth_identity`）、設定の鍵（`process_key`）、保存先（`sqlite_home`・`shared_sqlite_home`・`isolate`）
-- [crates/mcp-config/src/codex/app_server.rs](../../crates/mcp-config/src/codex/app_server.rs) — 会話ごとの設定の振り分け（`shared_options`）、server の行（`shared_server_args`）、部屋の MCP（`shared_room_config`）、再開を止めたときの文面と記録の行
-- [crates/codex-remote/src/pool.rs](../../crates/codex-remote/src/pool.rs) — 共有の server の持ち主（`Pool`）と会話の予約（`ThreadLease`）
-- [crates/codex-remote/src/credential.rs](../../crates/codex-remote/src/credential.rs) — 席の資格のファイル
-- [crates/codex-remote/src/detach.rs](../../crates/codex-remote/src/detach.rs) — 止めた席の見張りが会話から離れる手順
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 共有するかの判断、環境と保存先の組み立て
-- [src-tauri/src/codex_app_server.rs](../../src-tauri/src/codex_app_server.rs) — 共有の server の起動（`start_shared`）、再開の待ち、停止
-- [sidecar/src/shared-seat.mjs](../../sidecar/src/shared-seat.mjs) — 資格のファイルを読む起動補助
-- [src/codex-remote.ts](../../src/codex-remote.ts) — 共有の表示と二段の停止
+- [crates/mcp-config/src/codex/remote.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/remote.rs) — ログインの識別（`auth_identity`）、設定の鍵（`process_key`）、保存先（`sqlite_home`・`shared_sqlite_home`・`isolate`）
+- [crates/mcp-config/src/codex/app_server.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/app_server.rs) — 会話ごとの設定の振り分け（`shared_options`）、server の行（`shared_server_args`）、部屋の MCP（`shared_room_config`）、再開を止めたときの文面と記録の行
+- [crates/codex-remote/src/pool.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/codex-remote/src/pool.rs) — 共有の server の持ち主（`Pool`）と会話の予約（`ThreadLease`）
+- [crates/codex-remote/src/credential.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/codex-remote/src/credential.rs) — 席の資格のファイル
+- [crates/codex-remote/src/detach.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/codex-remote/src/detach.rs) — 止めた席の見張りが会話から離れる手順
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 共有するかの判断、環境と保存先の組み立て
+- [src-tauri/src/codex_app_server.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_app_server.rs) — 共有の server の起動（`start_shared`）、再開の待ち、停止
+- [sidecar/src/shared-seat.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/shared-seat.mjs) — 資格のファイルを読む起動補助
+- [src/codex-remote.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/codex-remote.ts) — 共有の表示と二段の停止

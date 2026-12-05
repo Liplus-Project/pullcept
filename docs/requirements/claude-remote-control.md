@@ -14,7 +14,7 @@ Claude Code の席を、Claude Code 自身の Remote Control でスマホから�
 ## 適用範囲
 
 - 種別 `Claude Code` のアカウント。接続そのもの（ペアリング・中継）は Claude Code が持ち、アプリは起動の行に旗を載せるだけである。
-- スイッチの並びと見た目は [アカウントの窓の見た目](account-dialog-view.md) R-2 が持つ。Codex の席のスマホ接続は [Codex の席へスマホから接続する](codex-remote-control.md) が持つ。
+- スイッチの並びと見た目は [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) R-2 が持つ。Codex の席のスマホ接続は [Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md) が持つ。
 
 ## 合格条件
 
@@ -29,5 +29,5 @@ Claude Code の席を、Claude Code 自身の Remote Control でスマホから�
 
 ## 実現
 
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 綴りの判定（`hasRemoteControl`）と欄の書き換え
-- [index.html](../../index.html) — スイッチの欄
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 綴りの判定（`hasRemoteControl`）と欄の書き換え
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) — スイッチの欄

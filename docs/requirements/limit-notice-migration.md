@@ -6,7 +6,7 @@
 
 ## 要求
 
-- **R-1 本体の知らせの名乗り** — アプリの知らせは発言者 `Pullcept（自動通知）`（アカウントを持たない）、札の `role` は `app` で出し、本文の末尾に「（返信不要）」を一度だけ付ける（既に付いていれば足さない）。アプリの発言と分かるのは名前ではなく構造の印（`from_app`）によるため、同じ名前を名乗る参加者はアプリの発言として扱われない（丸印は [会話の見た目](conversation-view.md) R-3）。
+- **R-1 本体の知らせの名乗り** — アプリの知らせは発言者 `Pullcept（自動通知）`（アカウントを持たない）、札の `role` は `app` で出し、本文の末尾に「（返信不要）」を一度だけ付ける（既に付いていれば足さない）。アプリの発言と分かるのは名前ではなく構造の印（`from_app`）によるため、同じ名前を名乗る参加者はアプリの発言として扱われない（丸印は [会話の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md) R-3）。
 - **R-2 知らせの持ち主の印** — 新しい起動は、アプリの http 型 hook を実際に起動の `--settings` へ載せられるときだけ、子の環境に `PULLCEPT_LIMIT_NOTICE_OWNER=app-v1` を置く。利用者の自前の `--settings` を持つ行など、載せられない起動には置かない（値は空）。外部の hook はこの印で、アプリが知らせる起動かどうかを見分ける。
 - **R-3 移行の wrapper** — `scripts/notify-stop-migration.ps1` は外部の hook の場所に置く wrapper の型である。働きは次のとおり。
   - `StopFailure` の `rate_limit` で、`PULLCEPT_LIMIT_NOTICE_OWNER` が `app-v1` かつ `PULLCEPT_CLAUDE_LAUNCH` があれば何もしない（本体が知らせる）。
@@ -44,8 +44,8 @@
 
 ## 実現
 
-- [crates/room-floor/src/lib.rs](../../crates/room-floor/src/lib.rs) — 発言者の名前と「（返信不要）」（`APP_NOTICE_SPEAKER`・`app_notice_content`）
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — アプリの知らせの配送（`post_app_notice`）
-- [crates/mcp-config/src/claude_notice.rs](../../crates/mcp-config/src/claude_notice.rs) — 持ち主の印（`owner`）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 印を子の環境に置く
-- [scripts/notify-stop-migration.ps1](../../scripts/notify-stop-migration.ps1)・[scripts/install-notify-stop-migration.ps1](../../scripts/install-notify-stop-migration.ps1) — wrapper の型と installer
+- [crates/room-floor/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/room-floor/src/lib.rs) — 発言者の名前と「（返信不要）」（`APP_NOTICE_SPEAKER`・`app_notice_content`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — アプリの知らせの配送（`post_app_notice`）
+- [crates/mcp-config/src/claude_notice.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_notice.rs) — 持ち主の印（`owner`）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 印を子の環境に置く
+- [scripts/notify-stop-migration.ps1](https://github.com/Liplus-Project/pullcept/blob/main/scripts/notify-stop-migration.ps1)・[scripts/install-notify-stop-migration.ps1](https://github.com/Liplus-Project/pullcept/blob/main/scripts/install-notify-stop-migration.ps1) — wrapper の型と installer

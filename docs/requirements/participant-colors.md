@@ -12,7 +12,7 @@
 - **R-4 宣言は 16 色から** — 宣言は色相順の 16 色から選ぶ：紅 7.5・赤 25・朱 40・橙 55・山吹 75・黄 95・黄緑 120・緑 145・ミント 170・青緑 195・水色 222.5・青 250・藍 275・紫 300・藤 325・桃 350。「自動」（宣言しない）も選べる。
 - **R-5 導出は安定し、自分の色を避ける** — 名前からの導出は名前だけから決まる（同じ名前はいつも同じ色相）。導出する色相は accent の色相（251.5 度）の前後 25 度ずつを空ける。宣言した色相は空けない。
 - **R-6 オフラインでも色を保つ** — 部屋に居ないアカウントの行は色を保ったまま薄くし、灰色に落とさない。
-- **R-7 ログの行の色** — ログは色を持たない。読み戻した行の色は名前から導き、画面の人の行だけはアカウントの色で描く（[画面の人の行](own-posts.md) R-6）。
+- **R-7 ログの行の色** — ログは色を持たない。読み戻した行の色は名前から導き、画面の人の行だけはアカウントの色で描く（[画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md) R-6）。
 
 ## 適用範囲
 
@@ -32,5 +32,5 @@
 
 ## 実現
 
-- [src/screen/base.ts](../../src/screen/base.ts) — `HUES`、`speakerColor`、名前からの導出（`hueFor`）
-- [src/styles/base.css](../../src/styles/base.css) — `--speaker-l`・`--speaker-c`
+- [src/screen/base.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/base.ts) — `HUES`、`speakerColor`、名前からの導出（`hueFor`）
+- [src/styles/base.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/base.css) — `--speaker-l`・`--speaker-c`

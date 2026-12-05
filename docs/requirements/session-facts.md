@@ -39,6 +39,6 @@
 
 ## 実現
 
-- [src/session-controller.ts](../../src/session-controller.ts) — 値の表示、使用率の数と棒、リセットの文言、セッション ID
-- [index.html](../../index.html) — 「状態」（`#terminal-facts`）と「詳細」（`#terminal-diagnostics`）
-- [src/styles/participants.css](../../src/styles/participants.css) — 欄の形
+- [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) — 値の表示、使用率の数と棒、リセットの文言、セッション ID
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) — 「状態」（`#terminal-facts`）と「詳細」（`#terminal-diagnostics`）
+- [src/styles/participants.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/participants.css) — 欄の形

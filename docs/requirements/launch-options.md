@@ -8,7 +8,7 @@
 
 - **R-1 アカウントの属性** — 起動オプションはアカウントの属性であり、アカウントの窓で編集し、保存するまで保存しない。
 - **R-2 人が足すものだけを書く** — 起動オプションは、その人が足したいものだけを書く欄である。CLI ごとの作法は種別が持ち、セッション id の渡し方もその一つである（種別 `Claude Code` の席には `--session-id {session_id}` が種別の側から載る）。
-- **R-3 アプリが足すもの** — `Claude Code` と `CLI（汎用）` の起動の行へアプリが足すのは `--settings` の JSON 文字列である。部屋のサーバの承認（`enabledMcpjsonServers`）、起動しない兄弟の登録（`disabledMcpjsonServers`）、アカウントのキャラクターがそこに載る（`Claude Code` ではステータスラインと hook も載る）。承認するサーバの名前はアカウントとトピックの組ごとに異なり、`.mcp.json` の登録の鍵と同じ一つの値である（[部屋のサーバの登録](room-registration.md)、[他の部屋の登録を起動しない](sibling-registrations.md)）。アプリは channel のエントリを足さない。利用者が自分で書いた `--dangerously-load-development-channels` や `--channels` は、拒まず、書かれたまま載る。
+- **R-3 アプリが足すもの** — `Claude Code` と `CLI（汎用）` の起動の行へアプリが足すのは `--settings` の JSON 文字列である。部屋のサーバの承認（`enabledMcpjsonServers`）、起動しない兄弟の登録（`disabledMcpjsonServers`）、アカウントのキャラクターがそこに載る（`Claude Code` ではステータスラインと hook も載る）。承認するサーバの名前はアカウントとトピックの組ごとに異なり、`.mcp.json` の登録の鍵と同じ一つの値である（[部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md)、[他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md)）。アプリは channel のエントリを足さない。利用者が自分で書いた `--dangerously-load-development-channels` や `--channels` は、拒まず、書かれたまま載る。
 - **R-4 二つ目の `--settings` を作らない** — 起動オプションに自分の `--settings` があり、アプリが足すもの（キャラクター・兄弟の登録）が無ければ、その行をそのまま使う。アプリが `--settings` を足す必要がある行に人の `--settings` があるときは、二つを並べずに起動を拒む。
 - **R-5 走る行を見せる** — 実際に起動する行を、アカウントの窓の起動オプションの欄の隣に出す。表示は省略記号で切らずに折り返す。名前の欄を変えても表示は動かない（承認する名前はアカウント id から決まる）。
 - **R-6 汎用の CLI と id** — 種別 `CLI（汎用）` にはセッション id の作法が無い。起動オプションに `{session_id}` を書けば、新しいセッションを始めるときにアプリが決めた UUID がそこへ入り、書かなければ id は配られない。
@@ -17,7 +17,7 @@
 
 ## 適用範囲
 
-- 種別 `Claude Code` と `CLI（汎用）` の起動オプション。種別 `Codex CLI` の起動オプションの扱いは [Codex CLI の起動と再開](codex-launch.md) と [Codex の席を app-server 経由で起動する](codex-app-server.md) が持つ。再開の行は [再開コマンド](resume-command.md) が持つ。
+- 種別 `Claude Code` と `CLI（汎用）` の起動オプション。種別 `Codex CLI` の起動オプションの扱いは [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) と [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) が持つ。再開の行は [再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md) が持つ。
 
 ## 合格条件
 
@@ -39,6 +39,6 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 行の組み立て（`launch_args`・`settings_launch_args`）、id の差し込み（`substitute_session_id`）、載せられる形の判定（`carried_launch_options`・`console_safe`）、拒む旗（`reject_incompatible_flags`）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動とプレビュー
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 起動オプションの欄と走る行の表示
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 行の組み立て（`launch_args`・`settings_launch_args`）、id の差し込み（`substitute_session_id`）、載せられる形の判定（`carried_launch_options`・`console_safe`）、拒む旗（`reject_incompatible_flags`）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動とプレビュー
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 起動オプションの欄と走る行の表示

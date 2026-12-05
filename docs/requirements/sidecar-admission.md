@@ -19,7 +19,7 @@ Codex の席では、CLI の中の子エージェントも同じ部屋の MCP �
 
 ## 適用範囲
 
-- 種別 `Codex CLI` の席の部屋の MCP（app-server 方式・hook 方式とも）。アカウントとトピックの名乗りの突き合わせ（[他の部屋の登録を起動しない](sibling-registrations.md)）はこの前段であり、別に働く。
+- 種別 `Codex CLI` の席の部屋の MCP（app-server 方式・hook 方式とも）。アカウントとトピックの名乗りの突き合わせ（[他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md)）はこの前段であり、別に働く。
 - 実際の子エージェントの起動で参加者が増えないことは、合成試験とは別に実機で確かめる。
 
 ## 合格条件
@@ -41,8 +41,8 @@ Codex の席では、CLI の中の子エージェントも同じ部屋の MCP �
 
 ## 実現
 
-- [crates/mcp-config/src/codex/admission.rs](../../crates/mcp-config/src/codex/admission.rs) — 申告の読み方（`Claim`）、結び付けと再接続（`Admission`）、Codex だけの判定（`required_for`）
-- [sidecar/src/admission.mjs](../../sidecar/src/admission.mjs) — initialize の前の申告と待ち
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — instance の id、認められないときの空の server、ソケットのヘッダ
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動の id と環境、台帳（`RoomSeats` の `admit_sidecar`・`connect_sidecar`・`current_sidecar`）
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — `/room/sidecar-admission` の受け口と handshake の確かめ
+- [crates/mcp-config/src/codex/admission.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/admission.rs) — 申告の読み方（`Claim`）、結び付けと再接続（`Admission`）、Codex だけの判定（`required_for`）
+- [sidecar/src/admission.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/admission.mjs) — initialize の前の申告と待ち
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — instance の id、認められないときの空の server、ソケットのヘッダ
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動の id と環境、台帳（`RoomSeats` の `admit_sidecar`・`connect_sidecar`・`current_sidecar`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — `/room/sidecar-admission` の受け口と handshake の確かめ

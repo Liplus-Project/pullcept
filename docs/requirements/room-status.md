@@ -17,7 +17,7 @@
 ## 適用範囲
 
 - 部屋の道具を持つ、認証を通った今の席。
-- 担当や進捗は引き続き本人に聞く。作業記録と判断待ちの読み出しは [作業記録と判断待ち](work-status.md) が扱う。
+- 担当や進捗は引き続き本人に聞く。作業記録と判断待ちの読み出しは [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md) が扱う。
 
 ## 合格条件
 
@@ -41,6 +41,6 @@
 
 ## 実現
 
-- [crates/mcp-config/src/room_status.rs](../../crates/mcp-config/src/room_status.rs) — 名簿と状態の射影
-- [src-tauri/src/room_status.rs](../../src-tauri/src/room_status.rs) — 状態の保持と `room_status` フレームへの答え
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `status`
+- [crates/mcp-config/src/room_status.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/room_status.rs) — 名簿と状態の射影
+- [src-tauri/src/room_status.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_status.rs) — 状態の保持と `room_status` フレームへの答え
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `status`

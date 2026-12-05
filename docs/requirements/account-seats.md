@@ -18,7 +18,7 @@
 
 ## 適用範囲
 
-- 画面とアプリの間の席の台帳。繋ぎ直しの後の診断面の開閉は [診断面](terminal-pane.md) R-2、行の語は [アカウントの一覧](account-panel.md) R-7 と [席の様子](seat-activity.md)、再読み込みを越えない席の様子は [席の様子](seat-activity.md) R-11 が持つ。
+- 画面とアプリの間の席の台帳。繋ぎ直しの後の診断面の開閉は [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md) R-2、行の語は [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) R-7 と [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)、再読み込みを越えない席の様子は [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md) R-11 が持つ。
 
 ## 合格条件
 
@@ -34,5 +34,5 @@
 
 ## 実現
 
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 席の台帳（`RoomSeats`・`claim`・`seated_accounts`）
-- [src/session-controller.ts](../../src/session-controller.ts) — 台帳の読み直し（`refreshSeats`）、繋ぎ直し（`adoptSeats`）、告知
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 席の台帳（`RoomSeats`・`claim`・`seated_accounts`）
+- [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) — 台帳の読み直し（`refreshSeats`）、繋ぎ直し（`adoptSeats`）、告知

@@ -13,14 +13,14 @@
 - **R-5 作業フォルダーと旗** — `-C パス`・`--cd パス`・`--cd=パス` は元の process cwd に対して解決し、設定の探索・hook の探索・画面の cwd に同じ有効 cwd を使う。短い旗は値と空白で分けたものだけを受け（`-p 名前`・`-C パス`・`-c key=value`）、`-p名前`・`-C=パス` などの連結の形は起動を止める。profile・`-c`・環境変数は実対話へそのまま渡す。app-server は `--profile` を受けないため、探索には選んだ profile の `project_root_markers` だけを渡し、利用者の `-c` をその後に適用する。remote 接続（`--remote`）・CLI 自身の `--worktree`・`--last`・`--all`・`--session-id`・`--settings`・非対話のサブコマンドは起動を止める。
 - **R-6 行へ載せる値の形** — `-c` の値は TOML の Unicode escape で載せ、日本語・改行・引用符・シェルの文字・`%` を保つ。安全に載せられないオプションは省かずに起動を止める。Windows で合成した行が 8191 文字を超えるときも切り詰めずに起動を止める。プレビューと起動・再開は同じ合成を通る。
 - **R-7 代替画面を使わない** — 新規の行と再開の行の両方に `--no-alt-screen` を足し、端末ペインに履歴を残す。起動オプションが `--no-alt-screen` そのもの、または鍵が `tui.alternate_screen` の `-c`・`--config`（`-c key=value`・`--config=key=value` のどの書き方でも）を持っていれば足さない。`Claude Code` の行には足さない。
-- **R-8 初回の会話 id（hook 方式）** — app-server 方式を切った席では、初回の実会話で専用 hook が知らせる `session_id` を、起動の印（nonce）・アカウント・トピック・生きている PTY と照合して索引へ保存する。最初のターンの前は id が無いのが正常である。子のセッション・古い起動・別の席・保存済みの id と異なる知らせは採らない。専用 hook（`codex-session.mjs`）は native の project layer から決めた `hooks.json` に一度だけ足し、他の hook を残す。初回は診断端末でフォルダーと専用 hook を信頼する。起動は既存の handler と信頼の状態を保ち、信頼の hash を書かない（読み込み役の承認は [アカウントから読み込み役を用意する](codex-style-setup.md) が持つ）。
+- **R-8 初回の会話 id（hook 方式）** — app-server 方式を切った席では、初回の実会話で専用 hook が知らせる `session_id` を、起動の印（nonce）・アカウント・トピック・生きている PTY と照合して索引へ保存する。最初のターンの前は id が無いのが正常である。子のセッション・古い起動・別の席・保存済みの id と異なる知らせは採らない。専用 hook（`codex-session.mjs`）は native の project layer から決めた `hooks.json` に一度だけ足し、他の hook を残す。初回は診断端末でフォルダーと専用 hook を信頼する。起動は既存の handler と信頼の状態を保ち、信頼の hash を書かない（読み込み役の承認は [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) が持つ）。
 - **R-9 再開** — 止めた後は保存した id を `codex resume <id>` に渡し、アカウントの起動オプションを後ろに載せる。`CODEX_HOME` の会話ファイルが正常な探索で見つからないときだけ新規に戻り、権限や I/O のエラーで調べられないときは id を保って再開を試す。会話の過去を端末へ押し込まず、要る履歴は席が道具で引く。
 - **R-10 計画ツール** — アカウントの窓の「起動」の「計画ツール」は、起動オプションの `-c tools.update_plan.enabled=true|false` を一つだけ持つように書き換え、他の起動引数を保つ。同じキーが複数あれば最後の値を表示し、保存で重複を除く。未指定は画面では無効と表示する。共有の Codex 設定ファイルは変えず、次の席の起動から効く。保存で走っている席を再起動しない。この操作で起動の方式を切り替えない。
 
 ## 適用範囲
 
-- このアプリが起動する種別 `Codex CLI` の席。app-server 方式の起動の順序と option の振り分けは [Codex の席を app-server 経由で起動する](codex-app-server.md)、キャラクターの届け方は [Codex のキャラ選択](codex-character.md) が持つ。
-- スマホからの接続は [Codex の席へスマホから接続する](codex-remote-control.md)、共有の Codex 接続は [共通の Codex 接続](codex-shared-backend.md) が持つ。
+- このアプリが起動する種別 `Codex CLI` の席。app-server 方式の起動の順序と option の振り分けは [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)、キャラクターの届け方は [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) が持つ。
+- スマホからの接続は [Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md)、共有の Codex 接続は [共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md) が持つ。
 
 ## 合格条件
 
@@ -47,8 +47,8 @@
 
 ## 実現
 
-- [crates/mcp-config/src/codex.rs](../../crates/mcp-config/src/codex.rs) — 部屋の定義（`room_server_definition`）、有効 cwd、旧い登録の削除、`--no-alt-screen`、会話 id の照合と会話ファイルの探索
-- [crates/mcp-config/src/codex/character.rs](../../crates/mcp-config/src/codex/character.rs) — 行へ載せる値の符号化（`transport_options`）と長さの判定
-- [sidecar/src/codex-session.mjs](../../sidecar/src/codex-session.mjs) — hook 方式の会話 id の知らせ
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動・再開・プレビューの合成
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 計画ツールの欄
+- [crates/mcp-config/src/codex.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex.rs) — 部屋の定義（`room_server_definition`）、有効 cwd、旧い登録の削除、`--no-alt-screen`、会話 id の照合と会話ファイルの探索
+- [crates/mcp-config/src/codex/character.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/character.rs) — 行へ載せる値の符号化（`transport_options`）と長さの判定
+- [sidecar/src/codex-session.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-session.mjs) — hook 方式の会話 id の知らせ
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動・再開・プレビューの合成
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 計画ツールの欄

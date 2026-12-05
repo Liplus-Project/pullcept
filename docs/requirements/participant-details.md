@@ -7,7 +7,7 @@
 ## 要求
 
 - **R-1 選べる参加者** — 人間・起動していない AI・MCP も、アカウントの一覧の名前から詳細を選べる。端末を持つ AI は同じクリックでその端末を選ぶ（畳んだ診断面は開かない）。端末タブも同じ AI の状態と作業を選ぶ。行ごとの追加の「端末」ボタンは置かない。
-- **R-2 右の面の並び** — 右の面は上から、参加者の一覧、状態、作業と判断待ち・計画・完了の履歴（TODO）、折りたたみ「詳細」の順に並ぶ。状態と詳細は [セッションの値と使用率](session-facts.md) が持つ。人間・MCP では AI の状態と詳細を出さない。
+- **R-2 右の面の並び** — 右の面は上から、参加者の一覧、状態、作業と判断待ち・計画・完了の履歴（TODO）、折りたたみ「詳細」の順に並ぶ。状態と詳細は [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) が持つ。人間・MCP では AI の状態と詳細を出さない。
 - **R-3 カードと間隔** — 状態・TODO・詳細はそれぞれ細い枠・12px の角丸・12px の内余白のカードとし、外側は左右 10px、カード間 10px を空ける。非表示の状態・詳細と空の作業欄には枠を出さない。TODO・詳細の見出しは左端をカードの中身の左端にそろえ、開いているときは見出しと次の行の間を約 10px 空ける。欄を一番下までスクロールしても、最後のカードの下に 10px の余白が残る。見出しの文字は「詳細」も TODO と同じ太さ・大きさ・色で描く。
 - **R-4 折りたたみ** — 状態・TODO・完了の履歴・詳細の折りたたみの印は細いシェブロンで、閉じているときは右、開いているときは下を向き、見出しの直後に置く。TODO は既定で畳む。開閉は利用者が見出しで開け閉めしたときだけ変わり、更新・再描画・参加者の切り替え・TODO を出さない MCP の表示を経ても戻らない。画面の中だけで持ち、保存せず、参加者ごとに分けない。
 - **R-5 TODO の見出しと件数** — 見出しの行は左に折りたたみの印と「TODO」、右端に「更新」と更新アイコンを置く。「更新」を押しても折りたたみは開閉しない。TODO を閉じているときは、見出しの行の中央あたりに未完了の項目（判断待ち＋作業）の件数を数字だけの小さな角丸の印で出す（読み上げは「未完了 N 件」）。完了の履歴と計画は数えず、0 件なら出さない。開いているときは出さず、中の各見出しの件数で示す。
@@ -19,14 +19,14 @@
 - **R-7 計画の出し方** — Codex はアカウントの計画のツールが有効なとき、Claude Code は計画のツールのスイッチ（環境変数 `CLAUDE_CODE_ENABLE_TODO_TOOLS`）が有効なときだけ計画の欄を出し、無効なら受け取った計画も未取得の欄も出さない。有効な AI で計画が無ければ「未取得」と「計画データを取得していません」を控えめな印で出し、「登録なし」と区別する。全手順が完了した計画は計画の欄に出さず、完了の履歴の先頭に「計画（Codex/Claude）N件 完了」のカードとして置き、件数にも含める。
 - **R-8 カードの見た目** — 項目のカードは細い枠・角丸で、題名は全文を二行までで切り、押すと全文の詳細を開く。題名の下の行に状態と追加者、右端に「参照：発言を開く ↗」を置き、リンクは下線なし・ホバーで下線である。判断待ちのカードの左は白丸、計画の見出しの左はカレンダー、完了の項目の左は緑の丸付きチェックで、アイコンは同梱のインライン SVG を文字の色と大きさで描く。色で目立たせるのは判断待ちだけである。どの行も細い右の面の幅に収め、長い題名と URL は一覧へ展開しない。
 - **R-9 人間の回答・編集・取消** — 対象の人間は、判断依頼に画面から回答・編集・取消ができる。回答は消さず、原文・回答者・時刻を履歴に残す。作業・判断依頼・履歴・計画の全文は項目からダイアログで開き、回答・編集・取消はその詳細に置く。
-- **R-10 発言を開く** — 「元の発言」「回答の発言」「発言を開く」は、同じトピックの投稿の詳細ダイアログを開く。参照の `http` / `https` のリンクは [発言の URL とパス](post-links.md) の境界で開き、それ以外は文字で出す。
+- **R-10 発言を開く** — 「元の発言」「回答の発言」「発言を開く」は、同じトピックの投稿の詳細ダイアログを開く。参照の `http` / `https` のリンクは [発言の URL とパス](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-links.md) の境界で開き、それ以外は文字で出す。
 - **R-11 状態の表示** — 保存された作業、進行のメモ、更新時刻、席の稼働・利用上限による中断の表示を出す。席が再び動いていることを作業の再開の証拠にせず、手動の更新時刻と実行の状態を分ける。
 - **R-12 MCP の詳細** — MCP アカウントを選んだときは TODO を作らず、アプリが持つ MCP プロセスの接続の状態・未処理の件数・観測の情報だけを出す。未対応・未認証・未取得・時間切れは 0 件と出さない。AI と人間に切り替えると、その参加者の TODO を出す。
 - **R-13 古い応答を出さない** — 別のトピックの遅い応答は出さない。
 
 ## 適用範囲
 
-- 右の面の作業と判断待ちの欄。記録の持ち方と書き方は [作業記録と判断待ち](work-status.md) が持つ。
+- 右の面の作業と判断待ちの欄。記録の持ち方と書き方は [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md) が持つ。
 - `SIDEBAR_UI_ARTIFACTS=<出力先>` を指定して `node --test tests/participant-details.browser.test.mjs` を実行すると、製品のコンポーネントのライト・ダークと 264px／192px 幅の PNG を作る。
 
 ## 合格条件
@@ -46,7 +46,7 @@
 
 ## 実現
 
-- [src/participant-details.ts](../../src/participant-details.ts) — TODO・計画・完了の履歴・回答・MCP の詳細
-- [src/codex-plan.ts](../../src/codex-plan.ts) — 計画の読み方
-- [src/styles/participants.css](../../src/styles/participants.css) — カードと間隔
-- [tests/sidebar-comparisons.mjs](../../tests/sidebar-comparisons.mjs) — 比較画像の撮影
+- [src/participant-details.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/participant-details.ts) — TODO・計画・完了の履歴・回答・MCP の詳細
+- [src/codex-plan.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/codex-plan.ts) — 計画の読み方
+- [src/styles/participants.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/participants.css) — カードと間隔
+- [tests/sidebar-comparisons.mjs](https://github.com/Liplus-Project/pullcept/blob/main/tests/sidebar-comparisons.mjs) — 比較画像の撮影

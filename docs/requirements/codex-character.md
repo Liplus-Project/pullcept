@@ -17,7 +17,7 @@ Codex の席が、アカウントで選んだキャラクターの本文を、Li
 
 ## 適用範囲
 
-- 種別 `Codex CLI` の席のキャラクター。app-server 方式の席が本文を `developerInstructions` で渡す形は [Codex の席を app-server 経由で起動する](codex-app-server.md)、読み込み役の設置と承認は [アカウントから読み込み役を用意する](codex-style-setup.md) が持つ。
+- 種別 `Codex CLI` の席のキャラクター。app-server 方式の席が本文を `developerInstructions` で渡す形は [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)、読み込み役の設置と承認は [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) が持つ。
 - Claude Code の席のキャラクター（`--settings` の output style）はこのページの外である。
 
 ## 合格条件
@@ -39,8 +39,8 @@ Codex の席が、アカウントで選んだキャラクターの本文を、Li
 
 ## 実現
 
-- [sidecar/src/codex-style.mjs](../../sidecar/src/codex-style.mjs) — root の選択、helper の実行と metadata の検証、Python の選択
-- [sidecar/src/codex-project.mjs](../../sidecar/src/codex-project.mjs) — native の project layer の読み取り
-- [sidecar/src/codex-character.mjs](../../sidecar/src/codex-character.mjs) — 共通の指示の読み取り
-- [crates/mcp-config/src/codex/style_diagnostic.rs](../../crates/mcp-config/src/codex/style_diagnostic.rs)・[crates/mcp-config/src/codex/instructions_diagnostic.rs](../../crates/mcp-config/src/codex/instructions_diagnostic.rs) — 失敗の記録
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動とプレビューでの呼び出し
+- [sidecar/src/codex-style.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-style.mjs) — root の選択、helper の実行と metadata の検証、Python の選択
+- [sidecar/src/codex-project.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-project.mjs) — native の project layer の読み取り
+- [sidecar/src/codex-character.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-character.mjs) — 共通の指示の読み取り
+- [crates/mcp-config/src/codex/style_diagnostic.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/style_diagnostic.rs)・[crates/mcp-config/src/codex/instructions_diagnostic.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/instructions_diagnostic.rs) — 失敗の記録
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動とプレビューでの呼び出し

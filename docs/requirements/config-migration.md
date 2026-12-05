@@ -13,8 +13,8 @@
 - **R-5 読めない形は残す** — オブジェクトでないアカウントは書き換えない。起動オプションに文字列でない値を持つアカウントは、種別だけを移して起動オプションは書き換えず、型の付いた読み込みに断らせる。
 - **R-6 人の種別の旧名** — 人の種別の旧名 `user` は `admin` として読み、保存では `admin` で書き戻す。
 - **R-7 欠けた欄** — キャラクター・再開の行・パネルの開閉・画像を持たない設定は、それぞれ宣言なし・再開の行なし・両方開いている・画像なしとして読む。
-- **R-8 MCP サーバのアカウント** — 種別の移行の後、同じ読み込みの中で、`mcp-servers.json` のエントリのうちアカウントを持たないものに種別 `mcp` のアカウントを一つずつ足す（[ローカル MCP サーバ](local-mcp-servers.md) R-2）。書き戻すのは次の保存であり、それまでは読むたびに同じ id のアカウントが作られる。`config.json` が無いときは、既定のアカウントにそれを足したものを返す。
-- **R-9 本人のアカウントは画面で作る** — 画面の本人のアカウントは設定の側では移行しない。画面が起動時に作る（[アカウント](accounts.md) R-4）。
+- **R-8 MCP サーバのアカウント** — 種別の移行の後、同じ読み込みの中で、`mcp-servers.json` のエントリのうちアカウントを持たないものに種別 `mcp` のアカウントを一つずつ足す（[ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md) R-2）。書き戻すのは次の保存であり、それまでは読むたびに同じ id のアカウントが作られる。`config.json` が無いときは、既定のアカウントにそれを足したものを返す。
+- **R-9 本人のアカウントは画面で作る** — 画面の本人のアカウントは設定の側では移行しない。画面が起動時に作る（[アカウント](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/accounts.md) R-4）。
 
 ## 適用範囲
 
@@ -42,7 +42,7 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 種別の移行（`migrate_account_kinds`・`Cli::of_command`）
-- [crates/mcp-servers/src/lib.rs](../../crates/mcp-servers/src/lib.rs) — MCP サーバのアカウントの補い（`migrate_accounts`）
-- [src-tauri/src/config.rs](../../src-tauri/src/config.rs) — 読み込みの順序（`read_config`・`read_saved`）
-- [src-tauri/src/config/account.rs](../../src-tauri/src/config/account.rs) — 旧名 `user` の読み替え、欠けた欄の既定
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 種別の移行（`migrate_account_kinds`・`Cli::of_command`）
+- [crates/mcp-servers/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-servers/src/lib.rs) — MCP サーバのアカウントの補い（`migrate_accounts`）
+- [src-tauri/src/config.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config.rs) — 読み込みの順序（`read_config`・`read_saved`）
+- [src-tauri/src/config/account.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config/account.rs) — 旧名 `user` の読み替え、欠けた欄の既定

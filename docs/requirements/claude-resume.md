@@ -2,18 +2,18 @@
 
 ## 目的
 
-利用上限で止まった Claude Code の席を、人が端末に打ち込むまで止めたままにしない。解除予定時刻を過ぎたら Pullcept がその席の端末へ再開の指示を一度打ち、席が自分で作業に戻れるようにする。親が止まった場合と、子だけが止まって親が待ち続けている場合の二つを扱う。止まりと回復の判定は [Claude Code の親の利用上限](claude-usage-limit.md) が持ち、ここでは変えない。
+利用上限で止まった Claude Code の席を、人が端末に打ち込むまで止めたままにしない。解除予定時刻を過ぎたら Pullcept がその席の端末へ再開の指示を一度打ち、席が自分で作業に戻れるようにする。親が止まった場合と、子だけが止まって親が待ち続けている場合の二つを扱う。止まりと回復の判定は [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) が持ち、ここでは変えない。
 
 ## 要求
 
-- **R-1 何を打つか** — 「利用上限の解除予定時刻を過ぎました。中断していた作業を再開してください。中断していた作業がなければ、そのまま待機してください。」を、部屋の札（発言者 `Pullcept（自動通知）`、`role` は `app`）を付けて一回の打ち込みで打つ。札の `message_id` は、打つ直前に部屋へ出す知らせの id である。その知らせは本人の端末へは打たない。許可待ちの席では待ちが終わるまで預かり（[許可の確認](permission-prompts.md) R-11）、人が端末の欄に打ちかけのときは欄が空くまで待つ。預かった指示は別の起動へ持ち越さない。
+- **R-1 何を打つか** — 「利用上限の解除予定時刻を過ぎました。中断していた作業を再開してください。中断していた作業がなければ、そのまま待機してください。」を、部屋の札（発言者 `Pullcept（自動通知）`、`role` は `app`）を付けて一回の打ち込みで打つ。札の `message_id` は、打つ直前に部屋へ出す知らせの id である。その知らせは本人の端末へは打たない。許可待ちの席では待ちが終わるまで預かり（[許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md) R-11）、人が端末の欄に打ちかけのときは欄が空くまで待つ。預かった指示は別の起動へ持ち越さない。
 - **R-2 どこへ打つか** — 打つのは、その時刻に席を占めている起動の端末である。止まった時の起動と同じかどうかは照合しない。見張りはその席でいま走っている起動の端末についてだけ回る。
 - **R-3 親：いつ打つか** — 親の拒否が解除予定を名指していれば、その 30 秒後に一度打つ。その 30 秒後がもう過ぎていれば 1 分後に打つ。解除予定が分からなければ打たない。部屋へは「<名前> の親セッションの解除予定時刻を過ぎたため、端末へ再開の指示を打ちます。」と知らせる。
 - **R-4 親：打った後** — 正常な親の応答が返れば回復であり、それ以上は打たない。部屋への知らせも出さない。指示より後の時刻の親の拒否を読めば、まだ解けていないだけとして、もう一度打つ。新しい拒否が名指す解除予定の 30 秒後が今から 1 分より先ならその時刻に、そうでなければ 1 分・2 分・5 分・10 分・15 分と空け、以後は 15 分ごとに打つ。打ち直すときの知らせは「<名前> の親セッションはまだ利用上限で止まっていたため、端末へ再開の指示をもう一度打ちます。」である。指示より前に書かれた拒否は答えに数えない。
 - **R-5 親：答えが無いとき** — 指示から 120 秒たっても拒否も正常な応答も読めなければ、利用上限以外の理由（起動時の選択画面、ログイン切れ、信頼の確認など）で止まっているとみなす。部屋へ「端末を見てください」と一度だけ知らせ、打ち直さない。次の拒否が解除予定を名指せば、また R-3 から始まる。その席の親が後で正常に応答したら（同じ起動でも、起動し直した後でも）、「<名前> の親セッションは再開しました（正常な応答を確認）。先の「端末を見てください」は解消しています。」と一度だけ知らせる。知らせたかどうかは席（トピック, アカウント）ごとにアプリのメモリにだけ持つ。
 - **R-6 端末がいないとき** — 解除予定に席の端末がいなければ打たず、部屋にも何も出さない。打つ予定は起動ごとのメモリにだけあり、起動をまたぐ印は親の記録に残る答えられていない最後の拒否である。
-- **R-7 起動し直した席** — 起動の前の親の記録で最後の出来事が拒否であれば（[Claude Code の親の利用上限](claude-usage-limit.md) R-9）、予定を組み直す。解除予定がまだ先ならその 30 秒後に一度、もう過ぎていれば起動直後に一度打つ。そのあとは R-4・R-5 と同じである。解除予定の分からない拒否、親の記録の無い起動（新しい会話での起動）は何も組み直さない。読むのは起動する席自身の親の記録だけである。
-- **R-8 子：いつ予定するか** — 子の止まり（[Claude Code の親の利用上限](claude-usage-limit.md) R-13）を受けたとき、親が止まっていなければ予定する。親が止まっていれば親の側が受け持つ。解除予定は、子の記録が名指していればそれ、無ければ席のステータスラインが知らせた 5 時間枠と週の枠の解除予定（`five_hour_resets_at` / `seven_day_resets_at`）のうち、まだ来ていないものの早いほうである。どちらも分からなければ予定しない。同じ起動で子がまた止まり、より遅い解除予定が分かれば、遅いほうを待つ。
+- **R-7 起動し直した席** — 起動の前の親の記録で最後の出来事が拒否であれば（[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-9）、予定を組み直す。解除予定がまだ先ならその 30 秒後に一度、もう過ぎていれば起動直後に一度打つ。そのあとは R-4・R-5 と同じである。解除予定の分からない拒否、親の記録の無い起動（新しい会話での起動）は何も組み直さない。読むのは起動する席自身の親の記録だけである。
+- **R-8 子：いつ予定するか** — 子の止まり（[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-13）を受けたとき、親が止まっていなければ予定する。親が止まっていれば親の側が受け持つ。解除予定は、子の記録が名指していればそれ、無ければ席のステータスラインが知らせた 5 時間枠と週の枠の解除予定（`five_hour_resets_at` / `seven_day_resets_at`）のうち、まだ来ていないものの早いほうである。どちらも分からなければ予定しない。同じ起動で子がまた止まり、より遅い解除予定が分かれば、遅いほうを待つ。
 - **R-9 子：いつ打つか** — 解除予定の 30 秒後から、親が待機しているときに一度だけ打つ。待機とは、その起動の hook で親のターンの終わり（`UserPromptSubmit` の後の `Stop`）が聞こえていて、親の道具・許可待ち・走っているサブエージェントが無いことである。その起動でターンの区切りがまだ聞こえていなければ待機とは読まない。動いている間は待つ。利用上限で止まった子は、`SubagentStop` が来なくても、その止まりで走っているサブエージェントから外す。部屋へは「<名前> のサブエージェントが利用上限で止まったあと、解除予定時刻を過ぎても親セッションが待機したままのため、端末へ再開の指示を打ちます。」と知らせる。子の側からは打ち直さない。
 - **R-10 子：打たずに終わるとき** — 解除予定より後の時刻の正常な親の応答を読めば打たない（親が自分で、または人や部屋の発言で戻った）。解除予定より前の正常な応答では取り消さない。親の拒否を読めば打たず、親の側に任せる。起動が終われば予定は捨て、次の起動へ持ち越さない。
 - **R-11 子：知らせ** — 予定したときは、子の止まりの知らせの末尾に「親セッションが待機したままなら、<時刻> を過ぎたところで Pullcept が端末へ再開の指示を一度打ちます。」を足す。
@@ -23,14 +23,14 @@
   - `still-limited`：指示の後に拒否を読んだ（`next=`）。
   - `recovered`：止まっていた親が正常に応答した（指示の後なら `after=prompt`、ほかの入力の後なら `after=other_input`）、「端末を見てください」を知らせた席が戻った（`told=back_after_other_cause`）。
   - `other-cause`：指示から 120 秒、応答が無かった。
-  - `skipped`：アカウントの設定で打たなかった（`resume_notice=off`、[再開の指示を切る](resume-notice.md)）。
+  - `skipped`：アカウントの設定で打たなかった（`resume_notice=off`、[再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md)）。
   - `dropped`：子の予定を打たずに捨てた（`after=parent_rejected`、`terminal_left=launch`）。
 
   子の予定についての行には `subject=child` を付ける。
 
 ## 適用範囲
 
-- 種別 `Claude Code` の席。Codex の席の再開の指示は [Codex の席の利用上限](codex-usage-limit.md) が持つ。
+- 種別 `Claude Code` の席。Codex の席の再開の指示は [Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md) が持つ。
 - 子の解除予定にアカウントの窓の解除予定を使うのは、子と親が同じアカウントの窓を使うためである。それが早すぎれば親の要求が拒否され、その拒否が名指す解除予定で親の側が続きを受け持つ。
 - 実機で、子だけが止まった後の解除予定時刻に親が再開されることは、合成試験とは別に確かめる。
 
@@ -60,7 +60,7 @@
 
 ## 実現
 
-- [crates/mcp-config/src/claude_resume.rs](../../crates/mcp-config/src/claude_resume.rs) — 親の予定と打ち直し（`Resume`）、起動し直した席の組み直し（`Resume::restored`）、子の予定（`Child`）、「端末を見てください」の記憶（`Stalled`）、記録の行
-- [crates/mcp-config/src/claude_notice.rs](../../crates/mcp-config/src/claude_notice.rs) — 知らせの文面
-- [crates/mcp-config/src/hook_activity.rs](../../crates/mcp-config/src/hook_activity.rs) — 待機の判断（`Activity::idle`）、止まった子を外す（`Activity::child_stopped`）
-- [src-tauri/src/claude_limit.rs](../../src-tauri/src/claude_limit.rs) — 見張りの一秒ごとの巡回、組み直し（`configure`）、打ち込み、知らせと記録の書き込み
+- [crates/mcp-config/src/claude_resume.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_resume.rs) — 親の予定と打ち直し（`Resume`）、起動し直した席の組み直し（`Resume::restored`）、子の予定（`Child`）、「端末を見てください」の記憶（`Stalled`）、記録の行
+- [crates/mcp-config/src/claude_notice.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_notice.rs) — 知らせの文面
+- [crates/mcp-config/src/hook_activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/hook_activity.rs) — 待機の判断（`Activity::idle`）、止まった子を外す（`Activity::child_stopped`）
+- [src-tauri/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/claude_limit.rs) — 見張りの一秒ごとの巡回、組み直し（`configure`）、打ち込み、知らせと記録の書き込み

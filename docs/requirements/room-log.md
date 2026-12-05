@@ -13,7 +13,7 @@
 - **R-5 追記の失敗で発言は失われない** — 追記に失敗しても配送と `say_to_room` の結果は変えず、失敗を画面の状況行に出す。
 - **R-6 ファイルが実体、索引は注釈** — 索引に無い `.jsonl` は読み出しのときに拾って項目を建てる。添付・印などの下位フォルダはトピックとして拾わない。索引へ書くのは、最初の発言、セッション id の記録、名前の変更だけである。
 - **R-7 壊れた行は飛ばす** — 読めない行は飛ばし、読み全体を失敗させない。飛ばした件数は画面の状況行に出す。
-- **R-8 捨てない** — ログにはローテーションも上限も持たせない。トピックを削除したときだけ消える（[トピック](topics.md) R-9）。
+- **R-8 捨てない** — ログにはローテーションも上限も持たせない。トピックを削除したときだけ消える（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-9）。
 - **R-9 画面への読み出しはトピックを名指す** — 画面がログを読むときは、読むトピックを名指す。
 - **R-10 トピックの前の一本のログを一つのトピックにする** — 索引を読むたびに、トピックが無かった頃の一本のログ `logs/main.jsonl` が在れば、`logs/main/` の下へ新しい id の `.jsonl` として移してから読む。写さずに移し、行は落とさない。移したファイルは R-6 のとおり拾われて一つのトピックになる。移せなければ写してから元を消し、どちらかに失敗すれば索引の読み出しを失敗にする。
 
@@ -49,6 +49,6 @@
 
 ## 実現
 
-- [crates/topic-index/src/lib.rs](../../crates/topic-index/src/lib.rs) — 索引、行の読み方、照合、削除
-- [src-tauri/src/room_log.rs](../../src-tauri/src/room_log.rs) — 置き場、追記、画面への読み出し（`room_topic_log`）、`logs/main.jsonl` の移し入れ（`migrate_legacy`）
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 床の判定と同じロックの中での追記
+- [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 索引、行の読み方、照合、削除
+- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — 置き場、追記、画面への読み出し（`room_topic_log`）、`logs/main.jsonl` の移し入れ（`migrate_legacy`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 床の判定と同じロックの中での追記

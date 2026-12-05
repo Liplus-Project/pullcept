@@ -7,14 +7,14 @@
 ## 要求
 
 - **R-1 判定は二つ** — 判定はアプリが書いた値か人が書いた値かで分ける。キャラクターは `--settings` の JSON の文字列値であり、アプリ自身の値と同じ集合（`line_safe_text`：ASCII の英数字・空白・`/ : . _ -`）で判定する。起動オプション・コマンド・再開コマンドは人が打つコマンドラインであり、`cmd.exe` が反応する文字 `& | < > ^ ( ) "` と制御文字だけを断る（`console_safe`）。判定はアプリの側の一か所が持ち、画面は同じ判定を二つ目として持たない。
-- **R-2 落とせるものは落として起動する** — 載せられないキャラクターは宣言されなかったものとして起動し（[Claude Code の席のキャラクター](claude-character.md) R-6）、載せられない起動オプションは欄ごと落として起動する（[起動オプション](launch-options.md) R-8）。値の中から文字を抜いて載せることはしない。
+- **R-2 落とせるものは落として起動する** — 載せられないキャラクターは宣言されなかったものとして起動し（[Claude Code の席のキャラクター](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-character.md) R-6）、載せられない起動オプションは欄ごと落として起動する（[起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md) R-8）。値の中から文字を抜いて載せることはしない。
 - **R-3 コマンドは拒む** — コマンドが載せられなければ、起動そのものを拒み、理由（載せられない文字）を画面に出す。
-- **R-4 再開コマンドは拒む** — 再開の行が載せられなければ、その起動を行わない（[再開コマンド](resume-command.md) R-5）。
+- **R-4 再開コマンドは拒む** — 再開の行が載せられなければ、その起動を行わない（[再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md) R-5）。
 - **R-5 窓が保存の前に言う** — アカウントの窓は、起動する種別の欄を書いている最中に、どの欄が起動時にどうなるか（キャラクターは既定で立つ、起動オプションは欄ごと載らない、コマンドは起動できない、再開コマンドでは戻れない）を出す。保存は止めない。拒む側の権限は起動の時の判定にある。
 
 ## 適用範囲
 
-- 種別 `Claude Code` と `CLI（汎用）` の起動の行。種別 `Codex CLI` の起動オプションは落とさずに起動を拒む（[Codex CLI の起動と再開](codex-launch.md)）。再開コマンドの欄を判定するのは `CLI（汎用）` だけである。
+- 種別 `Claude Code` と `CLI（汎用）` の起動の行。種別 `Codex CLI` の起動オプションは落とさずに起動を拒む（[Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)）。再開コマンドの欄を判定するのは `CLI（汎用）` だけである。
 
 ## 合格条件
 
@@ -30,6 +30,6 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 判定（`line_safe_text`・`console_safe`・`carried_launch_options`・`declared_character`）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — コマンドと再開コマンドの拒否、窓への答え（`launch_field_report`）
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 窓の知らせ（`refreshDialogNotice`）
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 判定（`line_safe_text`・`console_safe`・`carried_launch_options`・`declared_character`）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — コマンドと再開コマンドの拒否、窓への答え（`launch_field_report`）
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 窓の知らせ（`refreshDialogNotice`）

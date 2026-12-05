@@ -12,8 +12,8 @@
 
 ## 適用範囲
 
-- 窓の左上（[タイトルバー](titlebar.md) R-2）・タスクバー・Alt+Tab・インストーラーに出るアプリのアイコン。
-- 窓の題は [タイトルバー](titlebar.md) R-9 が持つ。
+- 窓の左上（[タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md) R-2）・タスクバー・Alt+Tab・インストーラーに出るアプリのアイコン。
+- 窓の題は [タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md) R-9 が持つ。
 
 ## 合格条件
 
@@ -29,7 +29,7 @@
 
 ## 実現
 
-- [src-tauri/app-icon.svg](../../src-tauri/app-icon.svg) — 絵と色
-- [src-tauri/icons/](../../src-tauri/icons/) — 各サイズ
-- [src-tauri/tauri.conf.json](../../src-tauri/tauri.conf.json) — `bundle.icon`
-- [src-tauri/src/window_icon.rs](../../src-tauri/src/window_icon.rs) — 大きいアイコンの設定
+- [src-tauri/app-icon.svg](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/app-icon.svg) — 絵と色
+- [src-tauri/icons/](https://github.com/Liplus-Project/pullcept/tree/main/src-tauri/icons) — 各サイズ
+- [src-tauri/tauri.conf.json](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/tauri.conf.json) — `bundle.icon`
+- [src-tauri/src/window_icon.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/window_icon.rs) — 大きいアイコンの設定

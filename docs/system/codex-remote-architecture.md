@@ -1,10 +1,10 @@
 # スマホ接続の構成
 
-Codex の席をスマホから続けるための server・関所・資格の置き場と、各部品の持ち場をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。Codex の席の起動の経路は [席の起動の構成](seat-launch-architecture.md) が持つ。Claude Code の席のスマホ接続は、起動の行に `--remote-control` を載せるだけで、ここに部品を持たない（[Claude Code の席へスマホから接続する](../requirements/claude-remote-control.md)）。
+Codex の席をスマホから続けるための server・関所・資格の置き場と、各部品の持ち場をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。Codex の席の起動の経路は [席の起動の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-launch-architecture.md) が持つ。Claude Code の席のスマホ接続は、起動の行に `--remote-control` を載せるだけで、ここに部品を持たない（[Claude Code の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-remote-control.md)）。
 
 ## 席別と共有の二つの形
 
-スマホ接続を選んだ Codex の席は、ログインを識別できれば共有の形、できなければ席別の形で起動する。スマホ接続を選んでいない席は、どちらでもなく [Codex の席を app-server 経由で起動する](../requirements/codex-app-server.md) のとおりである。
+スマホ接続を選んだ Codex の席は、ログインを識別できれば共有の形、できなければ席別の形で起動する。スマホ接続を選んでいない席は、どちらでもなく [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) のとおりである。
 
 | | 共有の形 | 席別の形 |
 |---|---|---|
@@ -62,9 +62,9 @@ server 自身は保存先のログ DB に接続ごとの要求を記録してい
 
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
-| [Claude Code の席へスマホから接続する](../requirements/claude-remote-control.md) | — | — | — | `account-dialog.ts` |
-| [Codex の席へスマホから接続する](../requirements/codex-remote-control.md) | `codex_remote.rs`・`codex_app_server.rs` | `mcp-config`（`codex::remote`）・`codex-remote`（`Control`） | — | `codex-remote.ts`・`account-dialog.ts`・`screen/participants.ts` |
-| [共通の Codex 接続](../requirements/codex-shared-backend.md) | `session.rs`・`codex_app_server.rs` | `mcp-config`（`codex::remote`・`codex::app_server`）・`codex-remote`（`pool`・`credential`・`detach`） | `shared-seat.mjs` | `codex-remote.ts` |
-| [席の関所](../requirements/codex-seat-gateway.md) | `codex_app_server.rs` | `codex-remote`（`gateway`） | — | — |
+| [Claude Code の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-remote-control.md) | — | — | — | `account-dialog.ts` |
+| [Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md) | `codex_remote.rs`・`codex_app_server.rs` | `mcp-config`（`codex::remote`）・`codex-remote`（`Control`） | — | `codex-remote.ts`・`account-dialog.ts`・`screen/participants.ts` |
+| [共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md) | `session.rs`・`codex_app_server.rs` | `mcp-config`（`codex::remote`・`codex::app_server`）・`codex-remote`（`pool`・`credential`・`detach`） | `shared-seat.mjs` | `codex-remote.ts` |
+| [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md) | `codex_app_server.rs` | `codex-remote`（`gateway`） | — | — |
 
-`crates/codex-remote` の試験は CI で走る。固定版の CLI（`@openai/codex@0.162.1`）を使う試験（`tests/native_shared.rs`）は、モデルを呼ばずに `scripts/test-codex-shared.mjs` から走る。`src-tauri` の単体テストは CI で走らない（[docs/5-development.md](../5-development.md)）。
+`crates/codex-remote` の試験は CI で走る。固定版の CLI（`@openai/codex@0.162.1`）を使う試験（`tests/native_shared.rs`）は、モデルを呼ばずに `scripts/test-codex-shared.mjs` から走る。`src-tauri` の単体テストは CI で走らない（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

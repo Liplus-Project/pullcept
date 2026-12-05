@@ -17,7 +17,7 @@
 - **R-9 AI からの確認** — 部屋の席は `mcp_server_status` で、サーバごとの `server`・`name`・`account_id`・`listed`・`state`（`not_started`・`starting`・`running`・`ended`・`failed`・`stopped`）・`detail`・`generation`・`stale`・`notice_recipients` と、受け取り先の範囲 `notice_recipients_scope` を読む。受け取り先は、サーバが起動中か実行中である間、通知が出る部屋に居る AI の席（部屋ごとの `topic_id`・`account_id`・`name`）であり、止まっているサーバでは空である。読むだけで部屋に何も書かない。
 - **R-10 AI からの再起動** — 部屋の席は `restart_mcp_server` に `server` と読んだ `generation` を `expected_generation` として渡して、一台ずつ再起動する。世代が今と違うか、ファイルに無いサーバなら断る。照合は新しい世代を取るのと同じロックの中で行う。再起動は画面と同じ処理で、新しい実行の状態を 200ms ごとに最大 10 秒読み直し、`came_back` を `running` なら `true`、`failed`・`ended` なら `false`、それ以外（起動中のまま・別の再起動に置き換わった）なら `null`（未確認）で返す。停止の道具は持たない。
 - **R-11 再起動の知らせ** — 再起動の結果は、依頼した席の部屋と、受け取り先の席が居る部屋に、アプリの知らせとして一通ずつ出す。本文は誰がどのサーバを再起動してどうなったかと受け取り先の席の名前で、失敗なら理由、未確認ならその旨を足す。断ったときは何も出さない。
-- **R-12 受け付ける席** — AI の道具を受け付けるのは、[AI からのセッション操作](session-control.md) R-1 と同じ認証を通った、稼働中のアカウントの席だけである。
+- **R-12 受け付ける席** — AI の道具を受け付けるのは、[AI からのセッション操作](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-control.md) R-1 と同じ認証を通った、稼働中のアカウントの席だけである。
 
 ## 適用範囲
 
@@ -55,8 +55,8 @@
 
 ## 実現
 
-- [crates/mcp-servers/src/lib.rs](../../crates/mcp-servers/src/lib.rs) — ファイルの読み書き、欄の読み方、アカウントの補い、ログ
-- [crates/mcp-servers/src/room_control.rs](../../crates/mcp-servers/src/room_control.rs) — 世代の照合、結果の判定、知らせの本文
-- [src-tauri/src/app_mcp.rs](../../src-tauri/src/app_mcp.rs) — サーバの起動・再起動・状態、作成と削除
-- [src/account-dialog.ts](../../src/account-dialog.ts) — アカウントの窓の「サーバ」の項目
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `mcp_server_status`・`restart_mcp_server`
+- [crates/mcp-servers/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-servers/src/lib.rs) — ファイルの読み書き、欄の読み方、アカウントの補い、ログ
+- [crates/mcp-servers/src/room_control.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-servers/src/room_control.rs) — 世代の照合、結果の判定、知らせの本文
+- [src-tauri/src/app_mcp.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/app_mcp.rs) — サーバの起動・再起動・状態、作成と削除
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — アカウントの窓の「サーバ」の項目
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `mcp_server_status`・`restart_mcp_server`

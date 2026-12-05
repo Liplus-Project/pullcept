@@ -50,6 +50,6 @@
 
 ## 実現
 
-- [src/screen/messages.ts](../../src/screen/messages.ts) — `linkifyText`、リンクの切り出し（`LINK_PATTERN`・`trimLinkEnd`）
-- [crates/post-link/src/lib.rs](../../crates/post-link/src/lib.rs) — 開くかどうか・どう開くかの判定（`RUNS_WHEN_OPENED`）
-- [src-tauri/src/post_link.rs](../../src-tauri/src/post_link.rs) — `open_post_url` / `open_post_path`
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — `linkifyText`、リンクの切り出し（`LINK_PATTERN`・`trimLinkEnd`）
+- [crates/post-link/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/post-link/src/lib.rs) — 開くかどうか・どう開くかの判定（`RUNS_WHEN_OPENED`）
+- [src-tauri/src/post_link.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/post_link.rs) — `open_post_url` / `open_post_path`

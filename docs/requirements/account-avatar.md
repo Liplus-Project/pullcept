@@ -7,7 +7,7 @@
 ## 要求
 
 - **R-1 操作の場所** — 操作はアカウントの窓の「基本」の項目の「画像」の欄にあり、丸印の見本と「選ぶ」「外す」を並べる。「外す」は見本に画像が出ている間だけ出る。行のメニューには置かない。
-- **R-2 保存で書く** — 選ぶ・外すは保存を押すまで書き込まず、保存せずに閉じると選択を捨てる。画像の書き込みは設定の保存より先に行い、失敗すれば理由を窓に出して設定を保存しない。画像と設定は別の書き込みであり、途中の失敗と再試行は [アカウント設定の保存](account-save.md) R-6 に従う。
+- **R-2 保存で書く** — 選ぶ・外すは保存を押すまで書き込まず、保存せずに閉じると選択を捨てる。画像の書き込みは設定の保存より先に行い、失敗すれば理由を窓に出して設定を保存しない。画像と設定は別の書き込みであり、途中の失敗と再試行は [アカウント設定の保存](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-save.md) R-6 に従う。
 - **R-3 128×128 の PNG 一枚** — 読み込める形式は png・jpeg・webp・gif であり（動く gif は一枚目）、それ以外は窓で断る。画面の側で中央を正方形に切り抜き、128×128 に縮めて PNG にしてからアプリへ渡す。元の画像の大きさは問わない。アプリは渡されたものが PNG であることだけを確かめて置く。
 - **R-4 置き場所** — アプリのデータ置き場（`config.json` と同じ場所）の `avatars/` に、アカウント id に `.png` を付けた名前で置く。id のうち ASCII の英数字と `-`・`_` 以外のバイトは `%XX` で書き、二つの id が同じファイル名にならない。
 - **R-5 設定は有無だけ** — `config.json` のアカウントが持つのは画像の有無（`avatar`）だけである。その欄を持たない設定は無しとして読む。
@@ -17,7 +17,7 @@
 
 ## 適用範囲
 
-- アカウントの画像の保存と読み込み。丸印の寸法と描き方は [会話面の見た目](conversation-view.md) と [アカウントの一覧](account-panel.md) R-5 が持つ。
+- アカウントの画像の保存と読み込み。丸印の寸法と描き方は [会話面の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md) と [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) R-5 が持つ。
 
 ## 合格条件
 
@@ -34,6 +34,6 @@
 
 ## 実現
 
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 「画像」の欄、切り抜きと縮小（`squarePng`）、保存（`settleDialogAvatar`）
-- [src-tauri/src/config.rs](../../src-tauri/src/config.rs) — 置き場所（`avatar_path`）、書き込み・読み出し・削除
-- [index.html](../../index.html) — 「画像」の欄
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 「画像」の欄、切り抜きと縮小（`squarePng`）、保存（`settleDialogAvatar`）
+- [src-tauri/src/config.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config.rs) — 置き場所（`avatar_path`）、書き込み・読み出し・削除
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) — 「画像」の欄

@@ -14,12 +14,12 @@
 - **R-6 自分の一本を承認する** — 起動の行の `--settings` に `enabledMcpjsonServers` を載せ、この起動自身の一本（このアカウントのこの部屋のエントリ）を承認する。新規の行にも再開の行にも載る。承認は `--dangerously-skip-permissions` の有無に依らない。
 - **R-7 承認をファイルに書かない** — 承認はその起動にだけ効くインラインの値であり、作業ディレクトリの `settings.local.json` に書かない。
 - **R-8 拒否は覆さない** — 利用者が CLI の確認で拒んだ名前（`settings.local.json` の `disabledMcpjsonServers`）は、行に承認を載せても覆らない。そのファイルはアプリが書き換えない。
-- **R-9 自前の `--settings` の行** — 起動オプションに自前の `--settings` があり、ほかに載せるもの（キャラクター・止める登録）が無い行には承認を載せず、そのまま使う。承認のために二つの `--settings` の拒否（[起動オプション](launch-options.md) R-4）を広げない。
+- **R-9 自前の `--settings` の行** — 起動オプションに自前の `--settings` があり、ほかに載せるもの（キャラクター・止める登録）が無い行には承認を載せず、そのまま使う。承認のために二つの `--settings` の拒否（[起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md) R-4）を広げない。
 
 ## 適用範囲
 
-- 種別 `Claude Code` と `CLI（汎用）` の席。種別 `Codex CLI` の席は部屋のサーバを起動の行にだけ持ち、`.mcp.json` に書かない（[Codex CLI の起動と再開](codex-launch.md)）。
-- 同じディレクトリに並ぶ他の部屋の登録を起動しないことは [他の部屋の登録を起動しない](sibling-registrations.md) が持つ。
+- 種別 `Claude Code` と `CLI（汎用）` の席。種別 `Codex CLI` の席は部屋のサーバを起動の行にだけ持ち、`.mcp.json` に書かない（[Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)）。
+- 同じディレクトリに並ぶ他の部屋の登録を起動しないことは [他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md) が持つ。
 
 ## 合格条件
 
@@ -43,5 +43,5 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 鍵（`server_name_for`）、登録（`register_sidecar`）、残りの判定（`survives_registration`）、承認（`settings_launch_args`）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動の前の登録
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 鍵（`server_name_for`）、登録（`register_sidecar`）、残りの判定（`survives_registration`）、承認（`settings_launch_args`）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動の前の登録

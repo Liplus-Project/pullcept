@@ -38,8 +38,8 @@
 
 ## 適用範囲
 
-- 画面全体の色とボタンの形。参加者ごとの色は [参加者ごとの色](participant-colors.md)、会話面の吹き出しの形は [画面の人の行](own-posts.md) が持つ。
-- 最新の発言へのボタンは会話の文字の上に重なるため、地と枠と影を持つ（[会話面のスクロール](room-scrolling.md)）。
+- 画面全体の色とボタンの形。参加者ごとの色は [参加者ごとの色](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-colors.md)、会話面の吹き出しの形は [画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md) が持つ。
+- 最新の発言へのボタンは会話の文字の上に重なるため、地と枠と影を持つ（[会話面のスクロール](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-scrolling.md)）。
 
 ## 合格条件
 
@@ -57,7 +57,7 @@
 
 ## 実現
 
-- [src/styles/base.css](../../src/styles/base.css) — トークン（ライトとダーク）
-- [src/screen/base.ts](../../src/screen/base.ts) — 線画（`ICONS`）
-- [src/styles/composer.css](../../src/styles/composer.css) — 送信の塗り
-- [NOTICE.txt](../../NOTICE.txt) — Tabler Icons の表記
+- [src/styles/base.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/base.css) — トークン（ライトとダーク）
+- [src/screen/base.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/base.ts) — 線画（`ICONS`）
+- [src/styles/composer.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/composer.css) — 送信の塗り
+- [NOTICE.txt](https://github.com/Liplus-Project/pullcept/blob/main/NOTICE.txt) — Tabler Icons の表記

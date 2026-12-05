@@ -14,14 +14,14 @@
 - **R-6 枠の色分け** — 枠の中は開く行の言語名で色分けし、言語名が無いか知らない言語名なら自動で判定する。入力欄と同じ関数で行い、同じコードは発言でも入力欄でも同じ色になる。
 - **R-7 枠の中の `添付:`** — 閉じていない枠の後ろにある `添付:` の段は、枠の中の文字としてコードで描き、添付として読み替えない。
 - **R-8 Mermaid の図** — 言語名が `mermaid` の枠は、まずコードとして描き、Mermaid が描けたら図に置き換える。Mermaid は最初の図のときだけ別の塊として読み込み、`securityLevel: "strict"` で動かし、消毒済みの SVG だけを要素に入れる。図の色はその時点の画面の明暗に合わせる。描けない図は元のコードのまま出す。
-- **R-9 HTML の枠** — 言語名が `html` の枠は、本文ではコードを描かずファイル名の一行だけを出す（[HTML のプレビュー](html-preview.md)）。
-- **R-10 リンク** — 地の文は [発言の URL とパス](post-links.md) の規則でリンクにする。隣り合う文字と Markdown のエスケープはつなげてから渡し、`\\server\share` の頭の `\\` はエスケープとして読まずに残す。`[文字](URL)` の形は、URL が `http://` / `https://` の一つの URL と読めるときだけ押せるリンクになり、それ以外の宛先は文字だけを出す。
+- **R-9 HTML の枠** — 言語名が `html` の枠は、本文ではコードを描かずファイル名の一行だけを出す（[HTML のプレビュー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/html-preview.md)）。
+- **R-10 リンク** — 地の文は [発言の URL とパス](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-links.md) の規則でリンクにする。隣り合う文字と Markdown のエスケープはつなげてから渡し、`\\server\share` の頭の `\\` はエスケープとして読まずに残す。`[文字](URL)` の形は、URL が `http://` / `https://` の一つの URL と読めるときだけ押せるリンクになり、それ以外の宛先は文字だけを出す。
 - **R-11 幅の広いものは横に送る** — 幅の広いコードの枠・表・図は、その箱の中で横に送る。画面の人の吹き出しは部屋の幅を超えない。会話面そのものは横に送らない。
 - **R-12 読み上げ** — Windows UI Automation で読み上げる本文は、見出しや段落などの位置に、画面上の領域を持たない文字として置く。画面で選択・コピーする文字と読み上げる文字はそれぞれ一度ずつ現れる。リンク・HTML プレビューを開くボタン・添付の操作は元の要素から使える。読み上げ用の文字は横に送る箱の中に収まる。新着は部屋の `aria-live="polite"` を通る。
 
 ## 適用範囲
 
-- 会話面の発言の本文。入力欄は対象外（[入力欄](composer.md)）。
+- 会話面の発言の本文。入力欄は対象外（[入力欄](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer.md)）。
 - 部屋のフレーム・ログ・各席の端末へ打ち込まれる文字は変えない。送る本文は打ったとおりの Markdown の文字列である。
 
 ## 合格条件
@@ -53,7 +53,7 @@
 
 ## 実現
 
-- [src/markdown.ts](../../src/markdown.ts) — Markdown の描画（`appendMarkdown`）、Mermaid
-- [src/screen/messages.ts](../../src/screen/messages.ts) — コードの枠（`codeBlock`）、地の文のリンク
-- [src/composer.ts](../../src/composer.ts) — `findCodeFences`、色分け（`highlightedCode`）
-- [src/styles/messages.css](../../src/styles/messages.css) — 枠・表・図の箱
+- [src/markdown.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/markdown.ts) — Markdown の描画（`appendMarkdown`）、Mermaid
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — コードの枠（`codeBlock`）、地の文のリンク
+- [src/composer.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/composer.ts) — `findCodeFences`、色分け（`highlightedCode`）
+- [src/styles/messages.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/messages.css) — 枠・表・図の箱

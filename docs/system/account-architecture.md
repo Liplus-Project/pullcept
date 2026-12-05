@@ -1,6 +1,6 @@
 # アカウントの構成
 
-アカウントの値がどこに置かれ、どの部品が読み書きし、席の台帳と画面がどう繋がるかをまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。起動の行の組み立ては [席の起動の構成](seat-launch-architecture.md) が持つ。
+アカウントの値がどこに置かれ、どの部品が読み書きし、席の台帳と画面がどう繋がるかをまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。起動の行の組み立ては [席の起動の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-launch-architecture.md) が持つ。
 
 ## 値の置き場
 
@@ -35,15 +35,15 @@ config.json（無ければ既定のアカウント一つ）
 
 | 機能 | アプリ（src-tauri） | crate | 画面（src） |
 |---|---|---|---|
-| [アカウント](../requirements/accounts.md) | `config/account.rs`・`session.rs` | `mcp-config`（`Cli`） | `account-dialog.ts`・`screen/participants.ts` |
-| [部屋の道具の名を起動時に渡す](../requirements/room-tool-prompt.md) | `session.rs` | `mcp-config` | — |
-| [Claude Code の席のキャラクター](../requirements/claude-character.md) | `session.rs` | `mcp-config` | `account-dialog.ts` |
-| [キャラクターの本文の編集](../requirements/character-file.md) | `character_editor.rs` | `character-file` | `account-dialog.ts` |
-| [アカウントの環境変数](../requirements/account-env.md) | `config.rs`・`pty.rs`・`lib.rs` | `account-env`・`mcp-config` | `account-dialog.ts` |
-| [起動の行に載せられない値](../requirements/launch-field-check.md) | `session.rs` | `mcp-config` | `account-dialog.ts` |
-| [アカウントの画像](../requirements/account-avatar.md) | `config.rs` | — | `account-dialog.ts` |
-| [アカウントの削除](../requirements/account-delete.md) | — | — | `account-dialog.ts` |
-| [アカウントの席と繋ぎ直し](../requirements/account-seats.md) | `session.rs` | — | `session-controller.ts` |
-| [既存設定からの移行](../requirements/config-migration.md) | `config.rs`・`config/account.rs` | `mcp-config`・`mcp-servers` | — |
+| [アカウント](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/accounts.md) | `config/account.rs`・`session.rs` | `mcp-config`（`Cli`） | `account-dialog.ts`・`screen/participants.ts` |
+| [部屋の道具の名を起動時に渡す](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-tool-prompt.md) | `session.rs` | `mcp-config` | — |
+| [Claude Code の席のキャラクター](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-character.md) | `session.rs` | `mcp-config` | `account-dialog.ts` |
+| [キャラクターの本文の編集](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/character-file.md) | `character_editor.rs` | `character-file` | `account-dialog.ts` |
+| [アカウントの環境変数](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-env.md) | `config.rs`・`pty.rs`・`lib.rs` | `account-env`・`mcp-config` | `account-dialog.ts` |
+| [起動の行に載せられない値](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-field-check.md) | `session.rs` | `mcp-config` | `account-dialog.ts` |
+| [アカウントの画像](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-avatar.md) | `config.rs` | — | `account-dialog.ts` |
+| [アカウントの削除](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-delete.md) | — | — | `account-dialog.ts` |
+| [アカウントの席と繋ぎ直し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-seats.md) | `session.rs` | — | `session-controller.ts` |
+| [既存設定からの移行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/config-migration.md) | `config.rs`・`config/account.rs` | `mcp-config`・`mcp-servers` | — |
 
-`src-tauri` の単体テストは CI で走らない。アカウントの判断のうち CI で確かめるものは crate（`mcp-config`・`account-env`・`character-file`・`mcp-servers`）と画面のテストに置く（[docs/5-development.md](../5-development.md)）。
+`src-tauri` の単体テストは CI で走らない。アカウントの判断のうち CI で確かめるものは crate（`mcp-config`・`account-env`・`character-file`・`mcp-servers`）と画面のテストに置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

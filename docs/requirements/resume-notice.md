@@ -6,7 +6,7 @@
 
 ## 要求
 
-- **R-1 設定の場所** — アカウントの窓に「利用上限の解除後に再開の指示を打つ」のオン／オフがあり、種別が `Claude Code` と `Codex CLI` のときだけ出る（並びは [アカウントの窓の見た目](account-dialog-view.md) R-2）。`config.json` のアカウントの `resume_notice`（真偽値）に保存する。
+- **R-1 設定の場所** — アカウントの窓に「利用上限の解除後に再開の指示を打つ」のオン／オフがあり、種別が `Claude Code` と `Codex CLI` のときだけ出る（並びは [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) R-2）。`config.json` のアカウントの `resume_notice`（真偽値）に保存する。
 - **R-2 既定は入** — `resume_notice` の無いアカウントは入として読む。ほかの種別のアカウントには読まれず、保存は入のままにする。
 - **R-3 打つ時点で読む** — 設定は起動の時点で持たず、指示を打つ時点で `config.json` から読む。稼働中の席にも次の解除から効く。`Claude Code` では解除予定時刻が来たときと、止まりの知らせを出すときに読み、`Codex CLI` では解除を確かめたときに読む。読めない、またはアカウントが無ければ入として扱う。
 - **R-4 `Claude Code` で切ったとき** — 解除予定時刻に再開の指示を打たず、部屋への「再開の指示を打ちます」の知らせも出さない。答えを待たないので「端末を見てください」の知らせも出ない。止まったまま起動し直した席にも、子だけが止まって待っている親にも打たず、子の止まりの知らせに打つ予定を足さない。親の止まりの知らせと解除予定が分かった知らせは、解除予定が分かっていても「このアカウントは再開の指示を打たない設定のため、自動では再開を試しません。端末で手動再開できます。」と言う。打つはずだった時点で `logs\claude-resume.log` に `skipped`（`resume_notice=off`、子の予定なら `subject=child` も）の一行を書き、その予定は捨てる。後で入に戻しても、次の拒否が解除予定を名指すまでは打たない。
@@ -15,7 +15,7 @@
 
 ## 適用範囲
 
-- 種別 `Claude Code` と `Codex CLI` のアカウント。打つときの動作は [解除予定時刻の再開の指示](claude-resume.md) と [Codex の席の利用上限](codex-usage-limit.md) が持つ。
+- 種別 `Claude Code` と `Codex CLI` のアカウント。打つときの動作は [解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md) と [Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md) が持つ。
 
 ## 合格条件
 
@@ -33,7 +33,7 @@
 
 ## 実現
 
-- [src-tauri/src/config/account.rs](../../src-tauri/src/config/account.rs) — `resume_notice` と既定
-- [src-tauri/src/config.rs](../../src-tauri/src/config.rs) — 打つ時点の読み取り（`resume_notice_enabled`）
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 欄の表示と保存
-- [src-tauri/src/claude_limit.rs](../../src-tauri/src/claude_limit.rs)・[src-tauri/src/codex_limit.rs](../../src-tauri/src/codex_limit.rs) — 切ったときの扱い
+- [src-tauri/src/config/account.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config/account.rs) — `resume_notice` と既定
+- [src-tauri/src/config.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config.rs) — 打つ時点の読み取り（`resume_notice_enabled`）
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 欄の表示と保存
+- [src-tauri/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/claude_limit.rs)・[src-tauri/src/codex_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_limit.rs) — 切ったときの扱い

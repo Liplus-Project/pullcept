@@ -14,7 +14,7 @@
 - **R-6 配送は絞らない** — 宛先があっても、部屋は発言を全員の端末へ届ける。答えるかどうかは受け手が決める。宛先は任意である。
 - **R-7 入力欄の候補** — 入力欄で本文の先頭か空白の後に `@`（`＠`）を打つと、部屋の名簿から自分以外の参加者の候補が出る。同じ呼び名は一つにまとめ、同名の全参加者宛てであることを示す。`@` の後の文字で前方一致（大文字と小文字を区別しない）で絞り、`↑` `↓` で移り、`Enter` か `Tab` かクリックで選び、`Esc` で閉じる。`Shift+Enter` は改行のまま、IME 変換中のキーは候補が取らない。選ぶと本文に `@名前 ` が入るだけで、宛先を決めるのは送った本文である。
 - **R-8 送れなかった本文は書いたとおり戻る** — 床の拒否でもコマンドの失敗でも、入力欄へ戻すのは `@名前` を消す前の本文である。
-- **R-9 見出し** — 画面の発言の見出しは宛先を `@名前` の形で、複数なら空白で区切って並べる（色と並べ方は [会話面の見た目](conversation-view.md) R-6）。
+- **R-9 見出し** — 画面の発言の見出しは宛先を `@名前` の形で、複数なら空白で区切って並べる（色と並べ方は [会話面の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md) R-6）。
 
 ## 適用範囲
 
@@ -47,8 +47,8 @@
 
 ## 実現
 
-- [crates/room-floor/src/lib.rs](../../crates/room-floor/src/lib.rs) — 宛先の整え方、本文からの `@名前` の取り出し（`addressees`・`address`・`take_mentions`）
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 配送処理での適用
-- [src/main.ts](../../src/main.ts) — 入力欄の候補
-- [src/screen/messages.ts](../../src/screen/messages.ts) — 見出しの宛先
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `say_to_room` の `to` の整え方と説明
+- [crates/room-floor/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/room-floor/src/lib.rs) — 宛先の整え方、本文からの `@名前` の取り出し（`addressees`・`address`・`take_mentions`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 配送処理での適用
+- [src/main.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/main.ts) — 入力欄の候補
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — 見出しの宛先
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `say_to_room` の `to` の整え方と説明

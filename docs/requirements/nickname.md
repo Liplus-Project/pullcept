@@ -2,7 +2,7 @@
 
 ## 目的
 
-アカウントの元の名前とは別に、部屋で呼び合う短い呼称を持てるようにする。呼称を変えたら、走っている席も起動し直さずにその呼称で呼ばれ、宛先・札・画面の見出しが同じ一つの呼称で揃う。宛先の照合と、過去の投稿の宛先を変えないことは [宛先](room-addressing.md) R-5 が持つ。
+アカウントの元の名前とは別に、部屋で呼び合う短い呼称を持てるようにする。呼称を変えたら、走っている席も起動し直さずにその呼称で呼ばれ、宛先・札・画面の見出しが同じ一つの呼称で揃う。宛先の照合と、過去の投稿の宛先を変えないことは [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md) R-5 が持つ。
 
 ## 要求
 
@@ -10,14 +10,14 @@
 - **R-2 呼称の決め方** — 呼称はニックネーム（前後の空白を除く）であり、未設定・空・空白だけのときは名前（前後の空白を除く）を使う。名前は元の名前という表示の属性であり、ニックネームがあるとき宛先の別名にはしない。
 - **R-3 どの経路も同じ呼称** — 人、`Claude Code` の席、`Codex CLI` の席（端末の方式と app-server 方式）、`CLI（汎用）` の席は、同じ関数で決めた同じ呼称で部屋に並ぶ。端末へ打つ札の `from` と受け手の `you` は呼称、`full_name` と `your_full_name` は元の名前である。
 - **R-4 保存したら走っている席も変わる** — 保存に成功したら、すべてのトピックの今の接続のうち、そのアカウント id を持つものの呼称・元の名前・色を新しい設定に替え、各サイドカーへ今の呼称と元の名前（`identity`）を送り直す。接続の id と床の並び（入った順）は変えない。走っている席の以後の発言と、返事待ちの解除は新しい呼称で行う。
-- **R-5 繋ぎ直しても設定が勝つ** — 席が部屋へ繋ぎ直したときも、起動の時に受け取った名前ではなく、保存済みの設定の呼称を使う。部屋に居ない行は、設定の呼称を表示する（[アカウントの一覧](account-panel.md) R-6）。
-- **R-6 ローカル MCP サーバの通知** — `mcp` のアカウントの通知は、投稿のたびにそのサーバのアカウントの呼称と元の名前を読んで話し手にする。通知は席を取らず、宛先の候補にも出ない（[宛先](room-addressing.md) R-4）。
+- **R-5 繋ぎ直しても設定が勝つ** — 席が部屋へ繋ぎ直したときも、起動の時に受け取った名前ではなく、保存済みの設定の呼称を使う。部屋に居ない行は、設定の呼称を表示する（[アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) R-6）。
+- **R-6 ローカル MCP サーバの通知** — `mcp` のアカウントの通知は、投稿のたびにそのサーバのアカウントの呼称と元の名前を読んで話し手にする。通知は席を取らず、宛先の候補にも出ない（[宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md) R-4）。
 - **R-7 呼称のほかは変えない** — ニックネームの保存は、キャラクター・CLI の設定・アカウントの環境変数の値を変えない。古い投稿・旧い設定・旧いログを書き換えない。
 
 ## 適用範囲
 
 - すべての種別のアカウント（`admin`・`Claude Code`・`Codex CLI`・`CLI（汎用）`・`mcp`）。
-- 宛先の照合と `@名前`、同じ呼称の参加者の扱いは [宛先](room-addressing.md) が持つ。行の上下段の表示は [アカウントの一覧](account-panel.md) R-6 が持つ。
+- 宛先の照合と `@名前`、同じ呼称の参加者の扱いは [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md) が持つ。行の上下段の表示は [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) R-6 が持つ。
 
 ## 合格条件
 
@@ -39,9 +39,9 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 呼称の決め方（`address_name`）
-- [crates/room-floor/src/lib.rs](../../crates/room-floor/src/lib.rs) — 接続の呼称の付け替え（`Seat::rename`）
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 保存後の全トピックの更新（`refresh_accounts`）と `identity` の送り直し
-- [src-tauri/src/config.rs](../../src-tauri/src/config.rs) — 通知の話し手（`mcp_speaker`）
-- [crates/terminal-input/src/lib.rs](../../crates/terminal-input/src/lib.rs) — 札の `from`・`full_name` と受け手の `you`
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 「ニックネーム」の欄
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 呼称の決め方（`address_name`）
+- [crates/room-floor/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/room-floor/src/lib.rs) — 接続の呼称の付け替え（`Seat::rename`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 保存後の全トピックの更新（`refresh_accounts`）と `identity` の送り直し
+- [src-tauri/src/config.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config.rs) — 通知の話し手（`mcp_speaker`）
+- [crates/terminal-input/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/terminal-input/src/lib.rs) — 札の `from`・`full_name` と受け手の `you`
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 「ニックネーム」の欄

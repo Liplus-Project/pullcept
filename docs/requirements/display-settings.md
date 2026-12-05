@@ -15,7 +15,7 @@
 
 ## 適用範囲
 
-- アプリの画面全体。ローカル MCP サーバの設定は各 `mcp` アカウントの窓にある（[ローカル MCP サーバ](local-mcp-servers.md)）。
+- アプリの画面全体。ローカル MCP サーバの設定は各 `mcp` アカウントの窓にある（[ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md)）。
 
 ## 合格条件
 
@@ -37,6 +37,6 @@
 
 ## 実現
 
-- [src/display-settings.ts](../../src/display-settings.ts) — 三つの軸、段、保持
-- [src/styles/base.css](../../src/styles/base.css)・[src/styles/room.css](../../src/styles/room.css) — `:root` の倍率と会話面の割り戻し（`--ui-scale`・`--room-font-size`）
-- [index.html](../../index.html)・[src/main.ts](../../src/main.ts) — 「設定」の入口とダイアログ
+- [src/display-settings.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/display-settings.ts) — 三つの軸、段、保持
+- [src/styles/base.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/base.css)・[src/styles/room.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/room.css) — `:root` の倍率と会話面の割り戻し（`--ui-scale`・`--room-font-size`）
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html)・[src/main.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/main.ts) — 「設定」の入口とダイアログ

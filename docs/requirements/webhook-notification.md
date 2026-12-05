@@ -52,8 +52,8 @@ CI テストは `crates/webhook-bridge` を `cargo test`、`sidecar/test/webhook
 
 ## 実現
 
-- [crates/webhook-bridge/src/lib.rs](../../crates/webhook-bridge/src/lib.rs) — ブリッジとの読み書き、配る先の判定、署名、促しの一行、順番の保持（`holds_session`・`wants_signature`・`signer`・`signature`・`prompted`・`Notices`）
-- [src-tauri/src/webhook.rs](../../src-tauri/src/webhook.rs) — ブリッジのプロセスと受信ループ
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 部屋への投稿（`post_notice`）
-- [sidecar/src/webhook-bridge.mjs](../../sidecar/src/webhook-bridge.mjs) — 標準入力の終わりで終わるブリッジの起動
-- [src/screen/messages.ts](../../src/screen/messages.ts) — 通知の畳み
+- [crates/webhook-bridge/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/webhook-bridge/src/lib.rs) — ブリッジとの読み書き、配る先の判定、署名、促しの一行、順番の保持（`holds_session`・`wants_signature`・`signer`・`signature`・`prompted`・`Notices`）
+- [src-tauri/src/webhook.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/webhook.rs) — ブリッジのプロセスと受信ループ
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 部屋への投稿（`post_notice`）
+- [sidecar/src/webhook-bridge.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/webhook-bridge.mjs) — 標準入力の終わりで終わるブリッジの起動
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — 通知の畳み

@@ -32,7 +32,7 @@
 
 ## 実現
 
-- [src/screen/end-confirm.ts](../../src/screen/end-confirm.ts) — アプリの終了の確認
-- [src/screen/titlebar.ts](../../src/screen/titlebar.ts) — 閉じるのボタン
-- [src-tauri/src/pty.rs](../../src-tauri/src/pty.rs) — 一括の終了（`kill_all`）
-- [src-tauri/capabilities/default.json](../../src-tauri/capabilities/default.json) — 窓の権限
+- [src/screen/end-confirm.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/end-confirm.ts) — アプリの終了の確認
+- [src/screen/titlebar.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/titlebar.ts) — 閉じるのボタン
+- [src-tauri/src/pty.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/pty.rs) — 一括の終了（`kill_all`）
+- [src-tauri/capabilities/default.json](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/capabilities/default.json) — 窓の権限
