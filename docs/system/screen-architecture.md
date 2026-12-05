@@ -1,6 +1,6 @@
 # 画面の構成
 
-画面（Tauri の webview）を支える部品、アプリから画面へ流れるもの、画面が持つ状態、HTML のプレビューの隔て方、使うライブラリをまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋の側の構成は [部屋の構成](room-architecture.md) が持つ。
+画面（Tauri の webview）を支える部品、アプリから画面へ流れるもの、画面が持つ状態、HTML のプレビューの隔て方、使うライブラリをまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋の側の構成は [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md) が持つ。
 
 ## 割り付け
 
@@ -24,19 +24,19 @@
 
 | 部品 | 持つもの |
 |---|---|
-| [index.html](../../index.html) | すべての面とダイアログの要素 |
-| [src/main.ts](../../src/main.ts) | 起動、アプリの事象の購読、各部品の配線、左右の面の開閉と `config.json` への保存 |
-| [src/screen/](../../src/screen/) | 面ごとの描画（`messages`・`room`・`composer`・`topics`・`participants`・`titlebar`・`diagnostics`・`end-confirm`・`layout`・`base`） |
-| [src/session-controller.ts](../../src/session-controller.ts) | 端末（xterm.js）の生成と破棄、出力と沈黙の観測、セッションの値 |
-| [src/seat-status.ts](../../src/seat-status.ts) | 席の様子の語の優先 |
-| [src/composer.ts](../../src/composer.ts) | 入力欄のエディター、`findCodeFences`、色分け |
-| [src/markdown.ts](../../src/markdown.ts) | 発言の Markdown と Mermaid |
-| [src/html-preview.ts](../../src/html-preview.ts)・[src/html-preview-document.ts](../../src/html-preview-document.ts)・[src/html-preview-host.ts](../../src/html-preview-host.ts) | HTML のプレビュー |
-| [src/participant-details.ts](../../src/participant-details.ts) | 作業と判断待ちの欄 |
-| [src/display-settings.ts](../../src/display-settings.ts) | 設定メニューの「表示」と三つの寸法の軸 |
-| [src/sidebar-resize.ts](../../src/sidebar-resize.ts) | 左右の面の幅のつまみ |
-| [src/account-dialog.ts](../../src/account-dialog.ts) | アカウントの窓 |
-| [src/styles/](../../src/styles/) | 面ごとの CSS。トークンは `base.css`、動きは `motion.css` だけに置く |
+| [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) | すべての面とダイアログの要素 |
+| [src/main.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/main.ts) | 起動、アプリの事象の購読、各部品の配線、左右の面の開閉と `config.json` への保存 |
+| [src/screen/](https://github.com/Liplus-Project/pullcept/tree/main/src/screen) | 面ごとの描画（`messages`・`room`・`composer`・`topics`・`participants`・`titlebar`・`diagnostics`・`end-confirm`・`layout`・`base`） |
+| [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) | 端末（xterm.js）の生成と破棄、出力と沈黙の観測、セッションの値 |
+| [src/seat-status.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/seat-status.ts) | 席の様子の語の優先 |
+| [src/composer.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/composer.ts) | 入力欄のエディター、`findCodeFences`、色分け |
+| [src/markdown.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/markdown.ts) | 発言の Markdown と Mermaid |
+| [src/html-preview.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/html-preview.ts)・[src/html-preview-document.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/html-preview-document.ts)・[src/html-preview-host.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/html-preview-host.ts) | HTML のプレビュー |
+| [src/participant-details.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/participant-details.ts) | 作業と判断待ちの欄 |
+| [src/display-settings.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/display-settings.ts) | 設定メニューの「表示」と三つの寸法の軸 |
+| [src/sidebar-resize.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/sidebar-resize.ts) | 左右の面の幅のつまみ |
+| [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) | アカウントの窓 |
+| [src/styles/](https://github.com/Liplus-Project/pullcept/tree/main/src/styles) | 面ごとの CSS。トークンは `base.css`、動きは `motion.css` だけに置く |
 
 ## アプリから画面へ流れるもの
 
@@ -80,7 +80,7 @@
 
 ## 窓の枠
 
-本体の窓は `decorations(false)` で開き、タイトルバーを画面が描く。Tauri の側で確かめたことと、Windows 11 のスナップの配置の一覧が出ない理由は [開発・テスト](../5-development.md#窓の枠は画面が描き題は残す) にある。
+本体の窓は `decorations(false)` で開き、タイトルバーを画面が描く。Tauri の側で確かめたことと、Windows 11 のスナップの配置の一覧が出ない理由は [開発・テスト](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md#窓の枠は画面が描き題は残す) にある。
 
 ## HTML のプレビューの隔て方
 
@@ -92,7 +92,7 @@
 - **ACL。** Windows の WebView2 では Tauri の初期化スクリプトが枠の中にも入るが、子ビューにも独立ウィンドウにも capability が無いため invoke は拒否される。ACL は「webview が一致、または window が一致」で許すため、main の capability はウィンドウではなく本体の webview（`webviews: ["main"]`）を指す。専用の Rust コマンドは呼び出し元の webview のラベル `main` を確かめ、本体ウィンドウは `get_window` で引く。
 - **ドロップの購読。** 子ビューに要る Tauri の `unstable` では本体の webview もウィンドウの子になり、ファイルのドロップは webview 宛てにだけ届く。入力欄へのドロップは `getCurrentWebview().onDragDropEvent` で受ける。
 
-アプリのコマンドの権限の作りは [開発・テスト](../5-development.md#アプリの-command-の権限449)、ブラウザ試験と native 試験の範囲は [開発・テスト](../5-development.md#html-プレビューの境界試験436) にある。
+アプリのコマンドの権限の作りは [開発・テスト](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md#アプリの-command-の権限449)、ブラウザ試験と native 試験の範囲は [開発・テスト](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md#html-プレビューの境界試験436) にある。
 
 ## 使うライブラリとライセンス
 
@@ -103,7 +103,7 @@
 - Tauri の API：`@tauri-apps/api`・`@tauri-apps/plugin-clipboard-manager`（MIT と Apache-2.0 の選択）。
 - 線画の一部は Tabler Icons（MIT、`NOTICE.txt`）。
 
-GPL など縛りの強いものは入れない。採用した版ごとの名前・ライセンス・著作権表示と本文は `THIRD-PARTY-NOTICES.txt`（`scripts/third-party-notices.mjs` が `package-lock.json` と各パッケージの LICENSE から作る）に、Windows 版に入る Rust の crate は `THIRD-PARTY-NOTICES-RUST.txt`（`scripts/rust-notices.mjs` が `cargo metadata` から作る。MPL-2.0 の crate は書き換えずに使うため名前を挙げて受け、ライセンスのファイルを持たない crate は `scripts/rust-licences/` から写す）にまとめ、`NOTICE.txt` と一緒にインストーラーに同梱する（`src-tauri/tauri.conf.json` の `bundle.resources`、要求は [第三者のライセンス表記](../requirements/third-party-notices.md)）。
+GPL など縛りの強いものは入れない。採用した版ごとの名前・ライセンス・著作権表示と本文は `THIRD-PARTY-NOTICES.txt`（`scripts/third-party-notices.mjs` が `package-lock.json` と各パッケージの LICENSE から作る）に、Windows 版に入る Rust の crate は `THIRD-PARTY-NOTICES-RUST.txt`（`scripts/rust-notices.mjs` が `cargo metadata` から作る。MPL-2.0 の crate は書き換えずに使うため名前を挙げて受け、ライセンスのファイルを持たない crate は `scripts/rust-licences/` から写す）にまとめ、`NOTICE.txt` と一緒にインストーラーに同梱する（`src-tauri/tauri.conf.json` の `bundle.resources`、要求は [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md)）。
 
 ## 設計キャンバス
 
@@ -113,30 +113,30 @@ GPL など縛りの強いものは入れない。採用した版ごとの名前�
 
 | 機能 | 画面（src） | アプリ・crate |
 |---|---|---|
-| [画面の人の行](../requirements/own-posts.md) | `screen/messages.ts`・`screen/participants.ts` | — |
-| [会話面の見た目](../requirements/conversation-view.md) | `screen/messages.ts`・`screen/base.ts` | `topic-index`（`from_app`） |
-| [タイトルバー](../requirements/titlebar.md) | `screen/titlebar.ts` | `capabilities/default.json` |
-| [アプリのアイコン](../requirements/app-icon.md) | — | `app-icon.svg`・`icons/`・`window_icon.rs` |
-| [左右の面の開閉と幅](../requirements/sidebars.md) | `main.ts`・`sidebar-resize.ts` | `config.rs`（`panels`） |
-| [画面の色とボタンの形](../requirements/screen-theme.md) | `styles/base.css`・`screen/base.ts` | — |
-| [参加者ごとの色](../requirements/participant-colors.md) | `screen/base.ts` | — |
-| [入力欄](../requirements/composer.md) | `composer.ts`・`screen/composer.ts` | — |
-| [入力欄の添付](../requirements/composer-attachments.md) | `screen/composer.ts` | `room_log.rs` |
-| [発言の描画](../requirements/post-rendering.md) | `markdown.ts`・`screen/messages.ts`・`composer.ts` | — |
-| [会話の中の添付](../requirements/post-attachments-view.md) | `screen/messages.ts` | `room_log.rs` |
-| [発言の URL とパス](../requirements/post-links.md) | `screen/messages.ts` | `post_link.rs`・`post-link` |
-| [HTML のプレビュー](../requirements/html-preview.md) | `html-preview*.ts`・`html-preview.html` | `html_preview.rs` |
-| [会話面のスクロール](../requirements/room-scrolling.md) | `screen/room.ts` | — |
-| [動き](../requirements/motion.md) | `styles/motion.css`・`screen/room.ts` | — |
-| [トピックの一覧](../requirements/topic-list.md) | `screen/topics.ts` | `topic-index` |
-| [アカウントの一覧](../requirements/account-panel.md) | `screen/participants.ts` | `room.rs`（名簿） |
-| [セッションの値と使用率](../requirements/session-facts.md) | `session-controller.ts` | `mcp-config`（`usage`） |
-| [席の様子](../requirements/seat-activity.md) | `seat-status.ts`・`session-controller.ts` | `mcp-config`（`codex::activity`・`hook_activity`）・`codex_app_server.rs`・`hook_activity.rs` |
-| [許可の確認](../requirements/permission-prompts.md) | `screen/messages.ts`・`main.ts` | `mcp-config`（`permission_prompt`・`prompt_hold`）・`hook_activity.rs`・`room.rs` |
-| [診断面](../requirements/terminal-pane.md) | `session-controller.ts`・`screen/diagnostics.ts`・`screen/end-confirm.ts` | `pty.rs`・`portable-pty-patch` |
-| [アプリの終了](../requirements/app-quit.md) | `screen/end-confirm.ts`・`screen/titlebar.ts` | `pty.rs` |
-| [会話面の文字サイズ](../requirements/conversation-text-size.md) | `display-settings.ts` | — |
-| [参加者の作業と判断待ち](../requirements/participant-details.md) | `participant-details.ts`・`codex-plan.ts` | `work_status.rs` |
-| [アカウントの窓の見た目](../requirements/account-dialog-view.md) | `account-dialog.ts` | — |
+| [画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md) | `screen/messages.ts`・`screen/participants.ts` | — |
+| [会話面の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md) | `screen/messages.ts`・`screen/base.ts` | `topic-index`（`from_app`） |
+| [タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md) | `screen/titlebar.ts` | `capabilities/default.json` |
+| [アプリのアイコン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-icon.md) | — | `app-icon.svg`・`icons/`・`window_icon.rs` |
+| [左右の面の開閉と幅](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidebars.md) | `main.ts`・`sidebar-resize.ts` | `config.rs`（`panels`） |
+| [画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md) | `styles/base.css`・`screen/base.ts` | — |
+| [参加者ごとの色](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-colors.md) | `screen/base.ts` | — |
+| [入力欄](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer.md) | `composer.ts`・`screen/composer.ts` | — |
+| [入力欄の添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer-attachments.md) | `screen/composer.ts` | `room_log.rs` |
+| [発言の描画](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-rendering.md) | `markdown.ts`・`screen/messages.ts`・`composer.ts` | — |
+| [会話の中の添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-attachments-view.md) | `screen/messages.ts` | `room_log.rs` |
+| [発言の URL とパス](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-links.md) | `screen/messages.ts` | `post_link.rs`・`post-link` |
+| [HTML のプレビュー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/html-preview.md) | `html-preview*.ts`・`html-preview.html` | `html_preview.rs` |
+| [会話面のスクロール](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-scrolling.md) | `screen/room.ts` | — |
+| [動き](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/motion.md) | `styles/motion.css`・`screen/room.ts` | — |
+| [トピックの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topic-list.md) | `screen/topics.ts` | `topic-index` |
+| [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) | `screen/participants.ts` | `room.rs`（名簿） |
+| [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) | `session-controller.ts` | `mcp-config`（`usage`） |
+| [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md) | `seat-status.ts`・`session-controller.ts` | `mcp-config`（`codex::activity`・`hook_activity`）・`codex_app_server.rs`・`hook_activity.rs` |
+| [許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md) | `screen/messages.ts`・`main.ts` | `mcp-config`（`permission_prompt`・`prompt_hold`）・`hook_activity.rs`・`room.rs` |
+| [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md) | `session-controller.ts`・`screen/diagnostics.ts`・`screen/end-confirm.ts` | `pty.rs`・`portable-pty-patch` |
+| [アプリの終了](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-quit.md) | `screen/end-confirm.ts`・`screen/titlebar.ts` | `pty.rs` |
+| [会話面の文字サイズ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-text-size.md) | `display-settings.ts` | — |
+| [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md) | `participant-details.ts`・`codex-plan.ts` | `work_status.rs` |
+| [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) | `account-dialog.ts` | — |
 
-`src-tauri` の単体テストは CI で走らない。画面の判断のうち CI で確かめるものは、`sidecar/test/` のテスト（画面のモジュールを Node で読む）と `tests/*.browser.test.mjs`（製品の `index.html` とスタイルを Chromium で開く）に置く（[開発・テスト](../5-development.md)）。
+`src-tauri` の単体テストは CI で走らない。画面の判断のうち CI で確かめるものは、`sidecar/test/` のテスト（画面のモジュールを Node で読む）と `tests/*.browser.test.mjs`（製品の `index.html` とスタイルを Chromium で開く）に置く（[開発・テスト](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

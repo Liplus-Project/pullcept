@@ -14,7 +14,7 @@ Claude Code の席が許可の画面で止まったとき、画面の人が部�
 - **R-6 ほかで片付いたら押せなくなる** — 次のどれかで、アプリは hook に `{}` を返して待ちをやめ、カードはボタンを外して終わり方を言う：その席の端末に答えのキー（Enter・Esc・数字・`y` / `n`）が打たれた（その席の待ちを全部やめる）、そのエージェントの許可待ちが終わった、同じ席が起動し直された、CLI が接続を閉じた、待つ時間が過ぎた。部屋から返した答えも「部屋から〜を返しました」と言うだけで、採られたとは言わない。
 - **R-7 待たないもの** — 本文が読めない要求（4 MiB で切れた、JSON でない、`tool_name` が無い）と、許可待ちとして数えていないエージェントの要求は、カードを出さずにすぐ `{}` を返す。Pullcept が落ちていれば hook は接続に失敗し、端末の許可の流れが続く。
 - **R-8 終わり方を記録する** — 待った要求がどう終わったかを、アプリのデータの `logs\permission-requests.log` に一行ずつ書く：カードの id、席、ツール、エージェント、終わり方（`answered`・`elsewhere`・`closed`・`timeout`）、押したボタン、押し方（ポインタの種類か `key`、クリックの回数、ブラウザが作った出来事か）、ほかで片付いたときの合図（`wait-ended`・`terminal-key`・`relaunch`）、出した時刻と終わった時刻、待った長さ、答えを接続へ書けたか。
-- **R-9 許可待ちの席には投稿を打たない** — 本体かサブエージェントのどれか一つでも許可待ちである間（待ちの始まりと終わりは [席の様子](seat-activity.md) R-6）、部屋の発言をその席の端末へ打たず、アプリが預かる。預かるかどうかは発言を端末の列へ渡すときに決める。
+- **R-9 許可待ちの席には投稿を打たない** — 本体かサブエージェントのどれか一つでも許可待ちである間（待ちの始まりと終わりは [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md) R-6）、部屋の発言をその席の端末へ打たず、アプリが預かる。預かるかどうかは発言を端末の列へ渡すときに決める。
 - **R-10 終わってから少し待って、順に一度だけ** — 待ちの終わりを聞いてから 1.5 秒（`prompt_hold::RELEASE_GRACE`）待ち、まだどのエージェントも待っていなければ渡し始める。渡している途中で待ちが始まれば止め、残りは次の待ちの終わりまで預かる。預かっている発言があるか渡している途中の間は、新しい発言はその後ろへ並ぶ。端末が受け付けなかった発言は列の先頭へ戻し、捨てない。
 - **R-11 起動し直し** — 席を起動し直したときは、預かった発言を新しい起動へ持ち越す。ただし利用上限の解除後の再開の指示は、その起動にだけ渡し、別の起動へは持ち越さない。利用上限で止まっている席への発言と再開の指示も、許可待ちであればこの列で預かる。
 - **R-12 預かりの記録と範囲** — 預かった発言と渡したときの行き先（`typed`・`refused`）を同じログに一行ずつ書く（本文は書かず `message_id` だけ）。預かるのは部屋がアプリから打ち込む発言だけで、人が端末の欄に打つキーは今までどおり届く。預かりはメモリの中だけであり、発言そのものはトピックの記録にある。
@@ -22,7 +22,7 @@ Claude Code の席が許可の画面で止まったとき、画面の人が部�
 ## 適用範囲
 
 - Claude Code の席の許可の確認。app-server 方式の Codex の席の承認に部屋から答えることは対象外である。
-- R-9〜R-12 は [発言の配送](room-delivery.md) R-8 の詳細である。
+- R-9〜R-12 は [発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) R-8 の詳細である。
 
 ## 合格条件
 
@@ -50,7 +50,7 @@ Claude Code の席が許可の画面で止まったとき、画面の人が部�
 
 ## 実現
 
-- [crates/mcp-config/src/permission_prompt.rs](../../crates/mcp-config/src/permission_prompt.rs) — カードの中身、答えの形、記録の一行
-- [crates/mcp-config/src/prompt_hold.rs](../../crates/mcp-config/src/prompt_hold.rs) — 預かりの列
-- [src-tauri/src/hook_activity.rs](../../src-tauri/src/hook_activity.rs)・[src-tauri/src/room.rs](../../src-tauri/src/room.rs) — hook の待ちと答え、預かりの配線
-- [src/screen/messages.ts](../../src/screen/messages.ts) — カードの描画
+- [crates/mcp-config/src/permission_prompt.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/permission_prompt.rs) — カードの中身、答えの形、記録の一行
+- [crates/mcp-config/src/prompt_hold.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/prompt_hold.rs) — 預かりの列
+- [src-tauri/src/hook_activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/hook_activity.rs)・[src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — hook の待ちと答え、預かりの配線
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — カードの描画

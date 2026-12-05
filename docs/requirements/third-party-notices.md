@@ -35,6 +35,6 @@
 
 ## 実現
 
-- [scripts/third-party-notices.mjs](../../scripts/third-party-notices.mjs) — 画面のライブラリの表記（`ROOTS`・許すライセンス）
-- [scripts/rust-notices.mjs](../../scripts/rust-notices.mjs) — Rust の crate の表記（MPL-2.0 の 5 件、`scripts/rust-licences/`）
-- [src-tauri/tauri.conf.json](../../src-tauri/tauri.conf.json) — 同梱物（`bundle.resources`）
+- [scripts/third-party-notices.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/third-party-notices.mjs) — 画面のライブラリの表記（`ROOTS`・許すライセンス）
+- [scripts/rust-notices.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/rust-notices.mjs) — Rust の crate の表記（MPL-2.0 の 5 件、`scripts/rust-licences/`）
+- [src-tauri/tauri.conf.json](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/tauri.conf.json) — 同梱物（`bundle.resources`）

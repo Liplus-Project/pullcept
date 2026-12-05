@@ -2,11 +2,11 @@
 
 ## 目的
 
-共有の Codex の server（[共通の Codex 接続](codex-shared-backend.md)）に繋ぐ各席の端末が、自分の会話とその子の会話だけを読み書きでき、ほかの席の会話や server 全体の設定には触れられないようにする。server の生のトークンは端末に渡さず、席ごとの関所を通す。関所が知らない操作は通さない。
+共有の Codex の server（[共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md)）に繋ぐ各席の端末が、自分の会話とその子の会話だけを読み書きでき、ほかの席の会話や server 全体の設定には触れられないようにする。server の生のトークンは端末に渡さず、席ごとの関所を通す。関所が知らない操作は通さない。
 
 ## 要求
 
-- **R-1 席ごとの関所** — 共有の席ごとに、`127.0.0.1` の空いた港で待つ関所を一つ立て、端末の TUI はそこへ繋ぐ。TUI の認証は席ごとに作るトークン（[Codex の席を app-server 経由で起動する](codex-app-server.md) R-3 と同じ渡し方）であり、server のトークンは関所だけが持つ。関所が同時に受ける接続は 16 までである。席が止まれば関所は開いている接続をすべて閉じる。
+- **R-1 席ごとの関所** — 共有の席ごとに、`127.0.0.1` の空いた港で待つ関所を一つ立て、端末の TUI はそこへ繋ぐ。TUI の認証は席ごとに作るトークン（[Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) R-3 と同じ渡し方）であり、server のトークンは関所だけが持つ。関所が同時に受ける接続は 16 までである。席が止まれば関所は開いている接続をすべて閉じる。
 - **R-2 通す操作** — 関所は許した操作だけを server へ通し、知らない操作は「method is unavailable through this seat」で断る。
   - 会話を名指す操作（会話の再開・読み取り・購読の解除・名前・ターンと項目の一覧・圧縮・設定の更新・巻き戻し・項目の注入、ターンの開始・誘導・中断、MCP の状態と道具と資源、背景の端末、目標、シェルのコマンド、添付、レビュー）は、自分の会話か自分の子の会話を名指すときだけ通す。
   - 会話を名指さない読み取り（初期化・モデルの一覧・アカウントの読み取り・利用量の読み取り・協働モードと実験機能の一覧・設定の要件）は通す。
@@ -32,7 +32,7 @@
 
 ## 適用範囲
 
-- 共有の server を使う種別 `Codex CLI` の席（[共通の Codex 接続](codex-shared-backend.md) R-1）。共有しない席の端末は、その席だけの server へ直接繋ぐ（[Codex の席を app-server 経由で起動する](codex-app-server.md)）。
+- 共有の server を使う種別 `Codex CLI` の席（[共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md) R-1）。共有しない席の端末は、その席だけの server へ直接繋ぐ（[Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)）。
 - 関所が知らない操作は断るので、対応していない TUI の管理の操作はエラーになり得る。受け入れた範囲である。
 - R-5・R-6 は CLI 0.170.0 の TUI と server の形に合わせている。固定版の CLI（0.162.1）での null の信頼の拒否は試験で確かめている。
 
@@ -58,5 +58,5 @@
 
 ## 実現
 
-- [crates/codex-remote/src/gateway.rs](../../crates/codex-remote/src/gateway.rs) — 関所（`Gateway`）、操作と知らせの振り分け（`Policy`）、子の取り直し、hook の書き込みの範囲、再開の欄の扱い（`attach_params`）、開いている接続の数（`open_connections`）
-- [src-tauri/src/codex_app_server.rs](../../src-tauri/src/codex_app_server.rs) — 共有の席の起動で関所を立てる（`start_shared`）
+- [crates/codex-remote/src/gateway.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/codex-remote/src/gateway.rs) — 関所（`Gateway`）、操作と知らせの振り分け（`Policy`）、子の取り直し、hook の書き込みの範囲、再開の欄の扱い（`attach_params`）、開いている接続の数（`open_connections`）
+- [src-tauri/src/codex_app_server.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_app_server.rs) — 共有の席の起動で関所を立てる（`start_shared`）

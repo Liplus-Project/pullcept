@@ -19,7 +19,7 @@
 ## 適用範囲
 
 - このアプリが部屋（トピック）の席として起動した CLI セッション（Claude Code・Codex CLI・汎用 CLI）。
-- このアプリが起動していない接続（外部のクライアントがサイドカーで繋いだもの）には打つ端末が無く、R-2〜R-8 は働かない。それらは過去の発言を読み出しの道具で自分から読む（[トピック](topics.md) R-6）。
+- このアプリが起動していない接続（外部のクライアントがサイドカーで繋いだもの）には打つ端末が無く、R-2〜R-8 は働かない。それらは過去の発言を読み出しの道具で自分から読む（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-6）。
 
 ## 合格条件
 
@@ -50,8 +50,8 @@ CI テストは `crates/*` を `cargo test`、`sidecar/test/` を `node --test` 
 
 ## 実現
 
-- [crates/terminal-input/src/lib.rs](../../crates/terminal-input/src/lib.rs) — 札と本文の組み立て、`role` の決定、打つ先の選択、打ちかけの判定
-- [crates/mcp-config/src/prompt_hold.rs](../../crates/mcp-config/src/prompt_hold.rs) — 許可待ちの間の預かりと引き渡し
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 配送処理 `deliver()`、席の台帳、打ち込みの列
-- [src-tauri/src/pty.rs](../../src-tauri/src/pty.rs) — PTY への書き込み
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — 札の読み方を述べる作法
+- [crates/terminal-input/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/terminal-input/src/lib.rs) — 札と本文の組み立て、`role` の決定、打つ先の選択、打ちかけの判定
+- [crates/mcp-config/src/prompt_hold.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/prompt_hold.rs) — 許可待ちの間の預かりと引き渡し
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 配送処理 `deliver()`、席の台帳、打ち込みの列
+- [src-tauri/src/pty.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/pty.rs) — PTY への書き込み
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — 札の読み方を述べる作法

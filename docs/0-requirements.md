@@ -20,7 +20,7 @@ Codex の output-style 確認失敗は、プレビューと起動の両方で ap
 | [5-development.md](5-development.md) | テストの配置、往復が成立しないときの切り分け、配布、開発環境とビルド手順 |
 | [6-tradeoffs.md](6-tradeoffs.md) | 受容したトレードオフ |
 
-要求仕様のほかに、[Home.md](Home.md) と `_Footer.md` は GitHub Wiki のトップとフッター、[Decision-Structure.md](Decision-Structure.md) は wiki に置く判断構造エントリの index である。`docs/` 直下の `*.md` は wiki へそのまま写され、wiki は `docs/` の鏡になる（判断構造のエントリ本体だけは wiki 側が正）。
+要求仕様のほかに、[Home.md](Home.md) と `_Footer.md` は GitHub Wiki のトップとフッター、[Decision-Structure.md](Decision-Structure.md) は wiki に置く判断構造エントリの index である。`docs/` 直下の `*.md` は wiki へそのまま写され、wiki は `docs/` の鏡になる（判断構造のエントリ本体だけは wiki 側が正）。`docs/requirements/` と `docs/system/` の文書は、`docs/wiki/pages.tsv` に書いた名前（`requirements-<ファイル名>`、`system-<ファイル名>`）で写される。wiki のサイドバーの上側は `docs/wiki/_Sidebar-head.md` から写す。入れ子の文書から出るリンクと入れ子の文書へ向かうリンクは、wiki からも辿れるよう `https://github.com/Liplus-Project/pullcept/blob/main/...` の絶対 URL で書く。
 
 ## purpose
 

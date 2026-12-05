@@ -41,7 +41,7 @@ Pullcept (Tauri app)  =  部屋の壁
                     サイドカー → 部屋 → [メッセージ一覧へ追加＋他のセッションの端末へ入力]
 ```
 
-人の発言もセッションの発言も通知も、部屋の中では同じ一つの配送処理を通る。違うのは札に載る `role` だけである（[発言の配送](../requirements/room-delivery.md)）。アプリは端末へ書くが、端末の出力を会話の情報源として読まない。
+人の発言もセッションの発言も通知も、部屋の中では同じ一つの配送処理を通る。違うのは札に載る `role` だけである（[発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md)）。アプリは端末へ書くが、端末の出力を会話の情報源として読まない。
 
 ## 部屋プロトコル（アプリ ⇔ サイドカー）
 
@@ -79,7 +79,7 @@ Pullcept (Tauri app)  =  部屋の壁
 | `/hooks/codex-session` | Codex の席の native SessionStart の会話 id |
 | `/room/sidecar-admission` | サイドカーの `initialize` 前の起動の照合 |
 
-`/hooks/status` は [Claude Code の席のステータスライン](../requirements/claude-status-line.md)、`/hooks/activity` は [Claude Code の席の hook](../requirements/claude-hooks.md) が扱いを述べ、経路の全体は [席の報告の構成](seat-report-architecture.md) が持つ。`/hooks/claude-limit` は [Claude Code の親の利用上限](../requirements/claude-usage-limit.md)、`/hooks/codex-session` は [Codex CLI の起動と再開](../requirements/codex-launch.md)、`/room/sidecar-admission` は [起動とサイドカーの対応](../requirements/sidecar-admission.md) が扱いを述べ、利用上限の経路の全体は [利用上限の構成](usage-limit-architecture.md) が持つ。
+`/hooks/status` は [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md)、`/hooks/activity` は [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) が扱いを述べ、経路の全体は [席の報告の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-report-architecture.md) が持つ。`/hooks/claude-limit` は [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md)、`/hooks/codex-session` は [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)、`/room/sidecar-admission` は [起動とサイドカーの対応](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidecar-admission.md) が扱いを述べ、利用上限の経路の全体は [利用上限の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/usage-limit-architecture.md) が持つ。
 
 ## サイドカーの起動形
 
@@ -97,19 +97,19 @@ PTY 層と config 層は liplus-desktop から移植して使う。CLI の出力
 
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
-| [発言の配送](../requirements/room-delivery.md) | `room.rs`・`pty.rs` | `terminal-input`・`mcp-config`（`prompt_hold`） | 作法 | — |
-| [添付](../requirements/room-attachments.md) | `room_log.rs` | `topic-index` | — | `screen/composer.ts`・`screen/messages.ts` |
-| [宛先](../requirements/room-addressing.md) | `room.rs` | `room-floor` | `say_to_room` の `to` | `main.ts`・`screen/messages.ts` |
-| [床](../requirements/room-floor.md) | `room.rs` | `room-floor` | `say_to_room`・下書き | `main.ts`・`screen/messages.ts` |
-| [部屋の作法と署名](../requirements/room-etiquette.md) | — | `terminal-input`（札の綴り） | `instructions`・道具の説明 | — |
-| [部屋のログ](../requirements/room-log.md) | `room_log.rs`・`room.rs` | `topic-index` | — | — |
-| [トピック](../requirements/topics.md) | `session.rs`・`room.rs`・`room_log.rs` | `topic-index`・`mcp-config` | `read_room_history` | `screen/topics.ts` |
-| [席の利用上限](../requirements/seat-usage.md) | `room.rs`・`claude_limit.rs`・`codex_status.rs` | `mcp-config`（`usage`） | `my_usage` | — |
-| [webhook の通知](../requirements/webhook-notification.md) | `webhook.rs`・`room.rs` | `webhook-bridge` | `webhook-bridge.mjs` | `screen/messages.ts` |
-| [ローカル MCP サーバ](../requirements/local-mcp-servers.md) | `app_mcp.rs` | `mcp-servers` | `mcp_server_status`・`restart_mcp_server` | `account-dialog.ts` |
-| [AI からのセッション操作](../requirements/session-control.md) | `session_control.rs` | `mcp-config`（`session_control`） | セッション操作の道具・`admission.mjs` | — |
-| [参加者と状態の読み出し](../requirements/room-status.md) | `room_status.rs` | `mcp-config`（`room_status`） | `status` | — |
-| [作業記録と判断待ち](../requirements/work-status.md) | `work_status.rs`・`webhook.rs` | `mcp-config`（`work_status`・`status_projection`・`mcp_observer`） | `update_work_status`・`status` | — |
-| [設定メニューと表示の寸法](../requirements/display-settings.md) | — | — | — | `display-settings.ts` |
+| [発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) | `room.rs`・`pty.rs` | `terminal-input`・`mcp-config`（`prompt_hold`） | 作法 | — |
+| [添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-attachments.md) | `room_log.rs` | `topic-index` | — | `screen/composer.ts`・`screen/messages.ts` |
+| [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md) | `room.rs` | `room-floor` | `say_to_room` の `to` | `main.ts`・`screen/messages.ts` |
+| [床](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-floor.md) | `room.rs` | `room-floor` | `say_to_room`・下書き | `main.ts`・`screen/messages.ts` |
+| [部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md) | — | `terminal-input`（札の綴り） | `instructions`・道具の説明 | — |
+| [部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md) | `room_log.rs`・`room.rs` | `topic-index` | — | — |
+| [トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) | `session.rs`・`room.rs`・`room_log.rs` | `topic-index`・`mcp-config` | `read_room_history` | `screen/topics.ts` |
+| [席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-usage.md) | `room.rs`・`claude_limit.rs`・`codex_status.rs` | `mcp-config`（`usage`） | `my_usage` | — |
+| [webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md) | `webhook.rs`・`room.rs` | `webhook-bridge` | `webhook-bridge.mjs` | `screen/messages.ts` |
+| [ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md) | `app_mcp.rs` | `mcp-servers` | `mcp_server_status`・`restart_mcp_server` | `account-dialog.ts` |
+| [AI からのセッション操作](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-control.md) | `session_control.rs` | `mcp-config`（`session_control`） | セッション操作の道具・`admission.mjs` | — |
+| [参加者と状態の読み出し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-status.md) | `room_status.rs` | `mcp-config`（`room_status`） | `status` | — |
+| [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md) | `work_status.rs`・`webhook.rs` | `mcp-config`（`work_status`・`status_projection`・`mcp_observer`） | `update_work_status`・`status` | — |
+| [設定メニューと表示の寸法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/display-settings.md) | — | — | — | `display-settings.ts` |
 
-`src-tauri` の単体テストは CI で走らない（tauri の依存を持つテストバイナリが GNU ターゲットで読み込めないため）。CI で確かめたい判断は tauri に依らない crate に置く（[docs/5-development.md](../5-development.md)）。
+`src-tauri` の単体テストは CI で走らない（tauri の依存を持つテストバイナリが GNU ターゲットで読み込めないため）。CI で確かめたい判断は tauri に依らない crate に置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

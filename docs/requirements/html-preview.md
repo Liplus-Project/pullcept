@@ -19,9 +19,9 @@
 
 ## 適用範囲
 
-- 発言の `html` の枠。本文中の生の HTML は引き続き文字である（[発言の描画](post-rendering.md) R-2）。
+- 発言の `html` の枠。本文中の生の HTML は引き続き文字である（[発言の描画](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-rendering.md) R-2）。
 - 部屋のフレーム・ログ・端末への配送・保存形式は変えない。
-- 表示の仕組み（子ビュー、CSP、ACL）は [画面の構成](../system/screen-architecture.md) が述べる。
+- 表示の仕組み（子ビュー、CSP、ACL）は [画面の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/screen-architecture.md) が述べる。
 
 ## 合格条件
 
@@ -42,7 +42,7 @@
 
 ## 実現
 
-- [src/html-preview.ts](../../src/html-preview.ts) — カード、横の領域、独立ウィンドウ、重なるもの（`OVERLAYS`）
-- [src/html-preview-document.ts](../../src/html-preview-document.ts) — 投稿の組み直し、CSP
-- [src/html-preview-host.ts](../../src/html-preview-host.ts)・[html-preview.html](../../html-preview.html) — 表示側の固定文書
-- [src-tauri/src/html_preview.rs](../../src-tauri/src/html_preview.rs) — 子ビューと独立ウィンドウ、窓の操作
+- [src/html-preview.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/html-preview.ts) — カード、横の領域、独立ウィンドウ、重なるもの（`OVERLAYS`）
+- [src/html-preview-document.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/html-preview-document.ts) — 投稿の組み直し、CSP
+- [src/html-preview-host.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/html-preview-host.ts)・[html-preview.html](https://github.com/Liplus-Project/pullcept/blob/main/html-preview.html) — 表示側の固定文書
+- [src-tauri/src/html_preview.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/html_preview.rs) — 子ビューと独立ウィンドウ、窓の操作

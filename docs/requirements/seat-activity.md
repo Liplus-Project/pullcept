@@ -46,18 +46,18 @@
   - ツールは `tool_use_id` ごと、サブエージェントは `agent_id` ごとの集合で持ち、それぞれ 64 までで古いものから捨てる。`agent_id` の付いたツールはそのサブエージェントの側に数え、`Agent`（旧名 `Task`）ツールそのものはツールとして数えない。`agent_type` が空のサブエージェントと、始まりを数えていない `agent_id` のツールと許可は数えない。
   - 許可待ちは `PermissionRequest` から、人が答えのキーを打つまで（本体の待ちだけ）、同じエージェントの次の `PreToolUse`（拒否と読み、同じ名前のツールも消す）、同じツール名の `PostToolUse` / `PostToolUseFailure` までである。答えのキーは Enter・Esc・数字・`y` / `n`（大文字も）で、人が画面の端末の欄に打ったもの（`write_pty`）だけを数える。キーで閉じたときは「ツール」にせず、待ちとそのツールの呼び出しを外して R-1〜R-3 の語に任せる。サブエージェントの許可も待ちとして出し、キーでは閉じない。
   - `Stop` と `UserPromptSubmit` で本体のツールと許可待ちを全部消す。サブエージェントはターンの区切りでは消さず、`Stop` の `background_tasks` に `type` が `subagent` のものが一つも無いときだけ全部消す。
-  - 本文が JSON として読めない `PostToolUse` / `PostToolUseFailure` は、その席の動いているツールと許可待ちを全部消す（サブエージェントそのものは残す）。`Stop` と `UserPromptSubmit` は本文が読めなくても片付ける。それ以外の読めない出来事と、`hook_event_name` がパスと違う本文は数えない。ただし、アプリは起動の印と会話の id を確かめられない本文を受け取りの時点で落とすため（[Claude Code の席の hook](claude-hooks.md) R-6）、JSON として読めない本文はこの読み方まで届かない。
+  - 本文が JSON として読めない `PostToolUse` / `PostToolUseFailure` は、その席の動いているツールと許可待ちを全部消す（サブエージェントそのものは残す）。`Stop` と `UserPromptSubmit` は本文が読めなくても片付ける。それ以外の読めない出来事と、`hook_event_name` がパスと違う本文は数えない。ただし、アプリは起動の印と会話の id を確かめられない本文を受け取りの時点で落とすため（[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-6）、JSON として読めない本文はこの読み方まで届かない。
 - **R-7 言うのは種類と名前まで** — 名前は制御文字を落とし、48 文字で切る。コマンドの全文、道具の引数と結果、プロンプト、発言は語にも一行にも出さない。MCP のツールは `mcp__<server>__<tool>` の名前のまま出す。
 - **R-8 全体の優先** — 一つの席の語は次の順に決める：アプリが止まりを見つけた「制限中」（Claude の親の拒否、Codex の席の利用上限）＞席が知らせる語（待ち＞仕事）＞スレッドが idle と分かっているときの「制限中」「待機」＞「考え中…」「出力中」＞使用率の「制限中」＞「様子不明」＞沈黙の「待機」。
-- **R-9 札の長さ** — 札の語は四文字までにする。長い形は札の `title` と会話面の下の一行（[動き](motion.md) R-3）が持つ。同じ一つの関数（`rowActivity`）から札の語と長い形を読む。
+- **R-9 札の長さ** — 札の語は四文字までにする。長い形は札の `title` と会話面の下の一行（[動き](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/motion.md) R-3）が持つ。同じ一つの関数（`rowActivity`）から札の語と長い形を読む。
 - **R-10 色** — 「考え中…」「出力中」と仕事の語は `--ok` の札で明滅し、「許可待ち」「答え待ち」は同じ色で明滅しない。「待機」「制限中」「様子不明」は地の色（`--muted`）である。
-- **R-11 再読み込みを越えないもの** — 知らせは変わったときだけ届くため、再読み込みで拾い直した画面は次の変化まで席の様子を知らない。宛先の記録も同じである。使用率と、アプリが止まりを見つけて立てる「制限中」は、席の見張りが毎秒送り直すため再読み込みを越える（[Claude Code の席のステータスライン](claude-status-line.md) R-12、[Codex の席の rollout](codex-rollout.md) R-11）。同じ席を起動し直せば、新しい端末の席として空の様子から始める。
+- **R-11 再読み込みを越えないもの** — 知らせは変わったときだけ届くため、再読み込みで拾い直した画面は次の変化まで席の様子を知らない。宛先の記録も同じである。使用率と、アプリが止まりを見つけて立てる「制限中」は、席の見張りが毎秒送り直すため再読み込みを越える（[Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md) R-12、[Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) R-11）。同じ席を起動し直せば、新しい端末の席として空の様子から始める。
 - **R-12 描き直しは語が変わるときだけ** — 出力のバーストごとに描き直すのは、出力が始まった時と 1 秒の沈黙で消える時だけである。
 - **R-13 届いた知らせの種類の記録（Codex の app-server 方式）** — 席のスレッドに届いた知らせ（`id` を持たないもの）ごとに、`[codex-activity-probe] <method> room=<トピック id> account=<アカウント id> thread=<params.status.type か -> at=<UTC 時刻>` の一行を `%APPDATA%\org.liplus-project.pullcept\logs\codex-activity-probe.log` に追記する。書くのは method 名と `params.status.type` だけで（制御文字と空白を落とし 80 文字まで）、本文・コマンド・引数・文章は書かない。起動・再開の間に届いたものは 1024 件まで持っておき、端末を繋いだ時点で席のスレッドのものだけを先に書く。追記で 10 MiB を超えるときは中身を消してから新しい行を書き、既に超えているファイルも次の書き込みで縮む。同じ方式の書き手はファイルのロックで協調し、ロックを取れない・書けないときはその行を捨てて、様子の表示を妨げない。標準エラーには出さない。
 
 ## 適用範囲
 
-- 走っている AI の席の語（アカウントの一覧の札、会話面の下の一行）。起動前後の語（未起動・起動中・終了・起動失敗）は [アカウントの一覧](account-panel.md) が持つ。
+- 走っている AI の席の語（アカウントの一覧の札、会話面の下の一行）。起動前後の語（未起動・起動中・終了・起動失敗）は [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) が持つ。
 - 「出力中」は部屋へ発言が来ることを主張しない。「待機」は入力待ちと確認の画面での停止を区別しない。どちらも受け入れた範囲である。
 
 ## 合格条件
@@ -85,9 +85,9 @@
 
 ## 実現
 
-- [src/seat-status.ts](../../src/seat-status.ts) — 語の優先（`activityNote`）、`limitedByUsage`
-- [src/session-controller.ts](../../src/session-controller.ts) — 出力と沈黙の観測（1 秒）
-- [crates/mcp-config/src/codex/activity.rs](../../crates/mcp-config/src/codex/activity.rs) — Codex の席の知らせの読み方
-- [crates/mcp-config/src/hook_activity.rs](../../crates/mcp-config/src/hook_activity.rs) — Claude Code の席の hook の読み方
-- [src-tauri/src/hook_activity.rs](../../src-tauri/src/hook_activity.rs)・[src-tauri/src/codex_app_server.rs](../../src-tauri/src/codex_app_server.rs) — 知らせの受け口と `seat-activity` の事象
-- [src-tauri/src/activity_probe.rs](../../src-tauri/src/activity_probe.rs) — 知らせの種類の記録の上限とロック
+- [src/seat-status.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/seat-status.ts) — 語の優先（`activityNote`）、`limitedByUsage`
+- [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) — 出力と沈黙の観測（1 秒）
+- [crates/mcp-config/src/codex/activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/activity.rs) — Codex の席の知らせの読み方
+- [crates/mcp-config/src/hook_activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/hook_activity.rs) — Claude Code の席の hook の読み方
+- [src-tauri/src/hook_activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/hook_activity.rs)・[src-tauri/src/codex_app_server.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_app_server.rs) — 知らせの受け口と `seat-activity` の事象
+- [src-tauri/src/activity_probe.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/activity_probe.rs) — 知らせの種類の記録の上限とロック

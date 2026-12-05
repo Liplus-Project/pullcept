@@ -1,6 +1,6 @@
 # 席の起動の構成
 
-アカウントから席の起動の行を組み立てる部品、Codex の席の二つの起動の経路、起動の行の外に置くもの、各部品の持ち場をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋の側の構成は [部屋の構成](room-architecture.md) が持つ。
+アカウントから席の起動の行を組み立てる部品、Codex の席の二つの起動の経路、起動の行の外に置くもの、各部品の持ち場をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋の側の構成は [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md) が持つ。
 
 ## 起動の行の組み立て
 
@@ -73,18 +73,18 @@ server の停止は三重である: 席ごとの見張り（端末の終わり�
 
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
-| [アカウント設定の保存](../requirements/account-save.md) | `config.rs` | — | — | `account-dialog.ts` |
-| [Codex CLI の起動と再開](../requirements/codex-launch.md) | `session.rs` | `mcp-config`（`codex`・`codex::character`） | `codex-session.mjs`・`codex-project.mjs` | `account-dialog.ts` |
-| [Codex のキャラ選択](../requirements/codex-character.md) | `session.rs` | `mcp-config`（`codex::style_diagnostic`・`codex::instructions_diagnostic`） | `codex-style.mjs`・`codex-character.mjs`・`codex-project.mjs` | `account-dialog.ts` |
-| [アカウントから読み込み役を用意する](../requirements/codex-style-setup.md) | `session.rs` | `mcp-config`（`codex::style_setup`） | `codex-style-setup.mjs` | `account-dialog.ts` |
-| [Codex の席を app-server 経由で起動する](../requirements/codex-app-server.md) | `codex_app_server.rs`・`config/account.rs` | `mcp-config`（`codex::app_server`） | `codex-style.mjs` | `account-dialog.ts` |
-| [起動オプション](../requirements/launch-options.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
-| [再開コマンド](../requirements/resume-command.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
-| [作業ディレクトリ](../requirements/working-directory.md) | — | — | — | `session-controller.ts`・`account-dialog.ts` |
-| [部屋のサーバの登録](../requirements/room-registration.md) | `session.rs` | `mcp-config` | — | — |
-| [他の部屋の登録を起動しない](../requirements/sibling-registrations.md) | `session.rs` | `mcp-config` | `index.ts`（`SEAT_REFUSAL`） | `account-dialog.ts` |
-| [起動とサイドカーの対応](../requirements/sidecar-admission.md) | `session.rs`・`room.rs` | `mcp-config`（`codex::admission`） | `admission.mjs`・`index.ts` | — |
+| [アカウント設定の保存](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-save.md) | `config.rs` | — | — | `account-dialog.ts` |
+| [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) | `session.rs` | `mcp-config`（`codex`・`codex::character`） | `codex-session.mjs`・`codex-project.mjs` | `account-dialog.ts` |
+| [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) | `session.rs` | `mcp-config`（`codex::style_diagnostic`・`codex::instructions_diagnostic`） | `codex-style.mjs`・`codex-character.mjs`・`codex-project.mjs` | `account-dialog.ts` |
+| [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) | `session.rs` | `mcp-config`（`codex::style_setup`） | `codex-style-setup.mjs` | `account-dialog.ts` |
+| [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) | `codex_app_server.rs`・`config/account.rs` | `mcp-config`（`codex::app_server`） | `codex-style.mjs` | `account-dialog.ts` |
+| [起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
+| [再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
+| [作業ディレクトリ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/working-directory.md) | — | — | — | `session-controller.ts`・`account-dialog.ts` |
+| [部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md) | `session.rs` | `mcp-config` | — | — |
+| [他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md) | `session.rs` | `mcp-config` | `index.ts`（`SEAT_REFUSAL`） | `account-dialog.ts` |
+| [起動とサイドカーの対応](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidecar-admission.md) | `session.rs`・`room.rs` | `mcp-config`（`codex::admission`） | `admission.mjs`・`index.ts` | — |
 
-席が自分の値と様子をアプリへ届ける経路は [席の報告の構成](seat-report-architecture.md)、利用上限の経路は [利用上限の構成](usage-limit-architecture.md)、スマホ接続の server と関所は [スマホ接続の構成](codex-remote-architecture.md) が持つ。
+席が自分の値と様子をアプリへ届ける経路は [席の報告の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-report-architecture.md)、利用上限の経路は [利用上限の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/usage-limit-architecture.md)、スマホ接続の server と関所は [スマホ接続の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/codex-remote-architecture.md) が持つ。
 
-`src-tauri` の単体テストは CI で走らない。起動の行の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](../5-development.md)）。
+`src-tauri` の単体テストは CI で走らない。起動の行の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

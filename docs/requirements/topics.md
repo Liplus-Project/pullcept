@@ -51,10 +51,10 @@
 
 ## 実現
 
-- [crates/topic-index/src/lib.rs](../../crates/topic-index/src/lib.rs) — 索引、発言の有無、記録の取り消し、削除
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 種別ごとの再開の一行・id の渡し方・会話ファイルの場所（`Cli::transcript_path`）、`PULLCEPT_UNSEEN_HISTORY` の書き込み
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動の解決、再開先の取り消し
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`）
-- [src-tauri/src/room_log.rs](../../src-tauri/src/room_log.rs) — トピックの削除
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `read_room_history`、さかのぼりの一行
-- [src/screen/topics.ts](../../src/screen/topics.ts) — 一覧、削除の確認
+- [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 索引、発言の有無、記録の取り消し、削除
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 種別ごとの再開の一行・id の渡し方・会話ファイルの場所（`Cli::transcript_path`）、`PULLCEPT_UNSEEN_HISTORY` の書き込み
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動の解決、再開先の取り消し
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`）
+- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — トピックの削除
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `read_room_history`、さかのぼりの一行
+- [src/screen/topics.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/topics.ts) — 一覧、削除の確認

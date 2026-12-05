@@ -1,6 +1,6 @@
 # 席の報告の構成
 
-走っている席が自分の値（モデル・エフォート・枠の使用率・コンテキスト・ログイン）と今していることをアプリへ届ける経路と、各部品の持ち場をまとめる。どの経路も端末の出力は読まず、CLI が構造化して渡すものだけを読む。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋のポートと、同じポートが受ける POST の一覧は [部屋の構成](room-architecture.md) が持つ。
+走っている席が自分の値（モデル・エフォート・枠の使用率・コンテキスト・ログイン）と今していることをアプリへ届ける経路と、各部品の持ち場をまとめる。どの経路も端末の出力は読まず、CLI が構造化して渡すものだけを読む。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。部屋のポートと、同じポートが受ける POST の一覧は [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md) が持つ。
 
 ## 経路
 
@@ -33,8 +33,8 @@ Codex CLI の席
 
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
-| [Claude Code の席のステータスライン](../requirements/claude-status-line.md) | `room.rs`・`claude_limit.rs` | `mcp-config`（`SeatReport`・`claude_limit`） | `status.mjs` | `session-controller.ts` |
-| [Claude Code の席の hook](../requirements/claude-hooks.md) | `room.rs`・`hook_activity.rs`・`pty.rs` | `mcp-config`（`hook_activity`・`claude_limit`） | — | `seat-status.ts` |
-| [Codex の席の rollout](../requirements/codex-rollout.md) | `codex_status.rs`・`codex_limit.rs` | `mcp-config`（`codex::status`・`codex::limit`） | — | `session-controller.ts` |
+| [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md) | `room.rs`・`claude_limit.rs` | `mcp-config`（`SeatReport`・`claude_limit`） | `status.mjs` | `session-controller.ts` |
+| [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) | `room.rs`・`hook_activity.rs`・`pty.rs` | `mcp-config`（`hook_activity`・`claude_limit`） | — | `seat-status.ts` |
+| [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) | `codex_status.rs`・`codex_limit.rs` | `mcp-config`（`codex::status`・`codex::limit`） | — | `session-controller.ts` |
 
-`src-tauri` の単体テストは CI で走らない。経路の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](../5-development.md)）。
+`src-tauri` の単体テストは CI で走らない。経路の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。

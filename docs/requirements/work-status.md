@@ -10,7 +10,7 @@
 - **R-2 書くのは本人だけ** — 席は `update_work_status` で自分の記録だけを書く。本人かどうかは、セッション操作と同じ認証（今の接続と起動）で決め、本文の持ち主や `role` は受け付けない。画面からの編集と回答は、サーバが持つ画面の本人として行う。
 - **R-3 再試行と版** — 記録 id・`operation_id`・`expected_revision` により、同じ頼みの再試行は一件にまとめる。内容の変わった頼みと古い版の頼みは拒む。`expected_revision=0` で作り、以後は `status` で読んだ最新の版を渡す。`put` は種類（作業・判断）と本文を要し、種類は変えられない。判断は設定済みの人を対象にする。`complete` は手作業の完了だけ、`cancel` は履歴を残して取り消す。
 - **R-4 人の答えの証拠** — 席が判断を完了するときは、同じトピックのログにある対象の人の `admin` 投稿の id を渡す。アプリはその id がログに一つだけあることを確かめ、原文・投稿者・投稿時刻を取り込む。壊れたログ・重複した id・別のトピックの id・別の人の投稿は拒む。席は答えの本文や持ち主を渡さない。画面からの直接の回答は部屋への投稿を伴わずに保存できる。取消も回答も履歴に残る。
-- **R-5 発信元の記録** — 新しいログの行には配送時の `role` を残し、札と同じ値とする（[部屋のログ](room-log.md) R-2）。`role` の無い古い行は不明のままにする。
+- **R-5 発信元の記録** — 新しいログの行には配送時の `role` を残し、札と同じ値とする（[部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md) R-2）。`role` の無い古い行は不明のままにする。
 - **R-6 計画** — 席自身が報告した計画を、許可した欄（段の文と状態）だけに絞って持つ。
   - Codex の席（app-server 方式）は、親の会話の今のターンと一致する `turn/plan/updated` の知らせだけを受ける。hook 方式の Codex の席は計画を送らないので、明示の登録を使う。
   - Claude Code の席は、今の起動の認証を通った hook のうち、成功した親の `PostToolUse` の `TodoWrite`・`TaskCreate`・`TaskUpdate` だけを受ける。`TodoWrite` は一覧全体を置き換える。`TaskCreate` と `TaskUpdate` は席ごとに積み上げて一覧を組み直し、`status: deleted` の項目は一覧から外す。積み上げは席の起動ごとに空から始める。
@@ -23,7 +23,7 @@
 
 - 部屋の道具を持つ、認証を通った今の席と、画面の人。
 - 作業メモの登録は自動ではなく、メモは排他の錠でもない。相手の状況や担当は部屋で直接確かめる。
-- 計画の欄を誰に出すか（Claude Code の席は計画のツールのスイッチ、環境変数 `CLAUDE_CODE_ENABLE_TODO_TOOLS`）は [参加者の作業と判断待ち](participant-details.md) R-7 が持つ。
+- 計画の欄を誰に出すか（Claude Code の席は計画のツールのスイッチ、環境変数 `CLAUDE_CODE_ENABLE_TODO_TOOLS`）は [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md) R-7 が持つ。
 - 計画の知らせの形の根拠は CLI の安定版の schema であり、実機での受信の観測ではない。
 - R-8 は同梱の `github-webhook-mcp` で観測の契約を持つ版だけに当たる。持たない版では観測を取らず、未対応と出す。
 
@@ -50,9 +50,9 @@
 
 ## 実現
 
-- [crates/mcp-config/src/work_status.rs](../../crates/mcp-config/src/work_status.rs) — 記録の更新規則、答えの証拠、計画の読み方
-- [crates/mcp-config/src/status_projection.rs](../../crates/mcp-config/src/status_projection.rs) — 読み出しの上限
-- [crates/mcp-config/src/mcp_observer.rs](../../crates/mcp-config/src/mcp_observer.rs) — キューの受動観測
-- [src-tauri/src/work_status.rs](../../src-tauri/src/work_status.rs) — 保存と認証
-- [sidecar/src/webhook-bridge.mjs](../../sidecar/src/webhook-bridge.mjs) — ブリッジを worker で動かす包み
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `update_work_status`・`status`
+- [crates/mcp-config/src/work_status.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/work_status.rs) — 記録の更新規則、答えの証拠、計画の読み方
+- [crates/mcp-config/src/status_projection.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/status_projection.rs) — 読み出しの上限
+- [crates/mcp-config/src/mcp_observer.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/mcp_observer.rs) — キューの受動観測
+- [src-tauri/src/work_status.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/work_status.rs) — 保存と認証
+- [sidecar/src/webhook-bridge.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/webhook-bridge.mjs) — ブリッジを worker で動かす包み
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `update_work_status`・`status`

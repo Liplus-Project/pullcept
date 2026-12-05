@@ -16,7 +16,7 @@
 
 ## 適用範囲
 
-- アカウントの窓の保存と閉じる操作。窓の寸法とスイッチの並びは [アカウントの窓の見た目](account-dialog-view.md) が持つ。各欄の設定が起動で何をするかは、起動の各ページ（[起動オプション](launch-options.md)・[Codex CLI の起動と再開](codex-launch.md) など）が持つ。
+- アカウントの窓の保存と閉じる操作。窓の寸法とスイッチの並びは [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) が持つ。各欄の設定が起動で何をするかは、起動の各ページ（[起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md)・[Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) など）が持つ。
 
 ## 合格条件
 
@@ -35,5 +35,5 @@
 
 ## 実現
 
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 保存、閉じるときの確認、保存中の表示
-- [index.html](../../index.html) — `#account-close-dialog`
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 保存、閉じるときの確認、保存中の表示
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) — `#account-close-dialog`

@@ -31,6 +31,6 @@
 
 ## 実現
 
-- [src/screen/room.ts](../../src/screen/room.ts) — `roomAtBottom`、追従、ボタンの出し入れ、なめらかな流れ
-- [src/styles/room.css](../../src/styles/room.css) — 会話面の枠とボタン
-- [index.html](../../index.html) — `#room-frame` と「最新の発言へ」
+- [src/screen/room.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/room.ts) — `roomAtBottom`、追従、ボタンの出し入れ、なめらかな流れ
+- [src/styles/room.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/room.css) — 会話面の枠とボタン
+- [index.html](https://github.com/Liplus-Project/pullcept/blob/main/index.html) — `#room-frame` と「最新の発言へ」

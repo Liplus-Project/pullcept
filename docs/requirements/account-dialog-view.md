@@ -17,7 +17,7 @@
 
 ## 適用範囲
 
-- アカウントの窓の寸法・項目の分け方・オン／オフの並び。窓の項目の中身（各設定が何をするか）はこのページの外である。項目を切り替えたときの動きは [動き](motion.md) R-6、ダイアログの語のボタンの形は [画面の色とボタンの形](screen-theme.md) R-8 が持つ。
+- アカウントの窓の寸法・項目の分け方・オン／オフの並び。窓の項目の中身（各設定が何をするか）はこのページの外である。項目を切り替えたときの動きは [動き](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/motion.md) R-6、ダイアログの語のボタンの形は [画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md) R-8 が持つ。
 
 ## 合格条件
 
@@ -39,5 +39,5 @@
 
 ## 実現
 
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 窓、スイッチ、保存
-- [src/styles/account-dialog.css](../../src/styles/account-dialog.css) — 寸法とスイッチの並び
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 窓、スイッチ、保存
+- [src/styles/account-dialog.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/account-dialog.css) — 寸法とスイッチの並び

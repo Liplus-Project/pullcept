@@ -6,7 +6,7 @@
 
 ## 要求
 
-- **R-1 丸印** — 画面の人以外の行の左端に、発言者の丸印を置く。丸の中は発言者の名前の一文字目で、丸の地は発言者の色をページの地に薄く混ぜたもの、文字は発言者の色から作る（ライトとダークの両方で読める混ぜ方。値は [画面の色とボタンの形](screen-theme.md) R-9）。丸印は読み上げから外す。通知の畳みの見出しにも同じ丸印を置く。
+- **R-1 丸印** — 画面の人以外の行の左端に、発言者の丸印を置く。丸の中は発言者の名前の一文字目で、丸の地は発言者の色をページの地に薄く混ぜたもの、文字は発言者の色から作る（ライトとダークの両方で読める混ぜ方。値は [画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md) R-9）。丸印は読み上げから外す。通知の畳みの見出しにも同じ丸印を置く。
 - **R-2 画像の丸印** — 画像を持つアカウントの行の丸印は、頭文字の代わりにその画像を丸く切り抜いて丸いっぱいに出す。画像は行のアカウント id で引き、名前では引かない。アカウントを持たない話者・画像を持たないアカウント・読み込めなかった画像は頭文字のままである。
 - **R-3 アプリの発言の丸印** — 部屋が `from_app` の印を付けた発言（アプリ自身の知らせ）の丸印は、頭文字の代わりにアプリのアイコン（`src-tauri/app-icon.svg`）を、切り抜かずに内側に余白を取って丸ごと出す。名前では決めない（`Pullcept` と名乗る参加者の行は頭文字のまま）。印はログにも残るため、読み戻した行も同じアイコンになる。
 - **R-4 丸印の大きさ** — 丸印の直径と頭文字は会話面の文字サイズに連れる。頭文字は `1.265em`、直径はその `2.1em` である。
@@ -20,7 +20,7 @@
 ## 適用範囲
 
 - 会話面（`#room`）の行の描き方。部屋・ログ・保存形式・送る中身は変えない。
-- 画面の人の行の形は [画面の人の行](own-posts.md)、本文の描き方は [発言の描画](post-rendering.md)、色の決め方は [参加者ごとの色](participant-colors.md) が持つ。
+- 画面の人の行の形は [画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md)、本文の描き方は [発言の描画](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-rendering.md)、色の決め方は [参加者ごとの色](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-colors.md) が持つ。
 
 ## 合格条件
 
@@ -49,6 +49,6 @@
 
 ## 実現
 
-- [src/screen/messages.ts](../../src/screen/messages.ts) — 行・丸印・見出し・宛先の色（`addresseeColour`）・日付の区切り線
-- [src/screen/base.ts](../../src/screen/base.ts) — 日付と時刻の言い方
-- [src/styles/messages.css](../../src/styles/messages.css)・[src/styles/room.css](../../src/styles/room.css) — 丸印の寸法、行の間隔、`--room-column`
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — 行・丸印・見出し・宛先の色（`addresseeColour`）・日付の区切り線
+- [src/screen/base.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/base.ts) — 日付と時刻の言い方
+- [src/styles/messages.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/messages.css)・[src/styles/room.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/room.css) — 丸印の寸法、行の間隔、`--room-column`

@@ -15,7 +15,7 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 ## 適用範囲
 
 - このリポジトリの GitHub Actions（`.github/workflows/ci.yml`・`cd.yml`）。
-- リリースを作ること、Latest にすることは人の判断であり、ここでは扱わない。インストーラーに同梱するものは [第三者のライセンス表記](third-party-notices.md) R-5 が持つ。
+- リリースを作ること、Latest にすることは人の判断であり、ここでは扱わない。インストーラーに同梱するものは [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md) R-5 が持つ。
 
 ## 合格条件
 
@@ -29,5 +29,5 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 
 ## 実現
 
-- [.github/workflows/ci.yml](../../.github/workflows/ci.yml) — `check`・`bridge-node24`・関門の `CI`、Rust の版の固定
-- [.github/workflows/cd.yml](../../.github/workflows/cd.yml) — リリースの公開でのビルドと添付
+- [.github/workflows/ci.yml](https://github.com/Liplus-Project/pullcept/blob/main/.github/workflows/ci.yml) — `check`・`bridge-node24`・関門の `CI`、Rust の版の固定
+- [.github/workflows/cd.yml](https://github.com/Liplus-Project/pullcept/blob/main/.github/workflows/cd.yml) — リリースの公開でのビルドと添付

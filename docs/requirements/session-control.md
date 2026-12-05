@@ -43,7 +43,7 @@
 
 ## 実現
 
-- [crates/mcp-config/src/session_control.rs](../../crates/mcp-config/src/session_control.rs) — 受け付け、重複の排除、状態、知らせの本文（`notice_text`）
-- [src-tauri/src/session_control.rs](../../src-tauri/src/session_control.rs) — 認証と実行
-- [sidecar/src/admission.mjs](../../sidecar/src/admission.mjs) — 起動の照合
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `list_account_sessions`・`control_account_session`・`account_session_status`
+- [crates/mcp-config/src/session_control.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/session_control.rs) — 受け付け、重複の排除、状態、知らせの本文（`notice_text`）
+- [src-tauri/src/session_control.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session_control.rs) — 認証と実行
+- [sidecar/src/admission.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/admission.mjs) — 起動の照合
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `list_account_sessions`・`control_account_session`・`account_session_status`

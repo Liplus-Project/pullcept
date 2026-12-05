@@ -41,6 +41,6 @@
 
 ## 実現
 
-- [src/screen/messages.ts](../../src/screen/messages.ts) — `isMine`、`--mine-speaker`（`paintMine`）
-- [src/screen/participants.ts](../../src/screen/participants.ts) — この画面の名前（`localName`）、席の宣言（`join`）
-- [src/styles/messages.css](../../src/styles/messages.css) — `.message.mine` の吹き出しと連なり
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — `isMine`、`--mine-speaker`（`paintMine`）
+- [src/screen/participants.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/participants.ts) — この画面の名前（`localName`）、席の宣言（`join`）
+- [src/styles/messages.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/messages.css) — `.message.mine` の吹き出しと連なり

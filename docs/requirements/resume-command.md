@@ -14,7 +14,7 @@
 
 ## 適用範囲
 
-- 種別 `Claude Code` と `CLI（汎用）` の再開。種別 `Codex CLI` の再開は [Codex CLI の起動と再開](codex-launch.md) R-9 と [Codex の席を app-server 経由で起動する](codex-app-server.md) が持つ。
+- 種別 `Claude Code` と `CLI（汎用）` の再開。種別 `Codex CLI` の再開は [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) R-9 と [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) が持つ。
 
 ## 合格条件
 
@@ -32,5 +32,5 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 再開の行（`resume_launch_args`）と置換
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 再開か新規かの選択と、載せられない再開の拒否
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 再開の行（`resume_launch_args`）と置換
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 再開か新規かの選択と、載せられない再開の拒否

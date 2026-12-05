@@ -12,7 +12,7 @@
 
 ## 適用範囲
 
-- このアプリが起動するすべての席（Claude Code・Codex CLI・汎用 CLI）の作業ディレクトリ。Codex の `-C`／`--cd` による有効 cwd の解決は [Codex CLI の起動と再開](codex-launch.md) R-5 が持つ。
+- このアプリが起動するすべての席（Claude Code・Codex CLI・汎用 CLI）の作業ディレクトリ。Codex の `-C`／`--cd` による有効 cwd の解決は [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) R-5 が持つ。
 
 ## 合格条件
 
@@ -25,5 +25,5 @@
 
 ## 実現
 
-- [src/session-controller.ts](../../src/session-controller.ts) — 起動の前の判定
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 欄と prefill
+- [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) — 起動の前の判定
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 欄と prefill

@@ -2,12 +2,12 @@
 
 ## 目的
 
-Claude Code の席が何を使って走っているか（モデル・エフォート・5 時間と週次の枠・コンテキスト）を、端末の出力を読まずにアプリへ届ける。値の出所は CLI が構造化して渡すステータスラインの JSON であり、届いた値は参加者パネル（[セッションの値と使用率](session-facts.md)）・「制限中」（[席の様子](seat-activity.md) R-3）・`my_usage`（[席の利用上限](seat-usage.md)）が使う。
+Claude Code の席が何を使って走っているか（モデル・エフォート・5 時間と週次の枠・コンテキスト）を、端末の出力を読まずにアプリへ届ける。値の出所は CLI が構造化して渡すステータスラインの JSON であり、届いた値は参加者パネル（[セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)）・「制限中」（[席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md) R-3）・`my_usage`（[席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-usage.md)）が使う。
 
 ## 要求
 
 - **R-1 起動の行に載せる** — 起動の行の `--settings` に Claude Code の `statusLine` を載せる。コマンドは `node <スクリプト> <アドレス>` の三語だけであり、スクリプトは pullcept が持つ `sidecar/src/status.mjs` である。
-- **R-2 載せる席** — 種別 `Claude Code` の席にだけ載せる。種別 `CLI（汎用）` の席には載せない。起動オプションに自前の `--settings` があり、[部屋のサーバの登録](room-registration.md) R-9 で行をそのまま使う席にも載せない。
+- **R-2 載せる席** — 種別 `Claude Code` の席にだけ載せる。種別 `CLI（汎用）` の席には載せない。起動オプションに自前の `--settings` があり、[部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md) R-9 で行をそのまま使う席にも載せない。
 - **R-3 載せられなければ載せない** — スクリプトのパスとアドレスは、ASCII の英数字と `/ : . _ -` だけで書ける（`line_safe_word`）ときだけ載せる。パスの `\` は `/` に直してから判定する。通らない語があるとき、部屋のポートがまだ無いときは、ステータスラインを載せずに起動する。起動は止めない。
 - **R-4 アドレス** — アドレスは部屋のポートの `http://127.0.0.1:<港>/hooks/status/<トピック>/<アカウント>` であり、席は起動が名指す。二つの id はパスの区分として置き、`cmd.exe` が反応する文字が出ないよう percent encode する。クエリは持たない。
 - **R-5 トークンはヘッダで** — スクリプトは `Authorization: Bearer <部屋のトークン>` を付けて POST する。トークンは起動した子の環境（`PULLCEPT_ROOM_TOKEN`）から読み、行には載せない。トークンの合わない要求は `401` で断り、何も変えない。
@@ -32,7 +32,7 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 
 ## 適用範囲
 
-- 種別 `Claude Code` の席。種別 `Codex CLI` の席の同じ値は [Codex の席の rollout](codex-rollout.md) が持つ。値の見せ方は [セッションの値と使用率](session-facts.md) が持つ。
+- 種別 `Claude Code` の席。種別 `Codex CLI` の席の同じ値は [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) が持つ。値の見せ方は [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) が持つ。
 - CLI がステータスラインを走らせる時点と、JSON の欄名は Claude Code の公式 docs による。CLI が欄を改名すれば、その欄は「—」になる。受け入れた範囲である。
 - `rate_limits` は claude.ai の Pro / Max の契約でなければ届かず、`effort` はその欄を持たないモデルでは届かない。そのときの欄は「—」である。
 
@@ -63,8 +63,8 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 
 ## 実現
 
-- [sidecar/src/status.mjs](../../sidecar/src/status.mjs) — ステータスラインのコマンド
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — アドレス（`status_hook_url`・`parse_status_hook_target`）、コマンド（`status_line_command`）、載せる条件（`SeatReport`・`settings_launch_args`）
-- [crates/mcp-config/src/claude_limit.rs](../../crates/mcp-config/src/claude_limit.rs) — 報告の照合（`reporter_matches`）、ログインのファイル（`login_file`・`login`）
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 受け口と欄の読み取り（`SessionStats::read`）
-- [src-tauri/src/claude_limit.rs](../../src-tauri/src/claude_limit.rs) — 席の見張りと送り直し
+- [sidecar/src/status.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/status.mjs) — ステータスラインのコマンド
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — アドレス（`status_hook_url`・`parse_status_hook_target`）、コマンド（`status_line_command`）、載せる条件（`SeatReport`・`settings_launch_args`）
+- [crates/mcp-config/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_limit.rs) — 報告の照合（`reporter_matches`）、ログインのファイル（`login_file`・`login`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 受け口と欄の読み取り（`SessionStats::read`）
+- [src-tauri/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/claude_limit.rs) — 席の見張りと送り直し

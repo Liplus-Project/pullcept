@@ -18,11 +18,11 @@
 - **R-10 開けない値** — 開けない値（別のユーザーや別の機械で暗号化されたもの、壊れたもの）は `（復号できません）` と描き、行は残す。そのままなら元の暗号文を保つ。そのアカウントの起動は、席を取る前に、変数の名前を名指して拒む。
 - **R-11 アプリの変数は書けない** — アプリが起動で置く変数（`crates/mcp-config` の `APP_LAUNCH_ENV` の一覧）を欄に書けば、保存を止める。起動ではアカウントの変数を先に、アプリの変数を後に置き、アプリの値が勝つ。
 - **R-12 子の実行ファイルは PATH から** — Windows では、アプリは起動の最初に自分のプロセスへ `NoDefaultCurrentDirectoryInExePath=1` を置き、すべての子がそれを継ぐ。名前だけのコマンドは作業ディレクトリより先に探さず、PATH だけから探す。この名前も `APP_LAUNCH_ENV` に在り、予約より前に保存された値は子へ届けず、継いだ値を上書きも削除もしない。
-- **R-13 起動の識別** — 起動した CLI のプロセスには、どのアカウント（`PULLCEPT_LAUNCHED_AS`）としてどの部屋（`PULLCEPT_ROOM_ID` と `PULLCEPT_LAUNCHED_ROOM`、どちらもトピックの id）で起動したかを載せる。サイドカーはこのうち `PULLCEPT_LAUNCHED_AS` と `PULLCEPT_LAUNCHED_ROOM` で起動した者を確かめる（[他の部屋の登録を起動しない](sibling-registrations.md) R-7）。部屋の id は、その起動が書いた登録の `env` の同じ名前の値と同じである。
+- **R-13 起動の識別** — 起動した CLI のプロセスには、どのアカウント（`PULLCEPT_LAUNCHED_AS`）としてどの部屋（`PULLCEPT_ROOM_ID` と `PULLCEPT_LAUNCHED_ROOM`、どちらもトピックの id）で起動したかを載せる。サイドカーはこのうち `PULLCEPT_LAUNCHED_AS` と `PULLCEPT_LAUNCHED_ROOM` で起動した者を確かめる（[他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md) R-7）。部屋の id は、その起動が書いた登録の `env` の同じ名前の値と同じである。
 
 ## 適用範囲
 
-- 起動する種別（`Claude Code`・`Codex CLI`・`CLI（汎用）`）のアカウントの「環境変数」の項目。人（`admin`）のアカウントは環境変数を持たない。項目の見た目は [アカウントの窓の見た目](account-dialog-view.md) R-7 が持つ。
+- 起動する種別（`Claude Code`・`Codex CLI`・`CLI（汎用）`）のアカウントの「環境変数」の項目。人（`admin`）のアカウントは環境変数を持たない。項目の見た目は [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) R-7 が持つ。
 
 ## 合格条件
 
@@ -54,8 +54,8 @@
 
 ## 実現
 
-- [crates/account-env/src/lib.rs](../../crates/account-env/src/lib.rs) — 読み方（`parse`）、隠し表示（`mask`）、保存（`settle`）、暗号化（`seal`・`open`）
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — アプリの変数の一覧（`APP_LAUNCH_ENV`）、`NO_CWD_EXE_ENV`、`ROOM_ID_ENV`
-- [src-tauri/src/config.rs](../../src-tauri/src/config.rs) — 窓との受け渡し（`account_env_text`・`seal_account_env`）、起動で開く（`open_account_env`）
-- [src-tauri/src/pty.rs](../../src-tauri/src/pty.rs) — 子のプロセスの環境（`spawn_pty_with_env`）
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 「環境変数」の欄
+- [crates/account-env/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/account-env/src/lib.rs) — 読み方（`parse`）、隠し表示（`mask`）、保存（`settle`）、暗号化（`seal`・`open`）
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — アプリの変数の一覧（`APP_LAUNCH_ENV`）、`NO_CWD_EXE_ENV`、`ROOM_ID_ENV`
+- [src-tauri/src/config.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config.rs) — 窓との受け渡し（`account_env_text`・`seal_account_env`）、起動で開く（`open_account_env`）
+- [src-tauri/src/pty.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/pty.rs) — 子のプロセスの環境（`spawn_pty_with_env`）
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 「環境変数」の欄

@@ -23,8 +23,8 @@
 
 ## 適用範囲
 
-- 診断面と、その中の端末。セッションの値は [セッションの値と使用率](session-facts.md)、アプリの終了は [アプリの終了](app-quit.md) が持つ。
-- 端末の出力から部屋へ読むものは無い（[発言の配送](room-delivery.md) R-9）。
+- 診断面と、その中の端末。セッションの値は [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)、アプリの終了は [アプリの終了](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-quit.md) が持つ。
+- 端末の出力から部屋へ読むものは無い（[発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) R-9）。
 
 ## 合格条件
 
@@ -52,8 +52,8 @@
 
 ## 実現
 
-- [src/session-controller.ts](../../src/session-controller.ts) — 端末の生成、テーマ、文字サイズとカーソル、終了の扱い
-- [src/screen/diagnostics.ts](../../src/screen/diagnostics.ts)・[src/screen/end-confirm.ts](../../src/screen/end-confirm.ts) — 面の開閉、タブ、終了の確認
-- [src/styles/diagnostics.css](../../src/styles/diagnostics.css)・[src/styles/terminal.css](../../src/styles/terminal.css)・[src/styles/terminal-header.css](../../src/styles/terminal-header.css) — 窓の形
-- [src-tauri/src/pty.rs](../../src-tauri/src/pty.rs) — PTY、子の終了の待ち受け、終了の事象
-- [scripts/patch-xterm-webgl.mjs](../../scripts/patch-xterm-webgl.mjs) — ブロック要素のパッチ
+- [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) — 端末の生成、テーマ、文字サイズとカーソル、終了の扱い
+- [src/screen/diagnostics.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/diagnostics.ts)・[src/screen/end-confirm.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/end-confirm.ts) — 面の開閉、タブ、終了の確認
+- [src/styles/diagnostics.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/diagnostics.css)・[src/styles/terminal.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/terminal.css)・[src/styles/terminal-header.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/terminal-header.css) — 窓の形
+- [src-tauri/src/pty.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/pty.rs) — PTY、子の終了の待ち受け、終了の事象
+- [scripts/patch-xterm-webgl.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/patch-xterm-webgl.mjs) — ブロック要素のパッチ

@@ -18,7 +18,7 @@ Codex のキャラクターの読み込み役（Li+ の loader と専用の Sess
 
 ## 適用範囲
 
-- 種別 `Codex CLI` のアカウントの保存で行う読み込み役の設置と承認。キャラクターの選び方と届け方は [Codex のキャラ選択](codex-character.md) が持つ。
+- 種別 `Codex CLI` のアカウントの保存で行う読み込み役の設置と承認。キャラクターの選び方と届け方は [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) が持つ。
 
 ## 合格条件
 
@@ -42,7 +42,7 @@ Codex のキャラクターの読み込み役（Li+ の loader と専用の Sess
 
 ## 実現
 
-- [crates/mcp-config/src/codex/style_setup.rs](../../crates/mcp-config/src/codex/style_setup.rs) — 設置、selector、ホームの process hook
-- [crates/mcp-config/assets/](../../crates/mcp-config/assets/) — 同梱の loader
-- [sidecar/src/codex-style-setup.mjs](../../sidecar/src/codex-style-setup.mjs) — native API での承認とフォルダーの信頼
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 「Codex output-style」の欄と保存
+- [crates/mcp-config/src/codex/style_setup.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/style_setup.rs) — 設置、selector、ホームの process hook
+- [crates/mcp-config/assets/](https://github.com/Liplus-Project/pullcept/tree/main/crates/mcp-config/assets) — 同梱の loader
+- [sidecar/src/codex-style-setup.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-style-setup.mjs) — native API での承認とフォルダーの信頼
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 「Codex output-style」の欄と保存

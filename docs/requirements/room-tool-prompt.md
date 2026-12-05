@@ -9,14 +9,14 @@
 - **R-1 一文の中身** — 席に渡す一文は、部屋へ発言する道具の完全名（`mcp__<登録の名前>__say_to_room`）、端末への出力が部屋に届かないこと、道具の一覧が届く前でもその名前で呼ぶこと、部屋の詳しい作法は部屋の MCP サーバ（`mcp__<登録の名前>`）の instructions に在り届いたらそれに従うこと、だけである。会話の作法そのものは写さない。
 - **R-2 経路に依らない文面** — 文面は部屋の入力の経路（channel など）を前提にしない。ASCII の英語で書く。
 - **R-3 Claude Code の席** — 種別 `Claude Code` の起動の行に `--append-system-prompt` で載せる。新規の起動の行と再開の行の両方である。
-- **R-4 Codex の席** — 種別 `Codex CLI` の app-server 方式の席には、同じ関数（`Cli::room_system_prompt`）で作った同じ文面を `developerInstructions` で渡す（[Codex の席を app-server 経由で起動する](codex-app-server.md) R-5）。hook 方式の席の起動の行には載せない。
+- **R-4 Codex の席** — 種別 `Codex CLI` の app-server 方式の席には、同じ関数（`Cli::room_system_prompt`）で作った同じ文面を `developerInstructions` で渡す（[Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) R-5）。hook 方式の席の起動の行には載せない。
 - **R-5 汎用の CLI には載せない** — 種別 `CLI（汎用）` の起動の行には載せない。
 - **R-6 自分で書いた行には足さない** — 起動オプションに `--append-system-prompt` か `--append-system-prompt-file` が既に在る行には足さない。拒まずに、その行をそのまま使う。
 - **R-7 載せられなければ載せない** — 文面が起動の行に載せられる文字（`line_safe_text`：ASCII の英数字・空白・`/ : . _ -`）に収まらなければ、一文を載せずに起動する。起動は止めない。
 
 ## 適用範囲
 
-- 起動の時点で席に渡す一文。部屋の作法の本文は [部屋の作法](room-etiquette.md) が持つ。
+- 起動の時点で席に渡す一文。部屋の作法の本文は [部屋の作法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md) が持つ。
 
 ## 合格条件
 
@@ -35,5 +35,5 @@
 
 ## 実現
 
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 文面（`Cli::room_system_prompt`）、行への足し方（`system_prompt_launch_args`）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — Codex の席への受け渡し
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 文面（`Cli::room_system_prompt`）、行への足し方（`system_prompt_launch_args`）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — Codex の席への受け渡し

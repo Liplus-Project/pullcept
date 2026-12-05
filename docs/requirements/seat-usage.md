@@ -18,7 +18,7 @@
 ## 適用範囲
 
 - このアプリが起動した、アカウントを持つ席（Claude Code・Codex CLI）。値を報告しない CLI の席には `not reported` が返る。
-- 他の席の値は `status`（[参加者と状態の読み出し](room-status.md)）で読む。全員分を一度に返す形は持たない。
+- 他の席の値は `status`（[参加者と状態の読み出し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-status.md)）で読む。全員分を一度に返す形は持たない。
 
 ## 合格条件
 
@@ -43,7 +43,7 @@
 
 ## 実現
 
-- [crates/mcp-config/src/usage.rs](../../crates/mcp-config/src/usage.rs) — 席ごとの値の保持と引き方
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — `usage` フレームへの答え（`UsageBook`）
-- [src-tauri/src/claude_limit.rs](../../src-tauri/src/claude_limit.rs)・[src-tauri/src/codex_status.rs](../../src-tauri/src/codex_status.rs) — 値の受け取り
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `my_usage` と `say_to_room` の結果の整形
+- [crates/mcp-config/src/usage.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/usage.rs) — 席ごとの値の保持と引き方
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — `usage` フレームへの答え（`UsageBook`）
+- [src-tauri/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/claude_limit.rs)・[src-tauri/src/codex_status.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_status.rs) — 値の受け取り
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `my_usage` と `say_to_room` の結果の整形

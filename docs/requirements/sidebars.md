@@ -18,7 +18,7 @@
 
 ## 適用範囲
 
-- 左右の二つの面。診断面（端末）の開閉は [診断面](terminal-pane.md) が持つ。
+- 左右の二つの面。診断面（端末）の開閉は [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md) が持つ。
 
 ## 合格条件
 
@@ -37,6 +37,6 @@
 
 ## 実現
 
-- [src/main.ts](../../src/main.ts) — 二つの面の開閉、`Ctrl+B`、`config.json` への保存
-- [src/sidebar-resize.ts](../../src/sidebar-resize.ts) — つまみ、幅の範囲と保持
-- [src/styles/titlebar.css](../../src/styles/titlebar.css)・[src/styles/layout.css](../../src/styles/layout.css) — ボタンの鏡像と面の幅
+- [src/main.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/main.ts) — 二つの面の開閉、`Ctrl+B`、`config.json` への保存
+- [src/sidebar-resize.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/sidebar-resize.ts) — つまみ、幅の範囲と保持
+- [src/styles/titlebar.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/titlebar.css)・[src/styles/layout.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/layout.css) — ボタンの鏡像と面の幅

@@ -27,13 +27,13 @@
 - **R-9 続きのファイル** — 一つの会話の rollout は、`rollout-<時刻>-<native id>_<別の id>.jsonl` という別のファイルに続くことがある。探すときは、名前が `-<native id>.jsonl` で終わるファイルと、`-<native id>_<id の形>.jsonl` で終わり先頭行が同じ native id の `session_meta` であるファイルのうち、名前の `<時刻>`、次に `<別の id>` の順で最後のものを選ぶ。更新時刻やサイズは見ない。空のファイルは数えない。`sessions/` に一つも無いときだけ `archived_sessions/` を見る。
 - **R-10 乗り換え** — 読んでいる間も 10 秒ごとに探し直し、新しいファイルが見つかれば、古いファイルの残りを読み切ってから新しいファイルを先頭から読む。古いファイルから読んだ値はそのまま持ち、新しいファイルの値を上に重ねる。
 - **R-11 送り直し** — 見張りは毎回、変わっていなくても今の値を画面へ送り直し、再読み込みした画面もそれを受け取る。
-- **R-12 `CODEX_HOME`** — `CODEX_HOME` は、アカウントの環境変数、アプリの環境変数、`~/.codex` の順で決め、相対パスは作業ディレクトリに対して解決する。会話の実在の判定（[Codex CLI の起動と再開](codex-launch.md)）と同じ答えを使う。
+- **R-12 `CODEX_HOME`** — `CODEX_HOME` は、アカウントの環境変数、アプリの環境変数、`~/.codex` の順で決め、相対パスは作業ディレクトリに対して解決する。会話の実在の判定（[Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)）と同じ答えを使う。
 - **R-13 ログイン欄は app-server から** — 「ログイン」欄は、利用上限の問い合わせと同じ短命の app-server へ `account/read`（`refreshToken: false`）を聞いて出す。出すのは ChatGPT ログインのメールアドレスで、無ければログインの種類（`ChatGPT` / `API キー` / `Amazon Bedrock`）である。`auth.json` の中身は読まない。この問いに答えが無くても、同じ問い合わせの制限の答えはそのまま使う。
 - **R-14 ログイン先が替わったら聞き直す** — 見張りは毎回、席の `$CODEX_HOME/auth.json` の更新時刻だけを見る（起動時の最初の確認を含む）。変わっていれば app-server に一度聞き、名前と使用量を新しくする。制限中の席はその答えを期限の来た問い合わせと同じに扱い、動いている席はこの答えで制限中にしない。
 
 ## 適用範囲
 
-- 種別 `Codex CLI` の席（app-server 方式・hook 方式とも）。「制限中」は使用率から読まず、[Codex の席の利用上限](codex-usage-limit.md) が持つ。
+- 種別 `Codex CLI` の席（app-server 方式・hook 方式とも）。「制限中」は使用率から読まず、[Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md) が持つ。
 - rollout の行の形は Codex の公開仕様ではなく、実際のセッションで観測した形による。基準量 12000 も Codex の内部値であり、版で変わりうる。変われば欄が「—」になるか、パネルと `/status` の値がずれる。受け入れた範囲である。
 - ファイルが別のファイルへ続く条件（日付・サイズなど）は仮定しない。
 
@@ -67,8 +67,8 @@
 
 ## 実現
 
-- [crates/mcp-config/src/codex/status.rs](../../crates/mcp-config/src/codex/status.rs) — 行の読み方（`Status::apply`）、コンテキストの式、追記分の読み取り（`Tail`）
-- [crates/mcp-config/src/codex.rs](../../crates/mcp-config/src/codex.rs) — rollout の探し方（続きのファイルを含む）
-- [crates/mcp-config/src/codex/limit.rs](../../crates/mcp-config/src/codex/limit.rs) — `account/read` の問いと答え（`read_login`）
-- [src-tauri/src/codex_status.rs](../../src-tauri/src/codex_status.rs) — 見張り（探し直しの間隔、乗り換え、送り直し）
-- [src-tauri/src/codex_limit.rs](../../src-tauri/src/codex_limit.rs) — ログイン先の変化の検出と聞き直し
+- [crates/mcp-config/src/codex/status.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/status.rs) — 行の読み方（`Status::apply`）、コンテキストの式、追記分の読み取り（`Tail`）
+- [crates/mcp-config/src/codex.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex.rs) — rollout の探し方（続きのファイルを含む）
+- [crates/mcp-config/src/codex/limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/limit.rs) — `account/read` の問いと答え（`read_login`）
+- [src-tauri/src/codex_status.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_status.rs) — 見張り（探し直しの間隔、乗り換え、送り直し）
+- [src-tauri/src/codex_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_limit.rs) — ログイン先の変化の検出と聞き直し

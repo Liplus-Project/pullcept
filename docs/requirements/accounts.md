@@ -17,8 +17,8 @@
 
 ## 適用範囲
 
-- アカウントの同一性と種別。アカウントの一覧での突き合わせと宛先の候補は [アカウントの一覧](account-panel.md)（R-2・R-14）、ニックネームと宛先は [部屋の宛先](room-addressing.md)、`mcp` のアカウントとエントリの対応は [ローカル MCP サーバ](local-mcp-servers.md) が持つ。
-- 種別ごとの起動の行は [起動オプション](launch-options.md)・[再開コマンド](resume-command.md)・[Codex CLI の起動と再開](codex-launch.md) が持つ。
+- アカウントの同一性と種別。アカウントの一覧での突き合わせと宛先の候補は [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md)（R-2・R-14）、ニックネームと宛先は [部屋の宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md)、`mcp` のアカウントとエントリの対応は [ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md) が持つ。
+- 種別ごとの起動の行は [起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md)・[再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md)・[Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) が持つ。
 
 ## 合格条件
 
@@ -39,8 +39,8 @@
 
 ## 実現
 
-- [src-tauri/src/config/account.rs](../../src-tauri/src/config/account.rs) — アカウントと種別（`AccountKind`）
-- [crates/mcp-config/src/lib.rs](../../crates/mcp-config/src/lib.rs) — 種別の作法（`Cli`）
-- [src/screen/participants.ts](../../src/screen/participants.ts) — 画面の本人のアカウント（`resolveLocalAccount`）
-- [src/account-dialog.ts](../../src/account-dialog.ts) — 名前の既定（`unusedAccountName`）、保存の拒否（名前・種別）
-- [src-tauri/src/session.rs](../../src-tauri/src/session.rs) — 起動しない種別の拒否（`start_session`）
+- [src-tauri/src/config/account.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config/account.rs) — アカウントと種別（`AccountKind`）
+- [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 種別の作法（`Cli`）
+- [src/screen/participants.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/participants.ts) — 画面の本人のアカウント（`resolveLocalAccount`）
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 名前の既定（`unusedAccountName`）、保存の拒否（名前・種別）
+- [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動しない種別の拒否（`start_session`）

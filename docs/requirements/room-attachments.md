@@ -39,7 +39,7 @@
 
 ## 実現
 
-- [crates/topic-index/src/lib.rs](../../crates/topic-index/src/lib.rs) — 保存名、保存、解決（`attachment_name`・`save_attachment`・`resolve_attachment`）、削除
-- [src-tauri/src/room_log.rs](../../src-tauri/src/room_log.rs) — 保存と読み出しのコマンド（`room_attachment`）
-- [src/screen/composer.ts](../../src/screen/composer.ts) — 入力欄の添付と本文の組み立て
-- [src/screen/messages.ts](../../src/screen/messages.ts) — `添付:` の段の読み替え
+- [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 保存名、保存、解決（`attachment_name`・`save_attachment`・`resolve_attachment`）、削除
+- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — 保存と読み出しのコマンド（`room_attachment`）
+- [src/screen/composer.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/composer.ts) — 入力欄の添付と本文の組み立て
+- [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — `添付:` の段の読み替え

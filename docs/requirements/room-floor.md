@@ -49,7 +49,7 @@
 
 ## 実現
 
-- [crates/room-floor/src/lib.rs](../../crates/room-floor/src/lib.rs) — 床の判定、保持窓、拒否が返す発言
-- [src-tauri/src/room.rs](../../src-tauri/src/room.rs) — 判定・受理・追記を一つのロックで行う配送処理
-- [sidecar/src/index.ts](../../sidecar/src/index.ts) — `say_to_room` の往復、下書き、拒否と未確認の返答
-- [src/main.ts](../../src/main.ts)・[src/screen/messages.ts](../../src/screen/messages.ts) — 画面の `last_seen` と拒否の描画
+- [crates/room-floor/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/room-floor/src/lib.rs) — 床の判定、保持窓、拒否が返す発言
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 判定・受理・追記を一つのロックで行う配送処理
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `say_to_room` の往復、下書き、拒否と未確認の返答
+- [src/main.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/main.ts)・[src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — 画面の `last_seen` と拒否の描画
