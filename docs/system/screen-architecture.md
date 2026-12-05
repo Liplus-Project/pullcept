@@ -116,6 +116,7 @@ GPL など縛りの強いものは入れない。採用した版ごとの名前�
 | [画面の人の行](../requirements/own-posts.md) | `screen/messages.ts`・`screen/participants.ts` | — |
 | [会話面の見た目](../requirements/conversation-view.md) | `screen/messages.ts`・`screen/base.ts` | `topic-index`（`from_app`） |
 | [タイトルバー](../requirements/titlebar.md) | `screen/titlebar.ts` | `capabilities/default.json` |
+| [アプリのアイコン](../requirements/app-icon.md) | — | `app-icon.svg`・`icons/`・`window_icon.rs` |
 | [左右の面の開閉と幅](../requirements/sidebars.md) | `main.ts`・`sidebar-resize.ts` | `config.rs`（`panels`） |
 | [画面の色とボタンの形](../requirements/screen-theme.md) | `styles/base.css`・`screen/base.ts` | — |
 | [参加者ごとの色](../requirements/participant-colors.md) | `screen/base.ts` | — |
