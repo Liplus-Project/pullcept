@@ -103,7 +103,7 @@
 - Tauri の API：`@tauri-apps/api`・`@tauri-apps/plugin-clipboard-manager`（MIT と Apache-2.0 の選択）。
 - 線画の一部は Tabler Icons（MIT、`NOTICE.txt`）。
 
-GPL など縛りの強いものは入れない。採用した版ごとの名前・ライセンス・著作権表示と本文は `THIRD-PARTY-NOTICES.txt`（`scripts/third-party-notices.mjs` が `package-lock.json` と各パッケージの LICENSE から作る）に、Windows 版に入る Rust の crate は `THIRD-PARTY-NOTICES-RUST.txt`（`scripts/rust-notices.mjs` が `cargo metadata` から作る。MPL-2.0 の crate は書き換えずに使うため名前を挙げて受け、ライセンスのファイルを持たない crate は `scripts/rust-licences/` から写す）にまとめ、`NOTICE.txt` と一緒にインストーラーに同梱する（`src-tauri/tauri.conf.json` の `bundle.resources`）。
+GPL など縛りの強いものは入れない。採用した版ごとの名前・ライセンス・著作権表示と本文は `THIRD-PARTY-NOTICES.txt`（`scripts/third-party-notices.mjs` が `package-lock.json` と各パッケージの LICENSE から作る）に、Windows 版に入る Rust の crate は `THIRD-PARTY-NOTICES-RUST.txt`（`scripts/rust-notices.mjs` が `cargo metadata` から作る。MPL-2.0 の crate は書き換えずに使うため名前を挙げて受け、ライセンスのファイルを持たない crate は `scripts/rust-licences/` から写す）にまとめ、`NOTICE.txt` と一緒にインストーラーに同梱する（`src-tauri/tauri.conf.json` の `bundle.resources`、要求は [第三者のライセンス表記](../requirements/third-party-notices.md)）。
 
 ## 設計キャンバス
 

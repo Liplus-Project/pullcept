@@ -1,5 +1,24 @@
 # 実装状況
 
+> この文書の先頭から「[実装済み](#実装済み)」の手前までの変更記録が述べる挙動は、機能ごとの要求仕様のページが持つ。以下の本文は経緯の記録としてそのまま残す。食い違うときは要求仕様のページが正である。検証範囲と未確認の記述は記録であり、要求には移していない。
+>
+> - 要求仕様: [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)
+> - 要求仕様: [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md)
+> - 要求仕様: [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md)
+> - 要求仕様: [Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md)
+> - 要求仕様: [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md)
+> - 要求仕様: [解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md)
+> - 要求仕様: [席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-usage.md)
+> - 要求仕様: [入力欄](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/composer.md)
+> - 要求仕様: [発言の描画](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-rendering.md)
+> - 要求仕様: [許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md)
+> - 要求仕様: [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md)
+> - 要求仕様: [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)
+> - 要求仕様: [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)
+> - 要求仕様: [部屋の道具の名を起動時に渡す](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-tool-prompt.md)
+> - 要求仕様: [キャラクターの本文の編集](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/character-file.md)
+> - 要求仕様: [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md)（インストーラーに同梱するライセンス表記）
+
 ## Codex の席の rollout が別のファイルに続いたとき（#598、2026-11-23）
 
 Codex CLI 0.170.0 の席で、会話の rollout が途中で `rollout-<時刻>-<native id>_<別の id>.jsonl` という新しいファイルに続いた後、パネルと `my_usage` の使用量が古いファイルの最後の値のまま止まり、利用上限で止まっても部屋が「制限なし」のままだった。アプリは rollout を名前が `-<native id>.jsonl` で終わるファイルとして探し、見つけたファイルを読み続けて探し直さなかったためである。探し方を、その会話のファイル（続きのファイルは先頭行の `session_meta` の id で確かめる）のうち名前の並びで最新のものを選ぶ形にし、見張りは読んでいる間も 10 秒ごとに探し直して、新しいファイルへ乗り換えるようにした（「[Codex の席は自分の様子を rollout で知らせる](3-accounts.md#codex-の席は自分の様子を-rollout-で知らせる283)」）。
