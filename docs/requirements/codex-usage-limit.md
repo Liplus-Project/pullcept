@@ -33,8 +33,9 @@ Codex CLI の席が利用上限で止まったとき、止まったことを部�
 
 - 種別 `Codex CLI` の席（app-server 方式・hook 方式とも）。Claude Code の席は [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) が持つ。
 - `usage_limit_exceeded` の値と `task_complete` の形は Codex の公開仕様ではなく、実際のセッションで観測したものである。
-- app-server に繋がらなければ解除を確かめられず、席は「制限中」のまま再開の指示は打たれない（[受容したトレードオフ](https://github.com/Liplus-Project/pullcept/blob/main/docs/6-tradeoffs.md#受容したトレードオフ)）。
+- app-server に繋がらなければ解除を確かめられず、席は「制限中」のまま再開の指示は打たれない。使用率と解除時刻から推して戻すことはしない。受け入れた範囲である。
 - アカウントが再開の指示を切っているときの違いは [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md) が持つ。
+- 止まっている間に打たれた発言（R-3）は会話に残るが、解除の後にまとめは渡らない。席は要るなら `read_room_history` で読む。
 
 ## 合格条件
 

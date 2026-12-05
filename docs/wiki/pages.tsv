@@ -77,6 +77,7 @@ docs/requirements/work-status.md	requirements-work-status
 docs/requirements/working-directory.md	requirements-working-directory
 docs/system/account-architecture.md	system-account-architecture
 docs/system/codex-remote-architecture.md	system-codex-remote-architecture
+docs/system/development-architecture.md	system-development-architecture
 docs/system/room-architecture.md	system-room-architecture
 docs/system/screen-architecture.md	system-screen-architecture
 docs/system/seat-launch-architecture.md	system-seat-launch-architecture

@@ -16,6 +16,7 @@
 - **R-8 初回の会話 id（hook 方式）** — app-server 方式を切った席では、初回の実会話で専用 hook が知らせる `session_id` を、起動の印（nonce）・アカウント・トピック・生きている PTY と照合して索引へ保存する。最初のターンの前は id が無いのが正常である。子のセッション・古い起動・別の席・保存済みの id と異なる知らせは採らない。専用 hook（`codex-session.mjs`）は native の project layer から決めた `hooks.json` に一度だけ足し、他の hook を残す。初回は診断端末でフォルダーと専用 hook を信頼する。起動は既存の handler と信頼の状態を保ち、信頼の hash を書かない（読み込み役の承認は [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) が持つ）。
 - **R-9 再開** — 止めた後は保存した id を `codex resume <id>` に渡し、アカウントの起動オプションを後ろに載せる。`CODEX_HOME` の会話ファイルが正常な探索で見つからないときだけ新規に戻り、権限や I/O のエラーで調べられないときは id を保って再開を試す。会話の過去を端末へ押し込まず、要る履歴は席が道具で引く。
 - **R-10 計画ツール** — アカウントの窓の「起動」の「計画ツール」は、起動オプションの `-c tools.update_plan.enabled=true|false` を一つだけ持つように書き換え、他の起動引数を保つ。同じキーが複数あれば最後の値を表示し、保存で重複を除く。未指定は画面では無効と表示する。共有の Codex 設定ファイルは変えず、次の席の起動から効く。保存で走っている席を再起動しない。この操作で起動の方式を切り替えない。
+- **R-11 プレビューは画面を止めない** — 種別 `Codex CLI` のアカウントの窓のプレビューは、欄の変更から 250ms 待ってから作り、作る処理は一度に一つだけ走らせる。走っている間に欄が変われば、終わった後に最新の欄でもう一度作る。CLI と読み込み役を呼ぶ探索は画面の処理の外で走らせる。
 
 ## 適用範囲
 
@@ -32,6 +33,7 @@
 - **R-8** — 別の起動や子のセッションからの id の知らせで、保存済みの id が書き換わらない。
 - **R-9** — 会話ファイルを消した席は新規に起動し、ファイルがある席は `codex resume <id>` で戻る。
 - **R-10** — 計画ツールを切って保存すると、起動オプションに `tools.update_plan.enabled=false` が一つだけ入り、他の引数が残る。
+- **R-11** — 欄を続けて打っている間、プレビューの探索が重なって走らず、打ち終えた後のプレビューは最後の欄の内容である。
 
 ## 確認方法
 
@@ -44,6 +46,7 @@
 - **R-8** — `mcp-config` の `native_capture_requires_the_current_root_launch_and_never_rebinds`、`hook_registration_is_idempotent_and_preserves_other_hooks`。`sidecar/test/codex-session.test.mjs`「root hook carries correlated native ID, retries startup race, and ignores parent thread env」。
 - **R-9** — `mcp-config` の `explicit_native_resume_and_missing_transcript`、`a_rollout_gone_on_in_another_file_is_found_there`。
 - **R-10** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
+- **R-11** — 未。
 
 ## 実現
 
@@ -51,4 +54,4 @@
 - [crates/mcp-config/src/codex/character.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/character.rs) — 行へ載せる値の符号化（`transport_options`）と長さの判定
 - [sidecar/src/codex-session.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-session.mjs) — hook 方式の会話 id の知らせ
 - [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動・再開・プレビューの合成
-- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 計画ツールの欄
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 計画ツールの欄、プレビューの待ちと一件ずつの実行

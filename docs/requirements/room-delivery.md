@@ -19,7 +19,10 @@
 ## 適用範囲
 
 - このアプリが部屋（トピック）の席として起動した CLI セッション（Claude Code・Codex CLI・汎用 CLI）。
-- このアプリが起動していない接続（外部のクライアントがサイドカーで繋いだもの）には打つ端末が無く、R-2〜R-8 は働かない。それらは過去の発言を読み出しの道具で自分から読む（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-6）。
+- このアプリが起動していない接続（外部のクライアントがサイドカーで繋いだもの）には打つ端末が無く、R-2〜R-8 は働かない。それらは過去の発言を読み出しの道具で自分から読む（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-7）。
+- 端末へ打った入力は、`role` が何であれ CLI の上では利用者の発言と同じ区画に入る。重みの区別は札の読み方の作法（[部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md)）に頼る。
+- 端末の出力を読まないため、確認の画面の上に届いた発言は、その画面への入力として読まれうる。
+- 打ちかけはキーから読むため、上矢印で呼び戻した履歴は打ちかけと読めず、発言がその行へ連結されうる。確認への答えのキーは打ちかけと読まれ、次の送信か消去まで発言が待つ。
 
 ## 合格条件
 

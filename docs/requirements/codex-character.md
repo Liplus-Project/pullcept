@@ -19,6 +19,7 @@ Codex の席が、アカウントで選んだキャラクターの本文を、Li
 
 - 種別 `Codex CLI` の席のキャラクター。app-server 方式の席が本文を `developerInstructions` で渡す形は [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)、読み込み役の設置と承認は [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) が持つ。
 - Claude Code の席のキャラクター（`--settings` の output style）はこのページの外である。
+- 共通の指示と AGENTS・Li+ は保つが、キャラクターと競合する人格の指示に従うことは保証しない。
 
 ## 合格条件
 

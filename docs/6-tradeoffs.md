@@ -1,5 +1,16 @@
 # 受容したトレードオフ
 
+> ここに並ぶ受け入れた妥協は、関係する要求仕様のページの要求か適用範囲、または構成のページへ移している。以下の本文は経緯の記録としてそのまま残す。食い違うときは新しいページが正である。本文の次の記述は古い：移行前の project での inline のキャラ互換（今は読み込み役が無ければ届けない）、「制限中」が再読み込みを越えないこと（今は席の見張りが毎秒送り直す）、セッション id の置換子の行（既に外れている）。単一のベンダー構成は要求仕様の premise（枠の消費構造）が持つ。
+>
+> - Codex の起動と hook: [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)、[Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md)、[Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)、[Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)
+> - 利用上限: [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md)、[解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md)、[Codex の席の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-usage-limit.md)、[許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md)
+> - 席の様子と値: [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md)、[Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md)、[セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)
+> - 起動の行: [起動の行に載せられない値](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-field-check.md)、[Claude Code の席のキャラクター](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-character.md)、[起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md)
+> - 端末と画面: [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md)、[設定メニューと表示の寸法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/display-settings.md)、[参加者ごとの色](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-colors.md)
+> - 部屋: [発言の配送（端末への入力）](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md)、[宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md)、[部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md)、[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md)
+> - 通知とサーバ: [webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md)、[ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md)
+> - 構成: [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md)（Node のサイドカー）、[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)（判断を置く crate）
+
 ## Codex の native hook と設定への依存（#272）
 
 native ID は初回の実会話で取得するため、起動直後にはまだ再開 ID が無い。ID のためだけのモデルターンや空 thread の事前割当を避け、通常の個別 hook 信頼を利用者に委ねる。未信頼の間は ID を得られないことを診断面で案内する。

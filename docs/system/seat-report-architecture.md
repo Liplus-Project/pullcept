@@ -37,4 +37,4 @@ Codex CLI の席
 | [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) | `room.rs`・`hook_activity.rs`・`pty.rs` | `mcp-config`（`hook_activity`・`claude_limit`） | — | `seat-status.ts` |
 | [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) | `codex_status.rs`・`codex_limit.rs` | `mcp-config`（`codex::status`・`codex::limit`） | — | `session-controller.ts` |
 
-`src-tauri` の単体テストは CI で走らない。経路の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[docs/5-development.md](https://github.com/Liplus-Project/pullcept/blob/main/docs/5-development.md)）。
+`src-tauri` の単体テストは CI で走らない。経路の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。

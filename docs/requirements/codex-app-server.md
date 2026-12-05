@@ -25,6 +25,10 @@ Codex の席を、アプリが立てた app-server の上に本物の TUI を繋
 ## 適用範囲
 
 - app-server 方式を選んだ種別 `Codex CLI` の席の、席ごとの server での起動と再開。スマホからの接続は [Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md)、共有の Codex 接続の所有と認証は [共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md) と [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md) が持つ。server の知らせから描く席の様子は [席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md) が持つ。
+- hook 方式で始めた会話を app-server 方式で再開すると（逆も）、前の方式で配った本文が会話の記録に残ったまま、新しい方式の本文が加わる。同じ方式の再開では起きない。記録から前の本文を消す手段が Codex に無いため、受け入れた範囲である。
+- アプリは席が閉じるまで会話の購読者として server に繋がったままである。承認の問い合わせは購読者全員に届いて最初の答えが勝つが、アプリは答えずに読み流し、答えるのは端末である。
+- server の `cmd.exe` が job object に入る前に CLI を起動していれば、その CLI は job の外にあり、アプリのプロセスが強制終了されたときに OS に止められない。端末の見張りとアプリの終わりの止め方（木ごとの `taskkill`）は job の内外を問わず働く。
+- 標準の方式を app-server にしても、Codex のアプリとの共存や登録の競合は解決しない。
 
 ## 合格条件
 
