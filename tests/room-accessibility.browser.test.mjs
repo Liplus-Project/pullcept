@@ -104,6 +104,40 @@ test("room posts expose readable Markdown and controls with a single selectable 
   await page.waitForFunction(() => window.calls.some(({ cmd, args }) => cmd === "html_preview" && args.pane?.document.includes("Preview fixture")));
 });
 
+test("Windows paths retain their Markdown escapes when displayed and clicked", { timeout: 30000 }, async t => {
+  const page = await openRoom(t);
+  const drive = String.raw`D:\Users\hal\Codex_Luna\.artifacts\ntl-logo\ntl.png`;
+  const unc = String.raw`\\server\share\.dir\file.txt`;
+  const quoted = String.raw`C:\a\[b]\c.png`;
+  const root = "C:\\";
+  const url = String.raw`https://example.test/a\.b`;
+  const markdown = [
+    `**${drive}**、${unc}、"${quoted}"、${url}。`,
+    `${root}\nNext line`,
+    `\\*literal\\* \\. \`${drive}\``,
+  ].join("\n\n");
+  await page.evaluate(content => {
+    window.roomTest.drawTopic([{
+      speaker: "Fixture speaker", ts: "2026-11-25T00:00:00Z", to: [], account: null, hue: null,
+      own: false, message_id: "path", content,
+    }]);
+  }, markdown);
+
+  const post = page.locator("#room").getByRole("article");
+  assert.equal(await post.getByRole("link").count(), 5);
+  assert.equal(await post.locator("strong").getByRole("link").count(), 1);
+  for (const path of [drive, unc, quoted, root]) {
+    await post.getByRole("link", { name: path, exact: true }).click({ timeout: 5000 });
+    await page.waitForFunction(path => window.calls.some(({ cmd, args }) =>
+      cmd === "open_post_path" && args.path === path), path, { timeout: 5000 });
+  }
+  await post.getByRole("link", { name: url, exact: true }).click({ timeout: 5000 });
+  await page.waitForFunction(url => window.calls.some(({ cmd, args }) =>
+    cmd === "open_post_url" && args.url === url), url, { timeout: 5000 });
+  assert.equal(await post.locator('code [aria-hidden="true"]').innerText(), drive);
+  assert.match(await post.ariaSnapshot(), /\*literal\* \./);
+});
+
 test("long history and arriving posts scroll inside the room", { timeout: 30000 }, async t => {
   const page = await openRoom(t, { viewport: { width: 1000, height: 640 }, reducedMotion: "reduce" });
   const measurements = await page.evaluate(() => {
