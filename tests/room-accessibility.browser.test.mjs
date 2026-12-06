@@ -115,6 +115,7 @@ test("Windows paths retain their Markdown escapes when displayed and clicked", {
     `**${drive}**、${unc}、"${quoted}"、${url}。`,
     `${root}\nNext line`,
     `\\*literal\\* \\. \`${drive}\``,
+    "Before hard break\\\nAfter hard break",
   ].join("\n\n");
   await page.evaluate(content => {
     window.roomTest.drawTopic([{
@@ -136,6 +137,9 @@ test("Windows paths retain their Markdown escapes when displayed and clicked", {
     cmd === "open_post_url" && args.url === url), url, { timeout: 5000 });
   assert.equal(await post.locator('code [aria-hidden="true"]').innerText(), drive);
   assert.match(await post.ariaSnapshot(), /\*literal\* \./);
+  const hardBreak = post.locator("p").filter({ hasText: "Before hard break" });
+  assert.deepEqual(await hardBreak.locator(':scope > [aria-hidden="true"]').allTextContents(),
+    ["Before hard break", "\n", "After hard break"]);
 });
 
 test("long history and arriving posts scroll inside the room", { timeout: 30000 }, async t => {

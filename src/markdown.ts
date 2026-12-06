@@ -178,10 +178,8 @@ function inline(tokens: Token[], hooks: MarkdownHooks): Node[] {
       continue;
     }
     // A final path separator can look like Markdown's hard line break.
-    if (token.type === "br" && token.raw.startsWith("\\")) {
-      escapes.push(words.length);
-      words += "\\\n";
-      continue;
+    if (token.type === "br" && token.raw.startsWith("\\") && linkPieces(words + "\\").pop()?.kind === "path") {
+      words += "\\";
     }
     if (token.type === "html") {
       words += token.raw;
