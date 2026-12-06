@@ -10,6 +10,7 @@
 // labels are sanitised by DOMPurify, and no script or click handler is kept).
 import { Lexer } from "marked";
 import type { Token, Tokens } from "marked";
+import { linkPieces } from "./post-links";
 
 /** How the screen draws the parts Markdown does not decide itself. */
 export interface MarkdownHooks {
@@ -136,17 +137,35 @@ function table(token: Tokens.Table, hooks: MarkdownHooks): HTMLElement {
   return frame;
 }
 
-/**
- * Inline tokens. Neighbouring text and escapes are joined before they are
- * read for links, so a path is not cut where Markdown saw an escape; `\\` is
- * kept as written, since a UNC path begins with it (#349).
- */
+/** Decode Markdown escapes outside the literal URL and path ranges. */
+function unescapeProse(text: string, escapes: number[]): string {
+  let decoded = "";
+  let start = 0;
+  let nextEscape = 0;
+  for (const piece of linkPieces(text)) {
+    const end = start + piece.text.length;
+    while (nextEscape < escapes.length && escapes[nextEscape] < end) {
+      const slash = escapes[nextEscape++];
+      if (piece.kind === "text") {
+        decoded += text.slice(start, slash);
+        start = slash + 1;
+      }
+    }
+    decoded += text.slice(start, end);
+    start = end;
+  }
+  return decoded;
+}
+
+/** Join neighboring text and escape tokens so paths stay whole (#678). */
 function inline(tokens: Token[], hooks: MarkdownHooks): Node[] {
   const out: Node[] = [];
+  const escapes: number[] = [];
   let words = "";
   const flush = () => {
-    if (words) out.push(...hooks.prose(words));
+    if (words) out.push(...hooks.prose(escapes.length ? unescapeProse(words, escapes) : words));
     words = "";
+    escapes.length = 0;
   };
   for (const token of tokens) {
     if (token.type === "text" && !(token as Tokens.Text).tokens?.length) {
@@ -154,8 +173,13 @@ function inline(tokens: Token[], hooks: MarkdownHooks): Node[] {
       continue;
     }
     if (token.type === "escape") {
-      words += token.raw === "\\\\" ? token.raw : (token as Tokens.Escape).text;
+      escapes.push(words.length);
+      words += token.raw;
       continue;
+    }
+    // A final path separator can look like Markdown's hard line break.
+    if (token.type === "br" && token.raw.startsWith("\\") && linkPieces(words + "\\").pop()?.kind === "path") {
+      words += "\\";
     }
     if (token.type === "html") {
       words += token.raw;

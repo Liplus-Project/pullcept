@@ -15,7 +15,7 @@
 - **R-7 枠の中の `添付:`** — 閉じていない枠の後ろにある `添付:` の段は、枠の中の文字としてコードで描き、添付として読み替えない。
 - **R-8 Mermaid の図** — 言語名が `mermaid` の枠は、まずコードとして描き、Mermaid が描けたら図に置き換える。Mermaid は最初の図のときだけ別の塊として読み込み、`securityLevel: "strict"` で動かし、消毒済みの SVG だけを要素に入れる。図の色はその時点の画面の明暗に合わせる。描けない図は元のコードのまま出す。
 - **R-9 HTML の枠** — 言語名が `html` の枠は、本文ではコードを描かずファイル名の一行だけを出す（[HTML のプレビュー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/html-preview.md)）。
-- **R-10 リンク** — 地の文は [発言の URL とパス](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-links.md) の規則でリンクにする。隣り合う文字と Markdown のエスケープはつなげてから渡し、`\\server\share` の頭の `\\` はエスケープとして読まずに残す。`[文字](URL)` の形は、URL が `http://` / `https://` の一つの URL と読めるときだけ押せるリンクになり、それ以外の宛先は文字だけを出す。
+- **R-10 リンク** — 地の文は [発言の URL とパス](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/post-links.md) の規則でリンクにする。本文中の URL と Windows の絶対パスは、リンクの範囲にあるバックスラッシュを表示とリンク先の両方に残す。リンクの外では Markdown のエスケープが働く。`[文字](URL)` の形は、URL が `http://` / `https://` の一つの URL と読めるときだけ押せるリンクになり、それ以外の宛先は文字だけを出す。
 - **R-11 幅の広いものは横に送る** — 幅の広いコードの枠・表・図は、その箱の中で横に送る。画面の人の吹き出しは部屋の幅を超えない。会話面そのものは横に送らない。
 - **R-12 読み上げ** — Windows UI Automation で読み上げる本文は、見出しや段落などの位置に、画面上の領域を持たない文字として置く。画面で選択・コピーする文字と読み上げる文字はそれぞれ一度ずつ現れる。リンク・HTML プレビューを開くボタン・添付の操作は元の要素から使える。読み上げ用の文字は横に送る箱の中に収まる。新着は部屋の `aria-live="polite"` を通る。
 
@@ -32,7 +32,7 @@
 - **R-4** — `` ```python title `` は「python title」が一行目の枠になる。
 - **R-7** — 閉じていない枠の後ろの `添付:` の段が、絵や札でなく文字で出る。
 - **R-8** — 正しい Mermaid の枠は図になり、壊れた枠は元のコードのまま出る。
-- **R-10** — `[x](javascript:…)` は押せるリンクにならない。UNC のパスがリンクとして切れずに出る。
+- **R-10** — `[x](javascript:…)` は押せるリンクにならない。`C:\a\.b\c.png` と `\\server\share\.dir\file.txt` は、書いたとおりに表示され、そのパスをリンク先とする。
 - **R-11** — 幅の広い表が吹き出しの中で横に送れ、会話面全体は横に動かない。
 - **R-12** — 読み上げで本文が一度ずつ読まれ、画面でのコピーにも本文が一度だけ入る。
 
@@ -47,7 +47,7 @@
 - **R-7** — `sidecar/test/code-fence.test.mjs`「a 添付: block written inside an unclosed fence stays code」「attachments after a closed fence, or with no fence, are still read as attachments」。
 - **R-8** — `sidecar/test/markdown.test.mjs`「a mermaid fence is held as its code until the diagram is drawn」。
 - **R-9** — `tests/html-preview.browser.test.mjs`「real Chromium preview boundary and lifecycle」。
-- **R-10** — `sidecar/test/markdown.test.mjs`「a link goes through the screen」「a UNC path and a drive path keep their backslashes」。
+- **R-10** — `sidecar/test/markdown.test.mjs`「a link goes through the screen」「a UNC path and a drive path keep their backslashes」。`tests/room-accessibility.browser.test.mjs`「Windows paths retain their Markdown escapes when displayed and clicked」。
 - **R-11** — `tests/room-accessibility.browser.test.mjs`「reading text stays inside horizontally scrolling code and tables」。
 - **R-12** — `tests/room-accessibility.browser.test.mjs`「room posts expose readable Markdown and controls with a single selectable copy」「reading text stays inside horizontally scrolling code and tables」。
 

@@ -2,25 +2,13 @@
 // (#349), without starting Tauri or a webview.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import ts from "typescript";
+import { tsImport } from "tsx/esm/api";
 
-const source = ts.createSourceFile("messages.ts", readFileSync(new URL("../../src/screen/messages.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
-const factory = source.statements.find(s => ts.isFunctionDeclaration(s) && s.name?.text === "createMessages");
-const wanted = ["LINK_PATTERN", "LINK_TRAILING", "LINK_CLOSERS", "trimLinkEnd", "linkPieces"];
-const statements = factory.body.statements.filter(s =>
-  (ts.isFunctionDeclaration(s) && wanted.includes(s.name?.text)) ||
-  (ts.isVariableStatement(s) && s.declarationList.declarations.some(d => wanted.includes(d.name.getText(source)))));
-assert.equal(statements.length, wanted.length);
-const compiled = ts.transpileModule(statements.map(s => s.getText(source)).join("\n"), {compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
-const context = vm.createContext({});
-vm.runInContext(compiled, context);
+const { linkPieces } = await tsImport("../../src/post-links.ts", import.meta.url);
 
 /** The pieces as plain [kind, text] pairs, checked to join back to the input. */
 function pieces(text) {
-  // Spread into this realm: the arrays the vm makes are not deep-equal to ours.
-  const read = [...context.linkPieces(text)].map(p => [p.kind, p.text]);
+  const read = linkPieces(text).map(p => [p.kind, p.text]);
   assert.equal(read.map(([, part]) => part).join(""), text, "the pieces join back to the words");
   return read;
 }
