@@ -64,6 +64,7 @@ test("participant details use actual index, styles and row controller without st
       if(cmd==="topic_status") { if(window.failRead) throw new Error("unavailable"); if(window.delayed) return new Promise(resolve=>{window.resolveRead=resolve;});return {...window.snapshot,topic_id:args.topicId}; }
       if(cmd==="room_topic_log")return [{message_id:"source",speaker:"マスター",content:"判断に必要な元の発言",ts:"now"}];
       if(cmd==="update_topic_work")return {};
+      if(cmd==="codex_remote_control")return {epoch:"fixture-launch",status:"disabled",pairing:null,error:null};
       if(cmd==="plugin:event|listen")return 1;
       if(cmd==="account_avatar")return null;
       return null;
@@ -247,6 +248,12 @@ test("participant details use actual index, styles and row controller without st
     window.detailsTest.stats({topic_id:'t',account_id:'ai',pty_id:'pty-ai',model:'OWN-MODEL',effort:'low',login:'selected@example.test',five_hour:42,seven_day:67,context:25,limited:false,five_hour_resets_at:now+7200,seven_day_resets_at:now+172800});
     window.detailsTest.terminal('other');
   });
+  await page.getByRole('button', {name: 'Codex Luna の操作'}).click();
+  await page.getByRole('menuitem', {name: 'スマホから接続'}).click();
+  await page.getByRole('heading', {name: 'Codex Luna — スマホから接続'}).waitFor();
+  assert.equal(await page.evaluate(() => window.calls.find(c => c.cmd === 'codex_remote_control').args.ptyId), 'pty-ai');
+  await page.locator('.codex-remote-dialog').getByRole('button', {name: '閉じる', exact: true}).click();
+  await page.locator('.codex-remote-dialog').waitFor({state: 'detached'});
   assert.equal(await page.evaluate(()=>window.detailsTest.selectedTerminal()),'other');
   await page.locator('#roster button.pick[title="Codex Luna の作業と判断待ち"]').click();
   assert.equal(await page.evaluate(()=>window.detailsTest.selectedTerminal()),'ai');
@@ -429,6 +436,9 @@ test("participant details use actual index, styles and row controller without st
   assert.equal(await page.locator('#terminal .xterm textarea').evaluateAll(els=>els.some(e=>e===document.activeElement)),true);
   await page.evaluate(()=>document.querySelector('#diagnostics').hidden=true);
   await page.evaluate(()=>window.detailsTest.end('ai'));
+  await page.getByRole('button', {name: 'Codex Luna の操作'}).click();
+  assert.equal(await page.getByRole('menuitem', {name: 'スマホから接続'}).count(), 0);
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator("#session-login").innerText(),"selected@example.test");
   assert.equal(await page.locator("#session-five-hour .fill").evaluate(e=>e.style.width),"42%");
   await page.locator('#roster button.pick[title="マスター の作業と判断待ち"]').click();

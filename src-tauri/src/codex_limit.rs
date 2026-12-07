@@ -69,6 +69,10 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
+#[cfg(all(test, windows))]
+#[path = "codex_limit_requirements_tests.rs"]
+mod requirements_tests;
+
 /// Every Codex seat a watcher is following, by its terminal.
 #[derive(Default)]
 pub struct CodexLimits {

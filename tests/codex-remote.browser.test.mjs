@@ -27,3 +27,92 @@ test("shared remote dialog confirms global stop in the app without native confir
  assert.match(await page.locator('.codex-remote-dialog p').first().innerText(),/従来の席別接続/);
  await page.getByRole('button',{name:'閉じる',exact:true}).click();assert.deepEqual(errors,[]);
 });
+
+async function remoteFixture(t) {
+ const server = await createServer({server: {host: '127.0.0.1', port: 0}, logLevel: 'error'});
+ await server.listen();
+ t.after(() => server.close());
+ const browser = await chromium.launch({executablePath: edge, headless: true});
+ t.after(() => browser.close());
+ const page = await browser.newPage();
+ await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
+ await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+ const url = new URL('/remote-fixture', server.resolvedUrls.local[0]).href;
+ await page.route(url, route => route.fulfill({contentType: 'text/html; charset=utf-8', body: `
+  <!doctype html><meta charset="utf-8"><script type="module">
+  import {openCodexRemote} from '/src/codex-remote.ts';
+  window.calls = [];
+  window.openRemote = () => openCodexRemote('fixture-pty', 'fixture', () => true, {
+   invoke: async (_method, args) => {
+    window.calls.push(args);
+    if (window.remoteError) throw window.remoteError;
+    return {epoch: 'fixture-launch', ...window.remoteReply};
+   },
+   renderQr: async () => {},
+  });
+  </script>`}));
+ await page.goto(url);
+ return page;
+}
+
+test('remote dialog presents controls and refreshes the visible connection state', {timeout: 30000}, async t => {
+ const page = await remoteFixture(t);
+ await page.evaluate(() => {
+  window.remoteReply = {status: 'disabled'};
+  window.openRemote();
+ });
+ const state = page.getByRole('status');
+ const pair = page.getByRole('button', {name: 'ペアリングを更新'});
+ const close = page.getByRole('button', {name: '閉じる', exact: true});
+ assert.equal(await state.innerText(), '接続は停止中');
+ assert.equal(await page.getByRole('button', {name: '接続を開始'}).isEnabled(), true);
+ assert.equal(await page.getByRole('button', {name: '接続を停止'}).isEnabled(), true);
+ assert.equal(await pair.isDisabled(), true);
+ assert.equal(await page.evaluate(() => window.calls.at(-1).action), 'status');
+
+ await page.evaluate(() => { window.remoteReply = {status: 'connecting'}; });
+ await page.clock.runFor(3000);
+ assert.equal(await state.innerText(), '接続中…');
+ assert.equal(await pair.isDisabled(), true);
+ await page.evaluate(() => { window.remoteReply = {status: 'connected'}; });
+ await page.clock.runFor(3000);
+ assert.equal(await state.innerText(), '接続済み');
+ assert.equal(await pair.isEnabled(), true);
+ await page.evaluate(() => { window.remoteReply = {status: 'errored'}; });
+ await page.clock.runFor(3000);
+ assert.match(await state.innerText(), /^接続に失敗しました/);
+ assert.equal(await pair.isDisabled(), true);
+ await close.click();
+ await page.clock.runFor(50);
+ await page.locator('.codex-remote-dialog').waitFor({state: 'detached'});
+ const count = await page.evaluate(() => window.calls.length);
+ await page.clock.runFor(6000);
+ assert.equal(await page.evaluate(() => window.calls.length), count);
+
+ await page.evaluate(() => {
+  window.remoteError = 'この席ではリモート接続が有効ではありません。アカウント設定を確認し、席を起動し直してください。';
+  window.openRemote();
+ });
+ assert.match(await page.getByRole('alert').innerText(), /この席ではリモート接続が有効ではありません.*起動し直してください/);
+ assert.equal(await page.getByRole('button', {name: '接続を開始'}).isDisabled(), true);
+});
+
+test('relay in-use notice distinguishes connecting and failed states without naming the holder', {timeout: 30000}, async t => {
+ const page = await remoteFixture(t);
+ await page.evaluate(() => {
+  window.remoteReply = {status: 'connecting', reason: 'relay_in_use'};
+  window.openRemote();
+ });
+ const state = page.getByRole('status');
+ const inUse = /^別の接続が中継を使用中です。Codex デスクトップアプリなど.*少し待ってください/;
+ assert.match(await state.innerText(), inUse);
+ await page.evaluate(() => { window.remoteReply.status = 'errored'; });
+ await page.clock.runFor(3000);
+ assert.match(await state.innerText(), inUse);
+ await page.evaluate(() => { window.remoteReply.reason = null; });
+ await page.clock.runFor(3000);
+ assert.match(await state.innerText(), /^接続に失敗しました/);
+ await page.evaluate(() => { window.remoteReply = {status: 'connected', reason: 'relay_in_use'}; });
+ await page.clock.runFor(3000);
+ assert.equal(await state.innerText(), '接続済み');
+});

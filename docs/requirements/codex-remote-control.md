@@ -37,14 +37,14 @@ Codex の席の会話を、公式の ChatGPT / Codex アプリからスマホで
 ## 確認方法
 
 - **R-1** — `sidecar/test/frontend-lifecycle.test.mjs`「legacy accounts default remote off; opting in requires app-server and round-trips on save」。`mcp-config` の `other_account_kinds_and_remote_opt_in_are_preserved`。
-- **R-2** — 未。
+- **R-2** — `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」（走っている Codex 席のメニュー）。`tests/codex-remote.browser.test.mjs`「remote dialog presents controls and refreshes the visible connection state」。初回から 3 秒間隔で読むことは未（[#680](https://github.com/Liplus-Project/pullcept/issues/680)）。
 - **R-3** — `mcp-config` の `pairing_is_validated_and_extra_private_fields_are_dropped`。`sidecar/test/codex-remote-ui.test.mjs`「relay screen renders locally and erases codes on expiry, hiding and seat exit」。
 - **R-4** — `sidecar/test/codex-remote-ui.test.mjs`「relay screen discards a pending private reply after close」「relay screen renders locally and erases codes on expiry, hiding and seat exit」「late QR completion and seat generation mismatch cannot restore secrets」「expiry while QR rendering is pending prevents the late canvas restoring codes」。`sidecar/test/third-party-notices.test.mjs`「local QR's browser renderer and browser dependency carry notices」。
 - **R-5** — `codex-remote` の `explicit_disable_received_before_startup_lock_suppresses_startup_enable`（`ephemeral: true`）。
 - **R-6** — `codex-remote` の `explicit_disable_received_before_startup_lock_suppresses_startup_enable`、`explicit_disable_after_startup_begins_runs_last`。
 - **R-7** — `mcp-config` の `responses_are_correlated_and_errors_cannot_echo_secrets`。`codex-remote` の `unsupported_enable_is_sanitized_and_control_connection_remains_retryable`。`sidecar/test/codex-remote-ui.test.mjs`「unsupported remote API leaves the screen usable for retry without codes」。
 - **R-8** — `codex-remote` の `authenticated_socket_correlates_replies_and_does_not_answer_approvals`、`timeout_closes_its_socket_and_late_reply_cannot_satisfy_next_operation`、`stopped_seat_rejects_inflight_reply_and_new_epoch_has_no_authority`。
-- **R-9** — `mcp-config` の `relay_warnings_are_added_without_dropping_the_persons_filter`、`only_the_relay_409_already_online_failure_reads_as_in_use`。画面の表示は未。
+- **R-9** — `mcp-config` の `relay_warnings_are_added_without_dropping_the_persons_filter`、`only_the_relay_409_already_online_failure_reads_as_in_use`。`tests/codex-remote.browser.test.mjs`「relay in-use notice distinguishes connecting and failed states without naming the holder」。
 
 ## 実現
 

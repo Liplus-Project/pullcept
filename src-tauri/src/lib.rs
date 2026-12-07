@@ -16,6 +16,8 @@ mod session;
 mod session_control;
 mod webhook;
 mod work_status;
+#[cfg(all(test, windows))]
+mod codex_requirement_tests;
 #[cfg(windows)]
 mod window_icon;
 

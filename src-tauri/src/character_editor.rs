@@ -110,3 +110,27 @@ pub fn character_file_wearers(
         .collect();
     Ok(character_file::wearers(&path, &others))
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::Scratch;
+
+    #[test]
+    fn style_setup_refuses_a_different_effective_directory_before_writing() {
+        let scratch = Scratch::new();
+        let other = scratch.path().join("other");
+        std::fs::create_dir(&other).unwrap();
+        for flag in ["-C", "--cd"] {
+            let error = setup_style(
+                scratch.path().to_str().unwrap(),
+                &[flag.into(), "other".into()],
+                "unused-fixture-cli",
+                &[],
+            ).unwrap_err();
+            assert!(error.contains("--cd / -C と本文の保存先が異なります"), "{error}");
+        }
+        assert!(!scratch.path().join(".codex").exists());
+        assert!(!other.join(".codex").exists());
+    }
+}

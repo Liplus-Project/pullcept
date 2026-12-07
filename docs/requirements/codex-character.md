@@ -34,7 +34,7 @@ Codex の席が、アカウントで選んだキャラクターの本文を、Li
 
 - **R-1**〜**R-5** — `sidecar/test/codex-style.test.mjs` の各テスト（「file-mode roots use only active native layers, nested priority and default directory」「default, false, account replacement and independent environments return metadata only」「file mode rejects missing, untrusted, modified, duplicate and partial handlers before helper execution」「loader failures and malformed protocol fail closed without exposing output」）。`sidecar/test/codex-runtime.test.mjs`「native layers and real installed Li+ v1 peer preserve common instructions and reject untrusted delivery」。
 - **R-3** の Python の選び方 — `sidecar/test/codex-python.test.mjs` の各テスト。
-- **R-6** — `sidecar/test/codex-style.test.mjs`「seat off suppresses only style keys without executing a broken loader; on never silently drops style」。区別した表示の網羅は未。
+- **R-6** — `sidecar/test/codex-style.test.mjs`「seat off suppresses only style keys without executing a broken loader; on never silently drops style」「selected characters distinguish missing body, untrusted folder, untrusted hook and missing loader」。
 - **R-7** — `sidecar/test/codex-character.test.mjs` の各テスト、`sidecar/test/codex-character-native.test.mjs` の各テスト。
 - **R-8** — `mcp-config` の `style_diagnostic` と `instructions_diagnostic` のテスト（`only_allowlisted_code_reaches_file`、`known_stage_and_elapsed_reach_the_line_and_nothing_else`、`unavailable_or_failed_writer_is_ignored` など）。`sidecar/test/codex-style.test.mjs`「process outcomes carry only a fixed stage code and preserve generic errors」。
 

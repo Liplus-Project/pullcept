@@ -60,7 +60,7 @@
 - **R-3** — `sidecar/test/codex-remote-ui.test.mjs`「unknown shared identity displays dedicated-connection fallback notice」。`tests/codex-remote.browser.test.mjs`「shared remote dialog confirms global stop in the app without native confirm」（席別接続の案内）。
 - **R-4** — `codex-remote` の `login_and_configuration_mismatch_do_not_replace_existing_owner`。
 - **R-5** — `mcp-config` の `stable_seat_paths_do_not_share_registration_or_escape`、`digest_is_fixed_safe_unambiguous_and_stable_for_utf8_identifiers`、`windows_uuid_paths_budget_the_database_and_every_auxiliary_suffix`、`long_and_non_ascii_roots_are_checked_in_utf16_before_launch`、`shared_enrollment_follows_login_context_without_touching_old_paths`、`override_is_last_global_setting_and_auth_listener_is_unchanged`。
-- **R-6** — `codex-remote` の `native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui`（固定版の CLI での会話ごとの部屋の設定）。ほかの部屋の MCP を無効にすることは未。
+- **R-6** — `codex-remote` の `native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui`（固定版の CLI での会話ごとの部屋の設定）。`src-tauri` の `shared_thread_disables_other_room_mcps_and_keeps_the_own_and_non_room_servers`。
 - **R-7** — `codex-remote` の `active_file_can_be_read_and_owner_drop_revokes_bootstrap`。`sidecar/test/shared-seat.test.mjs`「seat bootstrap stays reusable during its lease and fails closed after revocation」。
 - **R-8** — `sidecar/test/codex-remote-ui.test.mjs`「shared connection names its scope and requires a second explicit stop click」。`tests/codex-remote.browser.test.mjs`「shared remote dialog confirms global stop in the app without native confirm」。
 - **R-9** — `codex-remote` の `first_start_race_last_lease_and_app_shutdown_have_one_owner`、`failed_start_can_retry_and_failed_claim_cannot_release_another_seat`。

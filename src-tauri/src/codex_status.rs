@@ -227,3 +227,65 @@ fn read(
         }
     }
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::Scratch;
+    use std::{fs, io::Write};
+
+    const THREAD: &str = "00000000-0000-4000-8000-000000000001";
+
+    fn rollout(home: &std::path::Path, time: &str) -> PathBuf {
+        let day = home.join("sessions/2026/01/01");
+        fs::create_dir_all(&day).unwrap();
+        day.join(format!("rollout-{time}-{THREAD}.jsonl"))
+    }
+
+    fn model_line(model: &str) -> String {
+        format!("{}\n", serde_json::json!({"type":"turn_context", "payload":{"model":model}}))
+    }
+
+    #[test]
+    fn resumed_watch_skips_old_values_and_reads_a_continuation_from_byte_zero() {
+        let scratch = Scratch::new();
+        let old = rollout(scratch.path(), "2026-01-01T00-00-00");
+        fs::write(&old, model_line("previous-launch")).unwrap();
+        let resume = Some((old.clone(), fs::metadata(&old).unwrap().len()));
+        let mut followed = None;
+        assert!(!read(&mut followed, THREAD.into(), scratch.path(), &resume));
+        let model = |followed: &Option<Followed>| {
+            followed.as_ref().unwrap().tail.as_ref().unwrap().status.model.clone()
+        };
+        assert_eq!(model(&followed), None);
+
+        let mut append = fs::OpenOptions::new().append(true).open(&old).unwrap();
+        append.write_all(model_line("resumed-launch").as_bytes()).unwrap();
+        assert!(read(&mut followed, THREAD.into(), scratch.path(), &resume));
+        assert_eq!(model(&followed).as_deref(), Some("resumed-launch"));
+
+        let next = rollout(scratch.path(), "2026-01-01T00-00-01");
+        fs::write(&next, model_line("continued-launch")).unwrap();
+        for _ in 1..SEARCH_SLOW {
+            read(&mut followed, THREAD.into(), scratch.path(), &resume);
+        }
+        assert_eq!(model(&followed).as_deref(), Some("continued-launch"));
+    }
+
+    #[test]
+    fn missing_rollout_retries_each_round_then_slows_until_the_file_appears() {
+        let scratch = Scratch::new();
+        let mut followed = None;
+        assert_eq!(POLL, Duration::from_secs(1));
+        for _ in 0..60 {
+            assert!(!read(&mut followed, THREAD.into(), scratch.path(), &None));
+        }
+        let path = rollout(scratch.path(), "2026-01-01T00-00-00");
+        fs::write(&path, model_line("late-rollout")).unwrap();
+        for _ in 0..9 {
+            assert!(!read(&mut followed, THREAD.into(), scratch.path(), &None));
+        }
+        assert!(read(&mut followed, THREAD.into(), scratch.path(), &None));
+        assert_eq!(followed.unwrap().path, Some(path));
+    }
+}

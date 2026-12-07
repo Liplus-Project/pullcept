@@ -46,7 +46,7 @@
 - **R-8** — `mcp-config` の `native_capture_requires_the_current_root_launch_and_never_rebinds`、`hook_registration_is_idempotent_and_preserves_other_hooks`。`sidecar/test/codex-session.test.mjs`「root hook carries correlated native ID, retries startup race, and ignores parent thread env」。
 - **R-9** — `mcp-config` の `explicit_native_resume_and_missing_transcript`、`a_rollout_gone_on_in_another_file_is_found_there`。
 - **R-10** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
-- **R-11** — 未。
+- **R-11** — `tests/account-dialog.browser.test.mjs`「Codex preview debounces edits and renders only the newest queued result」。処理中に予約が入った後の再編集でも 250 ms 待つことは未（[#681](https://github.com/Liplus-Project/pullcept/issues/681)）。
 
 ## 実現
 

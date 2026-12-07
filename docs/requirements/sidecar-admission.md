@@ -31,11 +31,11 @@ Codex の席では、CLI の中の子エージェントも同じ部屋の MCP �
 
 ## 確認方法
 
-- **R-1** — 未。
+- **R-1** — `src-tauri` の `hook_launches_use_new_admission_ids_and_claude_clears_inherited_admission`、`app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`。
 - **R-2**・**R-5**・**R-6** — `sidecar/test/admission.test.mjs`「real MCP parent admitted before initialize, child empty, same sidecar reconnects」「stale/dead launches rejected and distinct topics/accounts admitted」。`mcp-config` の `first_instance_only_and_same_instance_reconnect`、`mismatch_and_dead_launch_do_not_claim_owner`、`separate_launches_topics_and_accounts_have_independent_owners`。
 - **R-3**・**R-4** — `sidecar/test/admission.test.mjs`「pre-initialize admission waits only for registration and stops at its deadline」「unknown, stale, unauthorized and failed admissions do not wait or expose errors」「a hung pre-initialize HTTP request is bounded by the abort deadline」。
-- **R-7** — 未。
-- **R-8** — 未。
+- **R-7** — `sidecar/test/admission.test.mjs`「real MCP parent admitted before initialize, child empty, same sidecar reconnects」（申告と WebSocket ヘッダ・`hello` の一致）。`src-tauri` の `admitted_sidecars_reconnect_with_the_same_participant_and_obsolete_sockets_close`。
+- **R-8** — `src-tauri` の `admitted_sidecars_reconnect_with_the_same_participant_and_obsolete_sockets_close`。
 - **R-9** — `mcp-config` の `app_server_owner_survives_starting_to_running_but_not_another_launch`。
 - **R-10** — `sidecar/test/admission.test.mjs`「legacy Claude and no-account sidecars keep instructions/tools without admission」。`mcp-config` の `registration_window_is_guarded_only_for_codex`。
 
