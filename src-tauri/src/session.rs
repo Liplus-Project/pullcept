@@ -25,6 +25,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
+#[cfg(all(test, windows))]
+#[path = "session_codex_requirements_tests.rs"]
+mod requirements_tests;
+
 /// The sidecar entry point and the runner that executes it.
 ///
 /// Both come from one walk, and both are absolute. The CLI spawns the sidecar

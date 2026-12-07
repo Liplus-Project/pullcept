@@ -63,9 +63,11 @@ webhook の通知（#169）のうち、ブリッジへ書く三つの行、ブ�
 
 開発版の再起動スクリプト `scripts/restart-pullcept.ps1`（#408、使い方は [README.md](https://github.com/Liplus-Project/pullcept/blob/main/README.md#作り直して再起動する408)）は、`sidecar/test/restart-pullcept.test.mjs` が一時ディレクトリに作った偽のクローンへ `-DryRun` で走らせて確かめる。`.cargo/config.toml` の `target-dir` を読むこと、ログを書くこと、クローンでないディレクトリを拒むことまでであり、プロセスの終了と `tauri dev` の起動は走らせない。実機で通したかは未確認である。
 
-理由は依存の正しさと、テストが実行できることの両方である。これらのロジックが tauri を必要とする理由はそもそも無い。加えて `src-tauri` 側に置くと、テストバイナリが tauri の依存ツリー全体をリンクするため、GNU ターゲットでは `STATUS_ENTRYPOINT_NOT_FOUND`（`0xc0000139`）でプロセスが起動せず、アサーションが一度も実行されない。これはローカル環境固有ではなく CI でも再現する（run 32431917979）。特定の依存クレートまでは切り分けていない。
+理由は依存の正しさと、テストが実行できることの両方である。これらのロジックが tauri を必要とする理由はそもそも無い。加えて `src-tauri` 側に置くと、テストバイナリが tauri の依存ツリー全体をリンクするため、追加の準備なしに `cargo test` を実行すると、GNU ターゲットでは `STATUS_ENTRYPOINT_NOT_FOUND`（`0xc0000139`）でプロセスが起動せず、アサーションが一度も実行されない。これはローカル環境固有ではなく CI でも再現する（run 32431917979）。
 
-したがって `src-tauri/src/` に残すのは、tauri の `State` / `AppHandle` に触れる部分だけとする。純粋ロジックをそちらへ書き足すと、書いた時点で検証不能になる。床の順序付けは読んでも確かめられない性質のもの（二人が同時に呼んだとき片方だけが通る）であり、この方針が最も効く箇所である。`src-tauri/src/room.rs` が持つのは、その判定を既存ロックの内側で呼ぶことと、結果をフレームとイベントへ載せることだけである。
+したがって `src-tauri/src/` に残すのは、tauri の `State` / `AppHandle` に触れる部分だけとする。床の順序付けは読んでも確かめられない性質のもの（二人が同時に呼んだとき片方だけが通る）であり、この方針が最も効く箇所である。`src-tauri/src/room.rs` が持つのは、その判定を既存ロックの内側で呼ぶことと、結果をフレームとイベントへ載せることだけである。
+
+席の起動、PTY、room WebSocket、`session-stats` など Tauri の境界を確かめる Codex テストは、Windows CI で `node scripts/test-tauri-codex.mjs` を実行する。スクリプトは GNU テストバイナリの横に Common Controls 6 の manifest と WebView2 loader を用意し、テスト用の作業先と固定版 Codex または合成の CLI を使う。手元で走らせるときも CI と同じ Node・Rust・Codex の版と `npm ci` を使う。
 
 部屋のログ（`src-tauri/src/room_log.rs`）は境界の側である。パスの解決は `AppHandle` の `app_data_dir` に依存し、索引の read-modify-write のロックと画面へのイベントもここに在るため、そこは crate へは出せない。出したのは、部屋のディレクトリさえ渡れば済む部分すべてである——形（`LoggedPost` / `Topic` / `TopicIndex`）、索引の読み書き、照合、削除、題の生成、一行の解析。`room_log.rs` に残るのは、そのどれに触るかを決める側と、`Post` から六欄への写像（`Post` は部屋の形であり、crate へは行けない）と、旧 `logs/{部屋名}.jsonl` の引き継ぎ（部屋のディレクトリの一つ上を読むため、ディレクトリだけを渡す crate の外に在る）である。
 

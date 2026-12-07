@@ -1147,15 +1147,16 @@ mod tests {
         put_topic(scratch.path(), &gone, "hello", NOW);
         put_topic(scratch.path(), &kept, "hello", NOW);
         std::fs::create_dir_all(scratch.path().join(MAILBOXES_DIR)).expect("dir");
-        std::fs::write(mailboxes_path(scratch.path(), &gone), r#"{"luna":["a"]}"#).expect("write");
-        std::fs::write(mailboxes_path(scratch.path(), &kept), r#"{"luna":["b"]}"#).expect("write");
+        std::fs::write(mailboxes_path(scratch.path(), &gone), r#"{"luna":[],"legacy":["a"]}"#).expect("write");
+        let kept_marks = r#"{"luna":[],"legacy":["b"]}"#;
+        std::fs::write(mailboxes_path(scratch.path(), &kept), kept_marks).expect("write");
 
         let (mut index, _) = read(scratch.path(), NOW).expect("read");
         assert_eq!(index.topics.len(), 2, "a mailbox is not adopted as a topic");
         delete(scratch.path(), &mut index, &gone).expect("delete");
 
         assert!(!mailboxes_path(scratch.path(), &gone).exists());
-        assert!(mailboxes_path(scratch.path(), &kept).exists());
+        assert_eq!(std::fs::read_to_string(mailboxes_path(scratch.path(), &kept)).unwrap(), kept_marks);
     }
 
     /// What was saved under a topic is read back for the screen, and through

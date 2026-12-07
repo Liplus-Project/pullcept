@@ -39,6 +39,9 @@ const PROBE_EARLY_MAX: usize = 1024;
 const PROBE_FILE: &str = "codex-activity-probe.log";
 #[path = "activity_probe.rs"]
 mod activity_probe;
+#[cfg(all(test, windows))]
+#[path = "codex_app_server_requirements_tests.rs"]
+mod requirements_tests;
 /// How long a stopped seat's observer waits for each answer while it leaves
 /// its thread: the interrupt's (the turn has ended), then the unsubscribe's
 /// (#586).

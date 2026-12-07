@@ -115,3 +115,75 @@ test('account save stays open, retries preserve identity and Codex options', {ti
  assert.deepEqual(await page.evaluate(()=>{const a=['--model','x','--config=tools.update_plan.enabled=false','-ctools.update_plan.enabled=true','--','tools.update_plan.enabled=prompt'];return [window.test.codexPlanEnabled(a),window.test.withCodexPlan(a,false)];}),[true,['--model','x','-c','tools.update_plan.enabled=false','--','tools.update_plan.enabled=prompt']]);
  assert.deepEqual(errors,[]);
 });
+
+async function previewFixture(t) {
+ const server = await createServer({
+  server: {host: '127.0.0.1', port: 0}, logLevel: 'error',
+  plugins: [{name: 'account-preview-test', enforce: 'pre', transform(_code, id) {
+   if (id.endsWith('/src/main.ts')) return entry;
+  }}],
+ });
+ await server.listen();
+ t.after(() => server.close());
+ const browser = await chromium.launch({executablePath: edge, headless: true});
+ t.after(() => browser.close());
+ const page = await browser.newPage();
+ await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
+ await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+ await page.addInitScript(() => {
+  window.statuses = [];
+  window.previewCalls = [];
+  window.invokeTest = async (cmd, args) => {
+   if (cmd === 'parse_launch_options') return args.text.trim().split(/\s+/).filter(Boolean);
+   if (cmd !== 'preview_launch_args' || args.kind !== 'codex_cli') return [];
+   window.previewCalls.push(args);
+   if (window.holdPreview) await new Promise(resolve => { window.releasePreview = resolve; });
+   return window.previewReply ?? {args: args.args};
+  };
+ });
+ await page.goto(server.resolvedUrls.local[0]);
+ await page.evaluate(() => window.test.open());
+ await page.locator('#dialog-kind').selectOption('codex_cli');
+ await page.locator('[data-section-tab="launch"]').click();
+ return page;
+}
+
+test('Codex preview debounces edits and renders only the newest queued result', {timeout: 30000}, async t => {
+ const page = await previewFixture(t);
+ const options = page.locator('#dialog-options');
+ await page.evaluate(() => { window.holdPreview = true; });
+ await options.fill('--model first');
+ await page.clock.runFor(150);
+ await options.fill('--model in-flight');
+ await page.clock.runFor(249);
+ assert.deepEqual(await page.evaluate(() => window.previewCalls), []);
+ await page.clock.runFor(1);
+ assert.deepEqual(await page.evaluate(() => window.previewCalls.map(c => c.args)), [['--model', 'in-flight']]);
+
+ await options.fill('--model intermediate');
+ await page.clock.runFor(250);
+ await options.fill('--model latest');
+ await page.clock.runFor(250);
+ assert.equal(await page.evaluate(() => window.previewCalls.length), 1);
+ await page.evaluate(() => { window.holdPreview = false; window.releasePreview(); });
+ assert.deepEqual(await page.evaluate(() => window.previewCalls.map(c => c.args)), [
+  ['--model', 'in-flight'], ['--model', 'latest'],
+ ]);
+ assert.match(await page.locator('#dialog-preview').innerText(), /--model latest/);
+});
+
+test('app-server preview displays the mode and both placeholder command lines', {timeout: 30000}, async t => {
+ const page = await previewFixture(t);
+ await page.evaluate(() => {
+  window.previewReply = {
+   args: ['resume', '<会話 id>', '--remote', 'ws://127.0.0.1:<port>', '--remote-auth-token-env', 'PULLCEPT_CODEX_REMOTE_TOKEN'],
+   server_args: ['app-server', '--listen', 'ws://127.0.0.1:0', '--ws-token-sha256', '<sha256>'],
+  };
+ });
+ await page.clock.runFor(250);
+ const preview = await page.locator('#dialog-preview').innerText();
+ assert.match(preview, /方式: app-server/);
+ assert.match(preview, /app-server: codex app-server .*--ws-token-sha256 <sha256>/);
+ assert.match(preview, /画面: codex resume "<会話 id>" --remote ws:\/\/127\.0\.0\.1:<port> --remote-auth-token-env PULLCEPT_CODEX_REMOTE_TOKEN/);
+ assert.equal(await page.evaluate(() => window.previewCalls[0].codexAppServer), true);
+});

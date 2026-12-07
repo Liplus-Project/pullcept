@@ -121,6 +121,23 @@ test("seat off suppresses only style keys without executing a broken loader; on 
   } finally { f.close(); }
 });
 
+test("selected characters distinguish missing body, untrusted folder, untrusted hook and missing loader", async (t) => {
+  const f = fixture();
+  t.after(() => f.close());
+  const selected = "character_codex_luna";
+  const resolve = (name = selected) => resolveOutputStyle(f.discovery, f.root, name);
+  await assert.rejects(resolve("missing_character"), /本文ファイル missing_character\.md が見つかりません/);
+  f.discovery.projects[0].disabled = "untrusted";
+  await assert.rejects(resolve(), /作業フォルダーが Codex で未信頼/);
+  f.discovery.projects[0].disabled = null;
+  f.discovery.styleHooks[0].trust = "untrusted";
+  await assert.rejects(resolve(), /専用 SessionStart hook が Codex で未信頼/);
+  f.discovery.projects = [];
+  f.discovery.styleHooks = [];
+  await assert.rejects(resolve(), /読み込み役.*が見つかりません/);
+  assert.deepEqual(await resolve(""), {mode: "disabled", name: null});
+});
+
 test("file mode rejects missing, untrusted, modified, duplicate and partial handlers before helper execution", async () => {
   const f = fixture();
   try {

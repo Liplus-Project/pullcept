@@ -43,14 +43,14 @@ Codex の席を、アプリが立てた app-server の上に本物の TUI を繋
 ## 確認方法
 
 - **R-1** — `sidecar/test/codex-account-default.test.mjs` の各テスト。`mcp-config` の `codex_transport_missing_and_explicit_choices_survive_save`、`other_account_kinds_and_remote_opt_in_are_preserved`。
-- **R-2**・**R-3** — `mcp-config` の `server_line_carries_room_hooks_and_auth_but_never_the_token`、`the_bound_port_is_read_from_the_banner`。トークンの無い接続が拒まれることは未。
+- **R-2**・**R-3** — `mcp-config` の `server_line_carries_room_hooks_and_auth_but_never_the_token`、`the_bound_port_is_read_from_the_banner`。`src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（トークンの無い接続の拒否）。
 - **R-4** — `mcp-config` の `requests_carry_the_character_every_time`、`hooks_list_must_show_the_style_hook_off_and_no_other_style_handler_on`。`sidecar/test/codex-style.test.mjs`「body mode returns the loader」。
 - **R-5** — `mcp-config` の `the_room_text_follows_the_character_and_never_changes_it`、`file_seats_keep_common_character_and_room_on_start_and_resume`、`characterless_seat_keeps_the_effective_instructions`。`sidecar/test/codex-delivery-native.test.mjs`「native common instructions reach file-mode start and resume without a model (#303)」。
-- **R-6** — 未。
+- **R-6** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（会話 id の記録、developer の印、hook と server 環境）。
 - **R-7** — `mcp-config` の `options_with_no_place_are_refused_not_dropped`、`yolo_effort_and_model_reach_the_thread_and_flags_beat_config`、`terminal_options_stay_on_the_terminal_and_inline_is_kept`。
 - **R-8** — `mcp-config` の `answers_are_checked_against_what_was_asked`。
-- **R-9** — 未。
-- **R-10** — 未。
+- **R-9** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（端末終了）、`abandoned_launch_removes_its_thread_before_stopping_the_native_server`（失敗時の後始末）、`windows_job_stops_the_server_when_its_app_process_exits`（Windows の job object）。
+- **R-10** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（行の生成）。`tests/account-dialog.browser.test.mjs`「app-server preview displays the mode and both placeholder command lines」。
 
 ## 実現
 

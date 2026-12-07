@@ -51,16 +51,16 @@ Codex CLI の席が利用上限で止まったとき、止まったことを部�
 ## 確認方法
 
 - **R-1** — `mcp-config` の `a_turn_end_is_read_off_task_complete`、`the_last_turn_end_and_reset_are_kept_for_the_limit`。
-- **R-2** — `mcp-config` の `the_reset_is_the_fullest_windows`、`the_notices_name_the_seat_and_the_reset_and_hold_nothing`。部屋への一通と端末へ打たないことは未。
-- **R-3** — 未。
+- **R-2** — `mcp-config` の `the_reset_is_the_fullest_windows`、`the_notices_name_the_seat_and_the_reset_and_hold_nothing`。`src-tauri` の `stopped_seat_receives_room_input_and_resumes_after_one_public_notice`。
+- **R-3** — `src-tauri` の `stopped_seat_receives_room_input_and_resumes_after_one_public_notice`（制限中の端末への入力）。実アカウントで利用上限に達したターンの結果は未（CI に実アカウントの利用上限を用意しない）。
 - **R-4** — `mcp-config` の `only_ordinary_usage_allowed_true_is_a_recovery`、`no_or_no_answer_backs_off_and_stays_limited`、`a_free_seat_is_never_due`。
-- **R-5** — `mcp-config` の `the_requests_are_one_json_object_per_line`。プロセスの起動と 20 秒の打ち切りは未。
+- **R-5** — `mcp-config` の `the_requests_are_one_json_object_per_line`。`src-tauri` の `short_lived_stdio_query_inherits_seat_environment_and_times_out_silent_server`。
 - **R-6** — `mcp-config` の `the_first_question_is_a_little_after_the_reset`、`the_question_at_the_stop_only_refines_the_reset`、`no_or_no_answer_backs_off_and_stays_limited`。
 - **R-7** — `mcp-config` の `a_turn_that_worked_brings_the_question_forward_but_is_not_a_recovery`。
-- **R-8** — `mcp-config` の `the_answer_carries_the_two_windows`。パネルと `my_usage` への反映は未。
-- **R-9** — `mcp-config` の `a_confirmed_recovery_frees_the_seat_once`、`the_notices_name_the_seat_and_the_reset_and_hold_nothing`。端末へ打つことと錠の順序は未。
-- **R-10** — `mcp-config` の `the_resume_is_answered_by_a_turn_or_by_the_limit_or_counts_as_another_cause`、`the_typed_resume_is_awaited_until_a_turn_or_a_stop_answers_it`。戻った知らせは未。
-- **R-11** — `mcp-config` の `the_marks_outlive_a_restart_and_go_at_the_resume`。トピックと一緒に消えることは未（`topic-index` のテストは CI で走らない）。
+- **R-8** — `mcp-config` の `the_answer_carries_the_two_windows`。`src-tauri` の `stopped_seat_receives_room_input_and_resumes_after_one_public_notice`、`changing_the_auth_timestamp_refreshes_panel_and_my_usage_without_stopping_a_running_seat`。
+- **R-9** — `mcp-config` の `a_confirmed_recovery_frees_the_seat_once`、`the_notices_name_the_seat_and_the_reset_and_hold_nothing`。`src-tauri` の `stopped_seat_receives_room_input_and_resumes_after_one_public_notice`。
+- **R-10** — `mcp-config` の `the_resume_is_answered_by_a_turn_or_by_the_limit_or_counts_as_another_cause`、`the_typed_resume_is_awaited_until_a_turn_or_a_stop_answers_it`。`src-tauri` の `completed_turn_announces_return_once_across_launches`。
+- **R-11** — `mcp-config` の `the_marks_outlive_a_restart_and_go_at_the_resume`。`topic-index` の `deleting_a_topic_takes_its_mailboxes_and_only_its_own`。
 - **R-12** — `mcp-config` の `a_resumed_seat_is_stopped_and_asks_at_once`。
 - **R-13** — `mcp-config` の `the_resume_log_line_has_the_claude_shape_under_its_own_tag`。
 

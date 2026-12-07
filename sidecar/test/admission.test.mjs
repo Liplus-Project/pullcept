@@ -125,9 +125,15 @@ test('real MCP parent admitted before initialize, child empty, same sidecar reco
   const parent = await sidecar(t, launcher.port, launcher.launch);
   assert.match(parent.initialized.result.instructions, /Pullcept room/);
   assert.equal((await parent.rpc('tools/list')).result.tools.length, 10);
-  await until(() => launcher.connections.length === 1);
-  const instance = launcher.connections[0].headers['x-pullcept-instance'];
+  await until(() => launcher.connections[0]?.hello);
+  const {headers, hello} = launcher.connections[0];
+  const instance = headers['x-pullcept-instance'];
   assert.equal(instance, launcher.requests[0].instance_id);
+  assert.equal(headers['x-pullcept-launch'], launcher.requests[0].launch_id);
+  assert.equal(headers['x-pullcept-account'], launcher.requests[0].account_id);
+  assert.equal(headers['x-pullcept-room'], launcher.requests[0].room_id);
+  assert.equal(hello.account_id, headers['x-pullcept-account']);
+  assert.equal(hello.room, headers['x-pullcept-room']);
   assert.equal(launcher.requests.length, 3);
   const child = await sidecar(t, launcher.port, launcher.launch);
   assert.equal(child.initialized.result.instructions, undefined);

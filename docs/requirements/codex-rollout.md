@@ -50,20 +50,20 @@
 
 ## 確認方法
 
-- **R-1** — 未。
+- **R-1** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`、`hook_launches_use_new_admission_ids_and_claude_clears_inherited_admission`（両方式の rollout を `session-stats` で受け取る）。
 - **R-2** — `mcp-config` の `reads_all_five_from_the_observed_lines`、`each_reset_goes_with_its_own_window`。
 - **R-3** — `mcp-config` の `windows_are_told_apart_by_length_and_bucket`、`model_provenance_survives_partial_limits_and_tracks_missing_snapshot_fields`、`context_receipt_tracks_info_without_rate_limits_once`。
 - **R-4** — `mcp-config` の `context_matches_codex_status`。
 - **R-5** — `mcp-config` の `unreadable_lines_change_nothing_and_never_panic`、`a_field_that_cannot_be_read_is_absent_not_zero`。
 - **R-6** — `mcp-config` の `reads_only_what_was_appended_after_the_offset`、`a_line_is_read_only_once_its_newline_arrives`、`an_oversized_line_is_skipped_and_the_next_is_read`、`a_missing_file_is_an_error_to_retry_not_a_panic`。
-- **R-7** — 未。
-- **R-8** — 未。
+- **R-7** — `src-tauri` の `resumed_watch_skips_old_values_and_reads_a_continuation_from_byte_zero`。
+- **R-8** — `src-tauri` の `missing_rollout_retries_each_round_then_slows_until_the_file_appears`、`hook_launches_use_new_admission_ids_and_claude_clears_inherited_admission`（id とファイルの遅着）、`app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`。
 - **R-9** — `mcp-config` の `a_rollout_gone_on_in_another_file_is_found_there`。
 - **R-10** — `mcp-config` の `a_rollout_gone_on_in_another_file_is_read_there_from_its_start`。
-- **R-11** — 送り直しは未。受け取る画面の側は `sidecar/test/claude-limit-ui.test.mjs`「reloaded views accept the current PTY snapshot and reject delayed old-launch stats」。
-- **R-12** — 未。
+- **R-11** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（変化が無い回にも同じ値を送る）。`sidecar/test/claude-limit-ui.test.mjs`「reloaded views accept the current PTY snapshot and reject delayed old-launch stats」。
+- **R-12** — `src-tauri` の `codex_home_follows_the_seat_environment_and_resolves_relative_paths`、`app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`。
 - **R-13** — `mcp-config` の `login_is_the_email_else_the_kind_of_login`。
-- **R-14** — 未。
+- **R-14** — `src-tauri` の `changing_the_auth_timestamp_refreshes_panel_and_my_usage_without_stopping_a_running_seat`、`stopped_seat_receives_room_input_and_resumes_after_one_public_notice`。
 
 ## 実現
 

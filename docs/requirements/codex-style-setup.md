@@ -38,7 +38,7 @@ Codex のキャラクターの読み込み役（Li+ の loader と専用の Sess
 - **R-6** — `sidecar/test/codex-style.test.mjs`「seat off suppresses only style keys without executing a broken loader; on never silently drops style」。
 - **R-7** — `mcp-config` の `explicit_shared_off_and_implicit_folder_default_are_not_rewritten`、`existing_liplus_hooks_and_config_are_preserved_byte_for_byte`。
 - **R-8** — `mcp-config` の `rejects_foreign_and_invalid_files_without_changing_any_bytes`、`late_write_failure_restores_config_and_removes_new_helper`。
-- **R-9** — 未。
+- **R-9** — `src-tauri` の `style_setup_refuses_a_different_effective_directory_before_writing`。
 
 ## 実現
 

@@ -106,6 +106,9 @@ jobs:
       - name: Install pinned native Codex fixture
         run: npm install --prefix .artifacts/native-cli --no-save --no-audit --no-fund @openai/codex@0.162.1
 
+      - name: Test the native Codex seat requirements
+        run: node scripts/test-tauri-codex.mjs
+
       - name: Test shared native threads and real remote TUI without model calls
         run: node scripts/test-codex-shared.mjs
 
