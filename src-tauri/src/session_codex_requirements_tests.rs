@@ -213,7 +213,13 @@ fn hook_launches_use_new_admission_ids_and_claude_clears_inherited_admission() {
     let app = app.handle();
     let room = app.state::<RoomState>().inner().clone();
     let topic = room.topic().topic_id;
-    tauri::async_runtime::block_on(crate::room::start(app.clone(), room)).unwrap();
+    tauri::async_runtime::block_on(crate::room::start(app.clone(), room.clone())).unwrap();
+    let (events, stats) = std::sync::mpsc::channel();
+    app.listen("session-stats", move |event| {
+        if let Ok(value) = serde_json::from_str::<Value>(event.payload()) {
+            let _ = events.send(value);
+        }
+    });
     let command = scratch.path().join("fixture.cmd");
     fs::write(&command, "@node \"%~dp0launch.cjs\" %*\r\n").unwrap();
     let probe = scratch.path().join("launch.cjs");
@@ -237,7 +243,7 @@ if (process.argv.includes('--version')) {
   });
 } else {
   const {PULLCEPT_LAUNCH_ID, PULLCEPT_ROOM_ADMISSION, PULLCEPT_NATIVE_URL} = process.env;
-  fs.writeFileSync('launch-env.json', JSON.stringify({PULLCEPT_LAUNCH_ID, PULLCEPT_ROOM_ADMISSION, PULLCEPT_NATIVE_URL}));
+  fs.writeFileSync('launch-env.json', JSON.stringify({PULLCEPT_LAUNCH_ID, PULLCEPT_ROOM_ADMISSION, PULLCEPT_NATIVE_URL, args: process.argv.slice(2)}));
   setTimeout(() => {}, 30000);
 }
 "#).unwrap();
@@ -272,11 +278,10 @@ if (process.argv.includes('--version')) {
         let env: Value = wait_for("the terminal launch environment", || {
             serde_json::from_slice(&fs::read(&recorded).ok()?).ok()
         });
-        app.state::<PtyState>().kill_exact(&started.pty_id).unwrap();
         (started, env)
     };
     let mut ids = Vec::new();
-    for _ in 0..2 {
+    for index in 0..2 {
         let (started, env) = start_fixture("hook", "codex_cli");
         let id = env["PULLCEPT_LAUNCH_ID"].as_str().unwrap();
         assert_eq!(uuid::Uuid::parse_str(id).unwrap().get_version_num(), 4);
@@ -286,7 +291,42 @@ if (process.argv.includes('--version')) {
             .as_str()
             .unwrap()
             .ends_with(mcp_config::codex::NATIVE_PATH));
+        assert!(env["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|arg| !arg.as_str().unwrap().contains("statusLine")));
+        if index == 0 {
+            let seats = app.state::<RoomSeats>();
+            assert_eq!(
+                seats.native_id_of(&topic, "hook", &started.pty_id),
+                Some(None)
+            );
+            let received = |model: Option<&str>| {
+                stats.try_iter().find(|event| {
+                    event["pty_id"] == started.pty_id && event["model"].as_str() == model
+                })
+            };
+            wait_for("stats before the native id exists", || received(None));
+            let thread = uuid::Uuid::new_v4().to_string();
+            let body = json!({"hook_event_name":"SessionStart", "room_id":topic,
+                "account_id":"hook", "launch_id":id, "session_id":thread});
+            assert!(seats.capture_native(app, &app.state(), &room, body.to_string().as_bytes()));
+            wait_for("stats while waiting for the rollout", || received(None));
+            let day = scratch.path().join("hook/home/sessions/2026/01/01");
+            fs::create_dir_all(&day).unwrap();
+            let line = json!({"type":"turn_context", "payload":{"model":"late-hook-rollout"}});
+            fs::write(
+                day.join(format!("rollout-2026-01-01T00-00-00-{thread}.jsonl")),
+                format!("{line}\n"),
+            )
+            .unwrap();
+            wait_for("stats from the rollout after it appears", || {
+                received(Some("late-hook-rollout"))
+            });
+        }
         ids.push(id.to_owned());
+        app.state::<PtyState>().kill_exact(&started.pty_id).unwrap();
     }
     assert_ne!(ids[0], ids[1]);
     let inherited = [
@@ -303,6 +343,7 @@ if (process.argv.includes('--version')) {
     assert!(started.launch_id.is_none());
     assert_eq!(claude["PULLCEPT_LAUNCH_ID"], "");
     assert_eq!(claude["PULLCEPT_ROOM_ADMISSION"], "0");
+    app.state::<PtyState>().kill_exact(&started.pty_id).unwrap();
 }
 
 #[test]
