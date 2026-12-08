@@ -2,6 +2,7 @@
 
 > この文書の先頭から「[実装済み](#実装済み)」の手前までの変更記録が述べる挙動は、機能ごとの要求仕様のページが持つ。以下の本文は経緯の記録としてそのまま残す。食い違うときは要求仕様のページが正である。検証範囲と未確認の記述は記録であり、要求には移していない。
 >
+> - 要求仕様: [ハートビート](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/heartbeat.md)
 > - 要求仕様: [部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md)
 > - 要求仕様: [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)
 > - 要求仕様: [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md)
@@ -19,6 +20,14 @@
 > - 要求仕様: [部屋の道具の名を起動時に渡す](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-tool-prompt.md)
 > - 要求仕様: [キャラクターの本文の編集](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/character-file.md)
 > - 要求仕様: [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md)（インストーラーに同梱するライセンス表記）
+
+## 手の空いている席へのハートビート（#683、2026-12-08）
+
+アカウントの窓の「起動」に「ハートビート」のオン／オフ・間隔（既定 30 分）・始める時刻（既定 07:00）を足した（`Claude Code` と `Codex CLI` だけに出る。既定は切）。入れた席には、手が空いているときだけ、間隔ごとに指示の無い非公開の入力が届く。アプリのタイマーは一つで、席ごとに次の時刻を持ち、最初の時刻を席ごとに 0〜5 分ずらす。作業中・利用上限中・始める時刻より前の分は飛ばし、あとからまとめない。受け渡しは #684／#686 の非公開の経路で、部屋には出ない。hook 方式の Codex の席には渡さない（「[ハートビート](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/heartbeat.md)」）。
+
+**確かめた範囲:** `mcp-config` の `heartbeat::tests` が、間隔ごとに一度、作業中・開始時刻前は飛ばしてまとめないこと、切った・設定を変えた席の数え直し、席ごとのずらしを確かめる。`codex::prompt_turn` のテストが、会話の待機中と非公開の入力の空きの両方を要ることを確かめる。`account_config` のテストと `sidecar/test/frontend-lifecycle.test.mjs` が、欄の無いアカウントの既定と保存の往復を確かめる。`src-tauri` のコンパイルは通っている。
+
+**未確認（実機では確かめていない）:** 入れた席に約 30 分おきに届き、部屋のログにも会話面にも出ないこと。作業中・利用上限中の席に届かず、あとからまとめても届かないこと（`logs/heartbeat.log` で見る）。
 
 ## 部屋のログを SQLite にする（#687、2026-12-08）
 

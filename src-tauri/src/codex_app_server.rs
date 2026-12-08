@@ -175,6 +175,15 @@ pub fn prompt_free(app: &AppHandle, pty_id: &str) -> Option<bool> {
     (!line.failed()).then(|| line.free())
 }
 
+/// `Some(true)` when no private prompt is in flight and the seat's thread was
+/// idle at the observer's last read (#683); `None` when the seat has no line
+/// or it failed.
+pub fn prompt_ready(app: &AppHandle, pty_id: &str) -> Option<bool> {
+    let line = prompt_line(app, pty_id)?;
+    let line = line.lock();
+    (!line.failed()).then(|| line.ready())
+}
+
 fn prompt_line(app: &AppHandle, pty_id: &str) -> Option<Arc<Mutex<PromptTurns>>> {
     app.state::<CodexServers>().servers.lock().get(pty_id)?.prompts.clone()
 }

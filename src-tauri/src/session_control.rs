@@ -420,7 +420,7 @@ async fn replay_restart_intake(app: &AppHandle, request: &Request, pty: &str) ->
 /// Type a private prompt into a Claude Code seat's terminal, or start it as a
 /// turn on an app-server Codex seat's thread (#686). False = not delivered;
 /// the caller leaves what remains in room history.
-fn deliver_private(app: &AppHandle, pty: &str, item: mcp_config::prompt_hold::Item) -> bool {
+pub(crate) fn deliver_private(app: &AppHandle, pty: &str, item: mcp_config::prompt_hold::Item) -> bool {
     if crate::codex_app_server::takes_prompt_turns(app, pty) {
         return crate::codex_app_server::offer_prompt(app, pty, item.text);
     }

@@ -237,6 +237,13 @@ export interface Account {
    *  usage limit lifts (#475). Absent: on, as before the switch. Read only for
    *  Claude Code and Codex CLI. */
   resume_notice?: boolean;
+  /** Whether this account's seat is handed the heartbeat (#683): a silent
+   *  turn every `heartbeat_minutes` from `heartbeat_start` local time while
+   *  the seat is free. Absent: off, 30 minutes, 07:00. Read only for Claude
+   *  Code and app-server Codex CLI seats. */
+  heartbeat?: boolean;
+  heartbeat_minutes?: number;
+  heartbeat_start?: string;
 }
 
 export interface EnvVar {

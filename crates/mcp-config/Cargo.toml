@@ -16,7 +16,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 base64 = "0.22"
-chrono = { version = "0.4", default-features = false, features = ["std"] }
+# `clock` reads the local time of day the heartbeat starts from (#683).
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 toml_edit = "0.20.2"
 
 [dev-dependencies]
