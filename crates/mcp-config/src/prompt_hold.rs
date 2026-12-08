@@ -33,7 +33,7 @@
 //! next one (a second call waiting on its own permission), and the request of
 //! that one is heard before its prompt is drawn.
 use std::collections::VecDeque;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How long after a wait's end the hand-over begins, if no wait has begun
 /// again by then.
@@ -55,6 +55,62 @@ pub struct Item {
 impl Item {
     fn for_relaunch(self) -> Option<Self> {
         (!self.launch_bound).then_some(self)
+    }
+}
+
+/// Pending PTY delivery during an explicit restart. Once full, leave the
+/// remainder in room history instead of skipping ahead to a later post.
+#[derive(Default)]
+pub struct RestartIntake {
+    items: VecDeque<Item>,
+    admitted: usize,
+    bytes: usize,
+    full: bool,
+}
+
+impl RestartIntake {
+    pub fn push(&mut self, item: Item) {
+        const MAX_ITEMS: usize = 64;
+        const MAX_BYTES: usize = 256 * 1024;
+        let next = self.bytes.saturating_add(item.text.len()).saturating_add(item.message_id.len());
+        if self.full || self.admitted == MAX_ITEMS || next > MAX_BYTES {
+            self.full = true;
+            return;
+        }
+        self.items.push_back(item);
+        self.admitted += 1;
+        self.bytes = next;
+    }
+
+    pub fn next(&mut self) -> Option<Item> {
+        self.items.pop_front()
+    }
+}
+
+/// Receipt of a room label and the main turn ending. The caller also checks
+/// the launch and that its hooks report no work before releasing the next post.
+#[derive(Default)]
+pub struct TurnReceipt {
+    submitted: Option<String>,
+    stopped: Option<(String, Instant)>,
+}
+
+impl TurnReceipt {
+    pub fn submit(&mut self, message_id: Option<String>) {
+        self.submitted = message_id;
+        self.stopped = None;
+    }
+
+    pub fn stop(&mut self, at: Instant) {
+        if let Some(id) = self.submitted.take() {
+            self.stopped = Some((id, at));
+        }
+    }
+
+    pub fn can_follow(&self, message_id: &str, now: Instant) -> bool {
+        self.stopped.as_ref().is_some_and(|(id, at)| {
+            id == message_id && now.saturating_duration_since(*at) >= RELEASE_GRACE
+        })
     }
 }
 
@@ -177,6 +233,40 @@ pub fn deliver(item: Item, type_in: impl FnOnce(&str) -> bool) -> Result<(), Ite
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_intake_keeps_floor_order_and_leaves_overflow_in_history() {
+        let mut intake = RestartIntake::default();
+        for i in 0..70 {
+            intake.push(post(&i.to_string()));
+        }
+        let ids: Vec<_> = std::iter::from_fn(|| intake.next()).map(|item| item.message_id).collect();
+        assert_eq!(ids, (0..64).map(|i| i.to_string()).collect::<Vec<_>>());
+
+        let mut intake = RestartIntake::default();
+        intake.push(post("first"));
+        intake.push(Item { text: "x".repeat(256 * 1024), ..post("large") });
+        intake.push(post("later"));
+        assert_eq!(intake.next(), Some(post("first")));
+        assert_eq!(intake.next(), None);
+    }
+
+    #[test]
+    fn replay_requires_the_matching_submit_stop_and_grace() {
+        let mut receipt = TurnReceipt::default();
+        let now = Instant::now();
+        receipt.stop(now);
+        assert!(!receipt.can_follow("first", now + RELEASE_GRACE));
+        receipt.submit(Some("first".into()));
+        assert!(!receipt.can_follow("first", now + RELEASE_GRACE));
+        receipt.stop(now);
+        assert!(!receipt.can_follow("first", now));
+        assert!(!receipt.can_follow("other", now + RELEASE_GRACE));
+        assert!(receipt.can_follow("first", now + RELEASE_GRACE));
+        receipt.submit(None);
+        receipt.stop(now);
+        assert!(!receipt.can_follow("first", now + RELEASE_GRACE));
+    }
 
     fn post(id: &str) -> Item {
         Item {

@@ -5,13 +5,17 @@ use crate::{
     room::{self, RoomState},
     session::{self, LaunchPolicy, RoomSeats},
 };
-use mcp_config::session_control::{Book, Connection, Mode, Operation, Request};
+use mcp_config::session_control::{
+    startup_delivery, Action, Book, Connection, Mode, Operation, Request, StartupDelivery,
+    StartupWelcomes,
+};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -24,6 +28,7 @@ struct Journal {
 pub struct SessionControl {
     journal: Mutex<Journal>,
     connections: Mutex<BTreeMap<String, Connection>>,
+    startup_welcomes: Mutex<StartupWelcomes>,
     closing: AtomicBool,
 }
 
@@ -124,6 +129,38 @@ impl SessionControl {
             .lock()
             .values()
             .any(|c| c.topic == topic && c.account == account && self.matches(app, c, pty))
+    }
+
+    pub(crate) fn seat_activated(
+        &self,
+        app: &AppHandle,
+        topic: &str,
+        account: &str,
+        pty: &str,
+        eligible_for_welcome: bool,
+    ) {
+        if !self.startup_welcomes.lock().reserve(account, eligible_for_welcome) {
+            return;
+        }
+        let (app, topic, account, pty) = (
+            app.clone(), topic.to_string(), account.to_string(), pty.to_string(),
+        );
+        tauri::async_runtime::spawn(async move {
+            if !await_claude_startup(&app, &topic, &account, &pty).await {
+                return;
+            }
+            let Some(at) = terminal_input::at(&room::now_iso()) else { return };
+            let message_id = uuid::Uuid::new_v4().to_string();
+            let text = terminal_input::private_app_prompt(
+                room::APP_SPEAKER,
+                &message_id,
+                &at,
+                "部屋に参加できました。部屋のみんなに、ひとこと挨拶してください。",
+            );
+            crate::hook_activity::type_or_keep(&app, &pty, mcp_config::prompt_hold::Item {
+                message_id, text, launch_bound: true,
+            });
+        });
     }
     /// Also checked by the socket's launch admission before dispatch. This check
     /// excludes unaffiliated clients and sockets from a seat that already ended.
@@ -272,31 +309,29 @@ impl SessionControl {
         let Some(op) = self.journal.lock().book.operations.get(id).cloned() else {
             return;
         };
-        let target = config::read_config(app)
-            .ok()
-            .and_then(|c| {
-                c.accounts
-                    .into_iter()
-                    .find(|a| a.id == op.request.account_id)
-                    .map(|a| a.address_name().to_string())
-            })
-            .unwrap_or_else(|| "不明なアカウント".into());
+        let account = config::read_config(app).ok().and_then(|config| {
+            config.accounts.into_iter().find(|a| a.id == op.request.account_id)
+        });
+        let target = account.as_ref().map_or("不明なアカウント", |a| a.address_name());
         let content = mcp_config::session_control::notice_text(
             &op.requester_name,
-            &target,
+            target,
             op.requester_account == op.request.account_id,
             op.request.action,
             &op.status,
             op.error.as_deref(),
             id,
         );
-        room::post_app_notice(
-            app,
-            &app.state::<RoomState>(),
-            &op.requester_topic,
-            &content,
-            None,
-        );
+        let room = app.state::<RoomState>();
+        let pending = room.restart_pending(&op.request);
+        let replacement = op.new_pty_id.as_ref().filter(|_| pending && op.status == "process_started");
+        if pending && replacement.is_none() {
+            room.cancel_restart(&op.request);
+        }
+        room::post_app_notice(app, &room, &op.requester_topic, &content, None);
+        if let Some(pty) = replacement {
+            defer_restart_intake(app.clone(), op.request.clone(), pty.clone());
+        }
         let _ = app.emit("session-operation", self.operation_value(app, &op));
     }
     fn execute(&self, app: &AppHandle, id: &str) {
@@ -334,6 +369,61 @@ impl SessionControl {
             return Err("Target account is not a launchable session".into());
         }
         mcp_config::session_control::execute(request, &mut AppDriver { app, account })
+    }
+}
+
+/// Submit the restart FIFO one turn at a time through the normal input gates.
+/// Missing acknowledgments and launch changes leave the remainder in history.
+fn defer_restart_intake(app: AppHandle, request: Request, pty: String) {
+    tauri::async_runtime::spawn(async move {
+        if await_claude_startup(&app, &request.topic_id, &request.account_id, &pty).await
+            && replay_restart_intake(&app, &request, &pty).await
+        {
+            return;
+        }
+        app.state::<RoomState>().cancel_restart(&request);
+    });
+}
+
+async fn replay_restart_intake(app: &AppHandle, request: &Request, pty: &str) -> bool {
+    let room = app.state::<RoomState>();
+    let hooks = app.state::<crate::hook_activity::HookSeats>();
+    let control = app.state::<SessionControl>();
+    let topic = &request.topic_id;
+    let account = &request.account_id;
+    let begin = Instant::now();
+    let mut previous = None::<String>;
+    while begin.elapsed() < Duration::from_secs(60) && !control.is_closing() {
+        if !room.restart_pending(request) || !control.room_connected(app, topic, account, pty) {
+            return false;
+        }
+        if previous.as_deref().is_some_and(|id| !hooks.can_follow_message(topic, account, pty, id)) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            continue;
+        }
+        let Some(item) = room.next_restart_post(request) else { return true };
+        previous = Some(item.message_id.clone());
+        if !crate::hook_activity::type_or_keep(app, pty, item) {
+            return false;
+        }
+    }
+    false
+}
+
+async fn await_claude_startup(app: &AppHandle, topic: &str, account: &str, pty: &str) -> bool {
+    let queued_at = Instant::now();
+    let control = app.state::<SessionControl>();
+    loop {
+        let current = !control.is_closing()
+            && app.state::<RoomSeats>().running_pty(topic, account).as_deref() == Some(pty)
+            && app.state::<PtyState>().is_running(pty);
+        let statusline = app.state::<crate::claude_limit::ClaudeLimits>()
+            .first_statusline(topic, account, pty);
+        match startup_delivery(current, queued_at.elapsed(), statusline.map(|at| at.elapsed())) {
+            StartupDelivery::HistoryOnly => return false,
+            StartupDelivery::Submit if control.room_connected(app, topic, account, pty) => return true,
+            _ => tokio::time::sleep(Duration::from_millis(100)).await,
+        }
     }
 }
 
@@ -390,6 +480,9 @@ impl mcp_config::session_control::Driver for AppDriver<'_> {
             .expected_pty_id
             .as_deref()
             .ok_or("Expected PTY required")?;
+        if request.action == Action::Restart && self.account.kind == AccountKind::ClaudeCode {
+            self.app.state::<RoomState>().begin_restart(request, id, &self.account);
+        }
         self.app.state::<PtyState>().kill_exact(id)?;
         crate::codex_app_server::stop_one(self.app, id);
         Ok(())

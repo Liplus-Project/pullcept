@@ -7,7 +7,11 @@
 use crate::room::{RoomState, SessionStats};
 use mcp_config::{claude_limit as policy, claude_notice as notice, claude_resume as resume};
 use parking_lot::Mutex;
-use std::{collections::HashMap, path::PathBuf, time::Duration};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 use tauri::{AppHandle, Manager};
 
 type Key = (String, String);
@@ -40,6 +44,9 @@ struct Entry {
     child: resume::Child,
     floor: i64,
     stats: SessionStats,
+    /// Capture the launch's first status line even if it arrives before the
+    /// PTY is bound. A status line reports startup, not input readiness.
+    first_statusline: Option<Instant>,
     /// Where this seat's login is kept, and its last reading keyed on the
     /// file's modified time, so a status line does not reread it (#495).
     login_file: Option<PathBuf>,
@@ -167,6 +174,7 @@ impl ClaudeLimits {
                 child: Default::default(),
                 floor,
                 stats,
+                first_statusline: None,
                 login_file,
                 login: None,
             },
@@ -206,6 +214,9 @@ impl ClaudeLimits {
         };
         if !policy::reporter_matches(&e.parent, &e.nonce, nonce, body) {
             return false;
+        }
+        if stats.is_some() && e.first_statusline.is_none() {
+            e.first_statusline = Some(Instant::now());
         }
         if !e.current(app, topic, account) {
             return false;
@@ -452,6 +463,15 @@ impl ClaudeLimits {
             e.stats.pty_id = Some(pty.into());
             e.stats.clone().emit(app);
         }
+    }
+
+    pub fn first_statusline(&self, topic: &str, account: &str, pty: &str) -> Option<Instant> {
+        let seats = self.seats.lock();
+        let entry = seats.get(&(topic.into(), account.into()))?;
+        if entry.pty.as_deref() != Some(pty) {
+            return None;
+        }
+        entry.first_statusline
     }
 }
 

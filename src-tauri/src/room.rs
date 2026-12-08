@@ -351,6 +351,7 @@ struct Room {
     /// have its floor pulled out from under it, and a post it composed against
     /// what it had seen would be judged against nothing.
     floor: Floor,
+    restarting: BTreeMap<String, RestartingSeat>,
     /// Which topic this room is: where a post said in it is written down, and
     /// what a pull from it reads back.
     ///
@@ -361,11 +362,20 @@ struct Room {
     topic: TopicRef,
 }
 
+struct RestartingSeat {
+    operation_id: String,
+    old_pty: String,
+    nickname: String,
+    full_name: String,
+    intake: mcp_config::prompt_hold::RestartIntake,
+}
+
 impl Room {
     fn new(topic: TopicRef) -> Self {
         Room {
             participants: BTreeMap::new(),
             floor: Floor::new(),
+            restarting: BTreeMap::new(),
             topic,
         }
     }
@@ -457,6 +467,58 @@ pub struct RoomState {
 pub const APP_SPEAKER: &str = room_floor::APP_NOTICE_SPEAKER;
 
 impl RoomState {
+    pub(crate) fn begin_restart(&self, request: &mcp_config::session_control::Request, pty: &str, account: &config::Account) {
+        if let Some(room) = self.inner.lock().rooms.get_mut(&request.topic_id) {
+            room.restarting.insert(account.id.clone(), RestartingSeat {
+                operation_id: request.operation_id.clone(),
+                old_pty: pty.to_string(),
+                nickname: account.address_name().to_string(),
+                full_name: account.name.clone(),
+                intake: Default::default(),
+            });
+        }
+    }
+
+    pub(crate) fn restart_pending(&self, request: &mcp_config::session_control::Request) -> bool {
+        self.inner.lock().rooms.get(&request.topic_id)
+            .and_then(|room| room.restarting.get(&request.account_id))
+            .is_some_and(|seat| seat.operation_id == request.operation_id)
+    }
+
+    fn restart_holding_account(&self, room_id: &str, account: &str) -> bool {
+        self.inner.lock().rooms.get(room_id)
+            .is_some_and(|room| room.restarting.contains_key(account))
+    }
+
+    pub(crate) fn cancel_restart(&self, request: &mcp_config::session_control::Request) {
+        let mut inner = self.inner.lock();
+        let Some(room) = inner.rooms.get_mut(&request.topic_id) else { return };
+        let account = &request.account_id;
+        if room.restarting.get(account).is_some_and(|seat| seat.operation_id == request.operation_id) {
+            room.restarting.remove(account);
+        }
+    }
+
+    /// Keep taking posts in floor order until none remain. Emptying and
+    /// removing the intake are atomic with admission of the next room post.
+    pub(crate) fn next_restart_post(
+        &self,
+        request: &mcp_config::session_control::Request,
+    ) -> Option<mcp_config::prompt_hold::Item> {
+        let mut inner = self.inner.lock();
+        let room = inner.rooms.get_mut(&request.topic_id)?;
+        let account = &request.account_id;
+        let seat = room.restarting.get_mut(account)?;
+        if seat.operation_id != request.operation_id {
+            return None;
+        }
+        let item = seat.intake.next();
+        if item.is_none() {
+            room.restarting.remove(account);
+        }
+        item
+    }
+
     pub fn new() -> Self {
         let (to_participants, _) = broadcast::channel(256);
         // A new one, every launch. Nothing of the previous run is reopened by
@@ -911,7 +973,7 @@ fn deliver_except(
 
     // One acquisition, both halves. Concurrent speakers serialise here, so the
     // loser's check runs against a floor the winner has already changed.
-    let (admission, hue, logged, topic, seats, role) = {
+    let (admission, hue, logged, topic, seats, role, restarting) = {
         let mut guard = room.inner.lock();
         let Some(inner) = guard.rooms.get_mut(room_id) else {
             return Err(format!(
@@ -987,6 +1049,25 @@ fn deliver_except(
             Admission::Admitted { .. } => room_log::append(app, &topic.topic_id, &post, &role),
             Admission::Unseen(_) => Ok(false),
         };
+        let mut restarting = Vec::new();
+        if matches!(admission, Admission::Admitted { .. }) {
+            for (account, seat) in &mut inner.restarting {
+                restarting.push(account.clone());
+                if post.account.as_deref() == Some(account.as_str())
+                    || except_pty.is_some_and(|except| {
+                        seat.old_pty == except || app.state::<RoomSeats>().running_pty(room_id, account).as_deref() == Some(except)
+                    })
+                {
+                    continue;
+                }
+                let text = terminal_input::with_recipient_identity(
+                    &terminal_text(&post, &role), &post.to, &seat.nickname, &seat.full_name,
+                );
+                seat.intake.push(mcp_config::prompt_hold::Item {
+                    message_id: post.message_id.clone(), text, launch_bound: true,
+                });
+            }
+        }
         // Who is in the room as this post is admitted, with the account each
         // declared: every post is typed into the terminals of the sessions in
         // it (#183, #195). Taken under this acquisition so the seats reached
@@ -1000,7 +1081,7 @@ fn deliver_except(
             .iter()
             .map(|(id, seat)| (id.clone(), seat.account.clone(), seat.name.clone()))
             .collect();
-        (admission, hue, logged, topic, seats, role)
+        (admission, hue, logged, topic, seats, role, restarting)
     };
 
     if let Admission::Unseen(missed) = admission {
@@ -1027,7 +1108,7 @@ fn deliver_except(
 
     // No session in the room is not an error — the room accepts what is said
     // in it; a later joiner simply missed it, and can pull it.
-    type_into_sessions(app, room_id, &seats, origin, &role, &post, except_pty);
+    type_into_sessions(app, room_id, &seats, origin, &role, &post, except_pty, &restarting);
 
     let _ = app.emit(
         "room-message",
@@ -1110,10 +1191,15 @@ fn type_into_sessions(
     role: &str,
     post: &Post,
     except_pty: Option<&str>,
+    restarting: &[String],
 ) {
     let ptys = app.state::<PtyState>();
+    let room = app.state::<RoomState>();
     let running = app.state::<RoomSeats>().seated(&ptys);
     let pty_of = |account: &str| {
+        if restarting.iter().any(|held| held == account) || room.restart_holding_account(room_id, account) {
+            return None;
+        }
         running
             .iter()
             .find(|seat| seat.topic_id == room_id && seat.account_id == account)
@@ -1130,16 +1216,7 @@ fn type_into_sessions(
     if targets.is_empty() {
         return;
     }
-    let at = terminal_input::at(&post.ts);
-    let text = terminal_input::compose_named(
-        &post.message_id,
-        &post.speaker,
-        post.full_name.as_deref(),
-        role,
-        at.as_deref(),
-        &post.to,
-        &post.content,
-    );
+    let text = terminal_text(post, role);
     for target in targets {
         if except_pty == Some(target.pty_id.as_str()) {
             continue;
@@ -1160,6 +1237,18 @@ fn type_into_sessions(
             },
         );
     }
+}
+
+fn terminal_text(post: &Post, role: &str) -> String {
+    terminal_input::compose_named(
+        &post.message_id,
+        &post.speaker,
+        post.full_name.as_deref(),
+        role,
+        terminal_input::at(&post.ts).as_deref(),
+        &post.to,
+        &post.content,
+    )
 }
 
 /// Say one notice of the app's own into one room (#294), typed into every

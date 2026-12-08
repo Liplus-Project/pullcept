@@ -1837,6 +1837,13 @@ pub(crate) fn start_session_with_policy(
                 crate::claude_limit::watch(app.clone(), topic.topic_id.clone(),
                     account.id.clone(), nonce.clone(), started.pty_id.clone());
             }
+            app.state::<crate::session_control::SessionControl>().seat_activated(
+                &app,
+                &topic.topic_id,
+                &account.id,
+                &started.pty_id,
+                matches!(policy, LaunchPolicy::Ui) && claude_nonce.is_some(),
+            );
             Ok(started)
         }
         Err(err) => {
