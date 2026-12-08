@@ -6,16 +6,18 @@
 
 ## 要求
 
-- **R-1 トピックごとの追記ファイル** — ログはトピックごとに一つの `.jsonl` に、一行一発言で追記する。置き場は `logs/main/` の下で、トピックの索引 `index.json`、各トピックの `{トピックの id}.jsonl`、トピックに属する添付・印・作業記録を同じディレクトリの下に持つ。
-- **R-2 一行の欄** — 一行は `message_id`・`speaker`・`content`・`ts` と、あるときだけの `to`（名前の並び）・`account`（話し手が名乗ったアカウントの id）・`from_app`（アプリ自身の発言のときだけ `true`）・`full_name`（元の名前）・`role`（配送時の発信元）を持つ。無い欄は鍵ごと書かない。色（`hue`）と見る側の属性（`own`）は書かない。
-- **R-3 古い行も読める** — 欄が増える前に書かれた行は、欄の無い行として読む。宛先が一つの名前の文字列で書かれた行は、一つの名前の並びとして読む。`role` の無い行の発信元は不明のままとし、今の名前やアカウントから補わない。読むためにファイルを書き換えない。
-- **R-4 床と同じ順で書く** — 発言の追記は、床の判定と同じロックの中で、判定した部屋のトピックのファイルへ行う。索引の書き込みはロックの外で行い、発言を待たせない。
+- **R-1 トピックごとの SQLite ファイル** — ログはトピックごとに一つの SQLite ファイルに、一発言一行（表 `posts` の一行）で追記する。置き場は `logs/main/` の下で、トピックの索引 `index.json`、各トピックの `{トピックの id}.sqlite`、トピックに属する添付・印・作業記録を同じディレクトリの下に持つ。JSONL へは書かない（#687）。
+- **R-2 一行の欄** — 一行は `message_id`・`speaker`・`content`・`ts` と、あるときだけの `to`（名前の並び）・`account`（話し手が名乗ったアカウントの id）・`from_app`（アプリ自身の発言のときだけ真）・`full_name`（元の名前）・`role`（配送時の発信元）を、それぞれ一つの列として持つ。無い欄は NULL（`from_app` は偽）とし、`to` は名前の並びの JSON を入れる。読み出しは発言を追記した順（床の順）で返す。色（`hue`）と見る側の属性（`own`）は書かない。
+- **R-3 古い行も読める** — R-11 で取り込む `.jsonl` のうち、欄が増える前に書かれた行は、欄の無い行として読む。宛先が一つの名前の文字列で書かれた行は、一つの名前の並びとして読む。`role` の無い行の発信元は不明のままとし、今の名前やアカウントから補わない。
+- **R-4 床と同じ順で書く** — 発言の追記は、床の判定と同じロックの中で、判定した部屋のトピックのファイルへ一つのトランザクションで行う。索引の書き込みはロックの外で行い、発言を待たせない。
 - **R-5 追記の失敗で発言は失われない** — 追記に失敗しても配送と `say_to_room` の結果は変えず、失敗を画面の状況行に出す。
-- **R-6 ファイルが実体、索引は注釈** — 索引に無い `.jsonl` は読み出しのときに拾って項目を建てる。添付・印などの下位フォルダはトピックとして拾わない。索引へ書くのは、最初の発言、セッション id の記録、名前の変更だけである。
-- **R-7 壊れた行は飛ばす** — 読めない行は飛ばし、読み全体を失敗させない。飛ばした件数は画面の状況行に出す。
+- **R-6 ファイルが実体、索引は注釈** — 索引に無いトピックのファイル（`.sqlite`）は読み出しのときに拾って項目を建てる。添付・印・退避した `.jsonl` などの下位フォルダはトピックとして拾わない。索引へ書くのは、最初の発言、セッション id の記録、名前の変更だけである。
+- **R-7 壊れた行は飛ばす** — 読めない行（取り込んだ `.jsonl` の解析できなかった行、宛先が名前の並びとして読めない行）は飛ばし、読み全体を失敗させない。飛ばした件数はそのトピックを読むたびに画面の状況行に出す。
 - **R-8 捨てない** — ログにはローテーションも上限も持たせない。トピックを削除したときだけ消える（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-9）。
 - **R-9 画面への読み出しはトピックを名指す** — 画面がログを読むときは、読むトピックを名指す。
-- **R-10 トピックの前の一本のログを一つのトピックにする** — 索引を読むたびに、トピックが無かった頃の一本のログ `logs/main.jsonl` が在れば、`logs/main/` の下へ新しい id の `.jsonl` として移してから読む。写さずに移し、行は落とさない。移したファイルは R-6 のとおり拾われて一つのトピックになる。移せなければ写してから元を消し、どちらかに失敗すれば索引の読み出しを失敗にする。
+- **R-10 トピックの前の一本のログを一つのトピックにする** — 索引を読むたびに、トピックが無かった頃の一本のログ `logs/main.jsonl` が在れば、`logs/main/` の下へ新しい id の `.jsonl` として移してから読む。写さずに移し、行は落とさない。移したファイルは R-11 のとおり取り込まれ、R-6 のとおり拾われて一つのトピックになる。移せなければ写してから元を消し、どちらかに失敗すれば索引の読み出しを失敗にする。
+- **R-11 以前の `.jsonl` を取り込んで退避する** — #687 より前に書かれたトピックの `{トピックの id}.jsonl` は、そのトピックに最初に触れたとき（索引の読み出し・追記・読み出しのどれか。起動時の一覧の読み出しで全部が取り込まれる）に、同じトピックの SQLite ファイルへ、ファイルの行の順で取り込む。取り込みはトピックへのどの書き込みよりも先に行い、後から追記した発言が古い発言より前に並ぶことは無い。行と「取り込み済み」の印は一つのトランザクションで書き、印が在れば二度は取り込まない。取り込んだ `.jsonl` は消さず、中身を変えずに `logs/main/jsonl-archive/` の下へ移す（#115「移す、捨てない」）。同じ名前が既に在れば番号を付けて並べ、上書きしない。取り込みか退避に失敗すれば、索引の読み出し・そのトピックへの追記・読み出しを失敗にする。
+- **R-12 トピックの削除で消えるもの** — トピックを削除すると、その SQLite ファイルと SQLite が横に置くファイル（`-wal`・`-shm`・`-journal`）、まだ取り込んでいない `.jsonl`、退避した `.jsonl` を消す。まだ取り込んでいない `.jsonl` を SQLite ファイルより先に消す（残せば次の読み出しで取り込まれ、トピックが戻る）。
 
 ## 適用範囲
 
@@ -33,11 +35,13 @@
 - **R-6** — 索引に無い `.jsonl` を置くと、次の読み出しで一覧に現れる。起動して何も話さずに閉じても、索引に空の項目が増えない。
 - **R-7** — 末尾が千切れたファイルは、千切れた行だけを飛ばして読め、件数が出る。
 - **R-10** — 先に `logs/main.jsonl` を置いて起動すると、元のファイルが消え、同じ行を持つトピックが一覧に一つ現れる。
+- **R-11** — `.jsonl` だけを持つトピックの在る `logs/main/` で起動すると、各トピックの `.sqlite` ができて同じ順の発言が読め、元の `.jsonl` は `jsonl-archive/` の下に同じ中身で在る。取り込みの後に印だけ残して `.jsonl` が戻っても、発言は二重にならない。`.jsonl` を持つトピックへ先に追記しても、追記した発言は古い発言の後に並ぶ。
+- **R-12** — 取り込み済みのトピック、まだ取り込んでいないトピックのどちらを削除しても、`logs/main/` に `.sqlite`・`.jsonl`・退避した `.jsonl` が残らず、次の読み出しでトピックが戻らない。
 
 ## 確認方法
 
-- **R-1** — 未。
-- **R-2** — `topic-index` の `the_account_is_read_back_when_written_and_absent_when_not`、`the_app_s_own_post_is_read_back_as_the_app_s`。
+- **R-1** — `topic-index` の `a_post_reads_back_as_it_was_appended`（`.sqlite` へ書き、JSONL を書かないこと）。二つのトピックで話す操作は未。
+- **R-2** — `topic-index` の `a_post_reads_back_as_it_was_appended`、`the_account_is_read_back_when_written_and_absent_when_not`、`the_app_s_own_post_is_read_back_as_the_app_s`。
 - **R-3** — `topic-index` の `a_single_addressee_written_before_the_list_reads_as_a_list_of_one`。
 - **R-4** — 未。
 - **R-5** — 未。
@@ -46,9 +50,11 @@
 - **R-8** — 未。
 - **R-9** — 未。
 - **R-10** — 未。
+- **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実機の `logs/main/` での取り込みは未。
+- **R-12** — `topic-index` の `deleting_takes_the_sqlite_file_and_every_old_jsonl`。
 
 ## 実現
 
-- [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 索引、行の読み方、照合、削除
-- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — 置き場、追記、画面への読み出し（`room_topic_log`）、`logs/main.jsonl` の移し入れ（`migrate_legacy`）
+- [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 索引、SQLite への追記と読み出し（`append` / `read_posts`）、`.jsonl` の取り込みと退避（`import_legacy`）、照合、削除
+- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — 置き場、追記と読み出しの入口（`append` / `topic_posts` / `room_topic_log`）、`logs/main.jsonl` の移し入れ（`migrate_legacy`）
 - [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 床の判定と同じロックの中での追記

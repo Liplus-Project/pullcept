@@ -48,7 +48,7 @@
 - **R-6** — 未。
 - **R-7** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（読み出しの往復と `request_id` による対応）。件数の上限は未。
 - **R-8** — `sidecar/test/round-trip.test.mjs`「a session seated in a topic that already holds posts is told so」、`mcp-config` の `the_unseen_history_flag_is_written_only_for_a_seat_that_has_one`、`topic-index` の `a_topic_with_posts_is_told_from_one_without_them`。
-- **R-9** — `topic-index` の `deleting_takes_the_file_and_the_entry_together`、`removing_only_the_entry_lets_the_next_read_resurrect_the_topic`、`deleting_one_topic_leaves_the_others_where_they_were`、`deleting_an_entry_whose_file_is_missing_is_not_a_failure`、`deleting_a_topic_takes_its_attachments_and_only_its_own`、`deleting_a_topic_takes_its_mailboxes_and_only_its_own`、`topic_delete_takes_only_its_work_journal`。確認ダイアログと席の停止は未。
+- **R-9** — `topic-index` の `deleting_takes_the_file_and_the_entry_together`、`removing_only_the_entry_lets_the_next_read_resurrect_the_topic`、`deleting_one_topic_leaves_the_others_where_they_were`、`deleting_an_entry_whose_file_is_missing_is_not_a_failure`、`deleting_a_topic_takes_its_attachments_and_only_its_own`、`deleting_a_topic_takes_its_mailboxes_and_only_its_own`、`topic_delete_takes_only_its_work_journal`、`deleting_takes_the_sqlite_file_and_every_old_jsonl`。確認ダイアログと席の停止は未。
 - **R-10** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`。手で付けた名前を守ることは未。
 
 ## 実現

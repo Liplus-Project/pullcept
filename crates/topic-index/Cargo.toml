@@ -17,6 +17,11 @@ edition = "2021"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# A topic's posts are one SQLite file (#687). Bundled, so the app carries the
+# SQLite it was tested with rather than whatever the machine has; no default
+# features, because the statement cache is the only one and nothing here
+# prepares the same statement twice on one connection.
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
 uuid = { version = "1", features = ["v4"] }
