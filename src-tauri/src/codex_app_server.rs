@@ -6,6 +6,7 @@
 
 use mcp_config::codex::activity::{probe_line, probe_of, Activity, Reporter};
 use mcp_config::codex::app_server as plan;
+use mcp_config::codex::prompt_turn::{self, PromptTurns};
 use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -100,6 +101,9 @@ struct Server {
     /// The relay's last connection failure was 409 "already online" (#430),
     /// read off the server's stderr; cleared by the reply that sees it end.
     relay_in_use: Arc<AtomicBool>,
+    /// Private prompts the observer starts as turns on this seat's thread
+    /// (#686). Set when the seat is adopted.
+    prompts: Option<Arc<Mutex<PromptTurns>>>,
 }
 
 impl Server {
@@ -149,6 +153,30 @@ pub fn stop_all(app: &AppHandle) {
         .collect();
     for server in drained { server.stop(); }
     for shared in app.state::<CodexServers>().shared.close() { shared.stop(); }
+}
+
+/// Whether `pty_id` is an app-server Codex seat the app can start a turn on.
+pub fn takes_prompt_turns(app: &AppHandle, pty_id: &str) -> bool {
+    prompt_line(app, pty_id).is_some_and(|line| !line.lock().failed())
+}
+
+/// Offer one private prompt to the seat on `pty_id`, started as a turn on its
+/// thread once that is idle (#686). False when the seat has no such line, the
+/// line failed, or another prompt is still in flight.
+pub fn offer_prompt(app: &AppHandle, pty_id: &str, text: String) -> bool {
+    prompt_line(app, pty_id).is_some_and(|line| line.lock().offer(text))
+}
+
+/// `Some(true)` once the last prompt offered has started and its turn ended;
+/// `None` when the seat has no line or it failed.
+pub fn prompt_free(app: &AppHandle, pty_id: &str) -> Option<bool> {
+    let line = prompt_line(app, pty_id)?;
+    let line = line.lock();
+    (!line.failed()).then(|| line.free())
+}
+
+fn prompt_line(app: &AppHandle, pty_id: &str) -> Option<Arc<Mutex<PromptTurns>>> {
+    app.state::<CodexServers>().servers.lock().get(pty_id)?.prompts.clone()
 }
 
 /// What the seat's launch is handed: the character, the hooks to turn off,
@@ -435,7 +463,7 @@ impl Started {
     /// the screen says 様子不明 rather than falling back to 待機.
     pub fn adopt(self, app: &AppHandle, pty_id: &str, topic_id: &str, account_id: &str) {
         let Started {
-            server,
+            mut server,
             mut socket,
             mut activity,
             probe: early,
@@ -444,6 +472,8 @@ impl Started {
         } = self;
         let alive = Arc::clone(&server.alive);
         let lease = server.lease.clone();
+        let prompts = Arc::new(Mutex::new(PromptTurns::default()));
+        server.prompts = Some(Arc::clone(&prompts));
         let mut seat = Seat {
             app: app.clone(),
             reporter: Reporter::new(topic_id, account_id, pty_id),
@@ -470,9 +500,20 @@ impl Started {
                     left = Some(codex_remote::detach::leave(&mut socket, &thread_id, turn_id.as_deref(), LEAVE_STEP));
                     break;
                 }
+                // Read against the state this thread has already heard, so a
+                // turn the terminal began is never stepped on (#686).
+                let idle = activity.thread_state() == mcp_config::codex::activity::ThreadState::Idle;
+                let next = prompts.lock().take(idle);
+                if let Some((id, text)) = next {
+                    let message = json!({"id": id, "method": "turn/start", "params": prompt_turn::turn_start_params(&thread_id, &text)});
+                    if socket.send(Message::text(message.to_string())).is_err() {
+                        break;
+                    }
+                }
                 match socket.read() {
                     Ok(Message::Text(text)) => {
                         if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                            prompts.lock().hear(&thread_id, &value);
                             if value["params"]["threadId"].as_str() == Some(thread_id.as_str()) {
                                 if value["method"] == "turn/started" { turn_id = value["params"]["turn"]["id"].as_str().map(str::to_owned); }
                                 if value["method"] == "turn/completed" { turn_id = None; }
@@ -497,6 +538,7 @@ impl Started {
             if let (true, Some(left)) = (shared, left) {
                 hold_log(&seat.app, &plan::left_log_line(&thread_id, turn_id.as_deref(), left.turn_ended, left.unsubscribed, &crate::room::now_iso()));
             }
+            prompts.lock().disconnect();
             activity.disconnect();
             seat.tell(&activity);
         });
@@ -542,6 +584,7 @@ pub fn start(app: &AppHandle, request: Request) -> Result<Started, String> {
         relay_in_use,
         child: Arc::new(Mutex::new(child)),
         remote: request.remote_enabled.then(|| Arc::new(remote::Control::new(&url, request.token, uuid::Uuid::new_v4().to_string()))),
+        prompts: None,
     };
     if let Some(on_spawn) = request.on_spawn { on_spawn(Arc::clone(&server.child)); }
     let socket = match connect(&url, request.token) {
@@ -597,7 +640,7 @@ fn start_shared(app: &AppHandle, request: Request) -> Result<Started, String> {
     backend.check()?;
     if let Some(on_spawn) = request.on_spawn { on_spawn(Arc::clone(&backend.child)); }
     let socket = connect(&backend.url, &backend.token)?;
-    let server = Server { child: Arc::clone(&backend.child), remote: Some(Arc::clone(&backend.remote)), relay_in_use: Arc::clone(&backend.relay_in_use), shared: Some(Arc::clone(&backend)), gateway: None, _credential: request.credential.clone(), epoch: uuid::Uuid::new_v4().to_string(), lease: None, remote_notice: request.remote_notice, alive: Arc::new(AtomicBool::new(true)) };
+    let server = Server { child: Arc::clone(&backend.child), remote: Some(Arc::clone(&backend.remote)), relay_in_use: Arc::clone(&backend.relay_in_use), shared: Some(Arc::clone(&backend)), gateway: None, _credential: request.credential.clone(), epoch: uuid::Uuid::new_v4().to_string(), lease: None, remote_notice: request.remote_notice, alive: Arc::new(AtomicBool::new(true)), prompts: None };
     let mut started = Started { server, socket, url: backend.url.clone(), thread_id: String::new(), created: false, next_id: 0, activity: Activity::new(), probe: Vec::new() };
     // A known conversation can only be cold-resumed. Loaded native resume
     // ignores new room/launch settings, even if that call reports success.

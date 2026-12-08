@@ -591,6 +591,8 @@ Claude Code の席を部屋から明示的に再起動したとき、停止直�
 
 アプリを起動してから最初に画面で起動した各 Claude Code アカウントには、その起動が部屋に認証済み接続し、同じ statusline の待機条件を満たしたときだけ、短い挨拶を一度投稿するよう端末内で依頼する。依頼にはその時点のローカル時刻を添え、人の名前や在席は仮定しない。依頼そのものは部屋には載らず、履歴照合用のメッセージ ID を持たない。再接続や席の再起動では繰り返さない。条件がそろわなければ送らない。
 
+**app-server 方式の Codex の席も、再起動の保留と最初の挨拶の対象である（#686）。** Codex には statusline にあたる準備完了の合図が無く、立ち上がり途中の TUI に打ち込んだ文字は取りこぼされる（2026-12-08、Luna の席で再起動通知だけではターンが始まらなかった）。そこで端末へは打たず、アプリが席の会話に持っている自分の app-server 接続（活動を読む observer）から、札付きの本文をそのまま利用者入力とする `turn/start` を送ってターンを始める。TUI は、スマホから始めたターンと同じく、購読している会話の `turn/started` を受けて実行中として表示する（openai/codex の `codex-rs/tui/src/chatwidget/protocol.rs` で確認。実機での表示は issue の完了条件で確かめる）。待つのは、その起動が席として採用され、部屋に認証済み接続したことだけである（最長 15 秒、1 秒の猶予は Claude Code と共通）。送るのは observer が会話を待機中と聞いている間だけで、人が端末で始めたターンの最中には送らず、終わるまで持つ。保留した発言は一件ずつ、`turn/start` の応答が名指したターンの `turn/completed` を受けてから次を渡す。`turn/start` が拒否された場合、observer の接続が切れた場合、または 60 秒で渡し終わらない場合は残りを部屋の履歴に残す。純粋な部分は `mcp_config::codex::prompt_turn` に置く。hook 方式の Codex の席は対象外で、これまでどおり端末へ打つ。
+
 wire protocol 11 は `session_list`、`session_status`（`operation_id`）、`session_control`（`operation`）を送り、`session_result`（`request_id` と `result` または `error`）を返す。操作IDは永続の重複排除、request ID は接続上の応答照合に用いる。
 
 

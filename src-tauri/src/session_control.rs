@@ -146,7 +146,7 @@ impl SessionControl {
             app.clone(), topic.to_string(), account.to_string(), pty.to_string(),
         );
         tauri::async_runtime::spawn(async move {
-            if !await_claude_startup(&app, &topic, &account, &pty).await {
+            if !await_startup(&app, &topic, &account, &pty).await {
                 return;
             }
             let Some(at) = terminal_input::at(&room::now_iso()) else { return };
@@ -157,7 +157,7 @@ impl SessionControl {
                 &at,
                 "部屋に参加できました。部屋のみんなに、ひとこと挨拶してください。",
             );
-            crate::hook_activity::type_or_keep(&app, &pty, mcp_config::prompt_hold::Item {
+            deliver_private(&app, &pty, mcp_config::prompt_hold::Item {
                 message_id, text, launch_bound: true,
             });
         });
@@ -376,7 +376,7 @@ impl SessionControl {
 /// Missing acknowledgments and launch changes leave the remainder in history.
 fn defer_restart_intake(app: AppHandle, request: Request, pty: String) {
     tauri::async_runtime::spawn(async move {
-        if await_claude_startup(&app, &request.topic_id, &request.account_id, &pty).await
+        if await_startup(&app, &request.topic_id, &request.account_id, &pty).await
             && replay_restart_intake(&app, &request, &pty).await
         {
             return;
@@ -392,34 +392,61 @@ async fn replay_restart_intake(app: &AppHandle, request: &Request, pty: &str) ->
     let topic = &request.topic_id;
     let account = &request.account_id;
     let begin = Instant::now();
+    let codex = crate::codex_app_server::takes_prompt_turns(app, pty);
     let mut previous = None::<String>;
     while begin.elapsed() < Duration::from_secs(60) && !control.is_closing() {
         if !room.restart_pending(request) || !control.room_connected(app, topic, account, pty) {
             return false;
         }
-        if previous.as_deref().is_some_and(|id| !hooks.can_follow_message(topic, account, pty, id)) {
+        let waiting = match crate::codex_app_server::prompt_free(app, pty) {
+            // A Codex seat: the turn the last post began has ended (#686).
+            Some(free) => !free,
+            None if codex => return false,
+            None => previous.as_deref().is_some_and(|id| !hooks.can_follow_message(topic, account, pty, id)),
+        };
+        if waiting {
             tokio::time::sleep(Duration::from_millis(100)).await;
             continue;
         }
         let Some(item) = room.next_restart_post(request) else { return true };
         previous = Some(item.message_id.clone());
-        if !crate::hook_activity::type_or_keep(app, pty, item) {
+        if !deliver_private(app, pty, item) {
             return false;
         }
     }
     false
 }
 
-async fn await_claude_startup(app: &AppHandle, topic: &str, account: &str, pty: &str) -> bool {
+/// Type a private prompt into a Claude Code seat's terminal, or start it as a
+/// turn on an app-server Codex seat's thread (#686). False = not delivered;
+/// the caller leaves what remains in room history.
+fn deliver_private(app: &AppHandle, pty: &str, item: mcp_config::prompt_hold::Item) -> bool {
+    if crate::codex_app_server::takes_prompt_turns(app, pty) {
+        return crate::codex_app_server::offer_prompt(app, pty, item.text);
+    }
+    crate::hook_activity::type_or_keep(app, pty, item)
+}
+
+/// A Claude Code launch is ready once its first status line is a second old.
+/// An app-server Codex seat's thread is ready from adoption, since the prompt
+/// goes to the thread and not to its TUI (#686). Both also wait for the
+/// launch's authenticated room connection.
+async fn await_startup(app: &AppHandle, topic: &str, account: &str, pty: &str) -> bool {
     let queued_at = Instant::now();
     let control = app.state::<SessionControl>();
+    let codex = crate::codex_app_server::takes_prompt_turns(app, pty);
     loop {
         let current = !control.is_closing()
             && app.state::<RoomSeats>().running_pty(topic, account).as_deref() == Some(pty)
             && app.state::<PtyState>().is_running(pty);
-        let statusline = app.state::<crate::claude_limit::ClaudeLimits>()
-            .first_statusline(topic, account, pty);
-        match startup_delivery(current, queued_at.elapsed(), statusline.map(|at| at.elapsed())) {
+        let ready_since = if codex {
+            Some(queued_at.elapsed())
+        } else {
+            app.state::<crate::claude_limit::ClaudeLimits>()
+                .first_statusline(topic, account, pty)
+                .map(|at| at.elapsed())
+        };
+        match startup_delivery(current, queued_at.elapsed(), ready_since) {
             StartupDelivery::HistoryOnly => return false,
             StartupDelivery::Submit if control.room_connected(app, topic, account, pty) => return true,
             _ => tokio::time::sleep(Duration::from_millis(100)).await,
@@ -480,7 +507,10 @@ impl mcp_config::session_control::Driver for AppDriver<'_> {
             .expected_pty_id
             .as_deref()
             .ok_or("Expected PTY required")?;
-        if request.action == Action::Restart && self.account.kind == AccountKind::ClaudeCode {
+        if request.action == Action::Restart
+            && (self.account.kind == AccountKind::ClaudeCode
+                || crate::codex_app_server::takes_prompt_turns(self.app, id))
+        {
             self.app.state::<RoomState>().begin_restart(request, id, &self.account);
         }
         self.app.state::<PtyState>().kill_exact(id)?;

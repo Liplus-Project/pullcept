@@ -10,6 +10,7 @@ pub mod instructions_diagnostic;
 pub mod remote;
 mod character;
 pub mod limit;
+pub mod prompt_turn;
 pub mod status;
 pub use character::{check_command_length, instruction_value, transport_options};
 
