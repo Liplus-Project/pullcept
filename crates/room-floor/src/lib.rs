@@ -28,12 +28,16 @@ use std::collections::VecDeque;
 use serde::Serialize;
 
 pub const APP_NOTICE_SPEAKER: &str = "Pullcept（自動通知）";
+/// The suffix every app notice ends with. It says the notice itself needs no
+/// reply, and that a seat with work to carry on goes ahead with it: a bare
+/// 「（返信不要）」 was read as "stay silent and do nothing" (#690).
+pub const APP_NOTICE_SUFFIX: &str = "（この通知への返信は不要。続きの作業があればそのまま進めてね）";
 pub fn app_notice_content(content: &str) -> String {
     let content = content.trim_end();
-    if content.ends_with("（返信不要）") {
+    if content.ends_with(APP_NOTICE_SUFFIX) {
         content.to_string()
     } else {
-        format!("{content}（返信不要）")
+        format!("{content}{APP_NOTICE_SUFFIX}")
     }
 }
 
@@ -892,11 +896,12 @@ mod app_notice_tests {
         assert_eq!(super::APP_NOTICE_SPEAKER, "Pullcept（自動通知）");
         assert_eq!(
             super::app_notice_content("停止しました。"),
-            "停止しました。（返信不要）"
+            format!("停止しました。{}", super::APP_NOTICE_SUFFIX)
         );
+        let once = format!("停止しました。{} ", super::APP_NOTICE_SUFFIX);
         assert_eq!(
-            super::app_notice_content("停止しました。（返信不要） "),
-            "停止しました。（返信不要）"
+            super::app_notice_content(&once),
+            format!("停止しました。{}", super::APP_NOTICE_SUFFIX)
         );
     }
 
@@ -907,12 +912,12 @@ mod app_notice_tests {
         let resumed = "Lay の親セッションは再開しました（正常親応答を確認）。";
         assert_eq!(
             super::app_notice_content(resumed),
-            format!("{resumed}（返信不要）")
+            format!("{resumed}{}", super::APP_NOTICE_SUFFIX)
         );
         let nudged = "Lay の親セッションの解除予定時刻を過ぎたため、端末へ再開の合図を一度打ちました。";
         let once = super::app_notice_content(nudged);
         assert_eq!(super::app_notice_content(&once), once);
-        assert_eq!(once.matches("（返信不要）").count(), 1);
+        assert_eq!(once.matches(super::APP_NOTICE_SUFFIX).count(), 1);
     }
 }
 

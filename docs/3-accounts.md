@@ -772,7 +772,7 @@ Claude stats 自体にも PTY ID を含め、画面が現在採用した PTY と
 
 ### 利用上限の通知主体を移行する（#355）
 
-本体のお知らせは `Pullcept（自動通知）` が発言し、本文末尾へ `（返信不要）` を一度だけ付ける。アイコン・履歴は `from_app` と app origin の構造的判定のままで、同じ名前を名乗る参加者を app 扱いしない。
+本体のお知らせは `Pullcept（自動通知）` が発言し、本文末尾へ `（この通知への返信は不要。続きの作業があればそのまま進めてね）` を一度だけ付ける。アイコン・履歴は `from_app` と app origin の構造的判定のままで、同じ名前を名乗る参加者を app 扱いしない。
 
 親の停止通知は現在の JSONL watcher に集約する。拒否の `quotaLimits.resetsAt`（root または message）にある妥当な epoch から解除予定を読み、未知なら不明とする。StopFailure は rate_limit だけを通知専用 HTTP へ渡し、親 hook 自体からは通知しない。子は認証・現在の launch nonce・親 ID・PTY を照合した後に別対象として通知し、親 gate は触らない。子の reset は共通入力の `transcript_path` を親 file として検証し、`agent_id` から期待する子 file を導出する（SubagentStop 固有の `agent_transcript_path` は必須にしない）。期待親の `projects/<project>/<親ID>/subagents/agent-<子ID>.jsonl` を canonical 化して末尾最大 4 MiB の新しい構造化 metadata から読む。範囲外・旧履歴・未捕捉の場合は reset を推測しない。通知用の別参加者・WS 接続・AI 応答を作らない。
 
@@ -790,7 +790,7 @@ Claude stats 自体にも PTY ID を含め、画面が現在採用した PTY と
 
 installer は元 hook を同じ folder の一意な `.legacy-*.ps1` に byte 一致で backup し、実行用の `.fallback.ps1` を作って旧 scheduler の既知の式だけ元 wrapper path を予約先に向け、移行設定を `<hook>.pullcept.json` に保存してから wrapper を置く。byte 一致の backup 自体は変更しない。未知の scheduler 式なら元 hook を変えず拒否する。これにより旧 launch の fallback が作る新しい予約も wrapper の exact ledger を通る。settings.json や他の hook は編集しない。新 marker の rate_limit は旧投稿を抑止し、marker のない旧 launch と一般 API エラーは backup の旧処理へ渡す。permission_prompt は通知しない。旧 `-Resume` は exact task/server/project が移行設定に一致するものだけ旧 WS 通知を抑止する。その他の task は従来 handler に渡す。task 自体を一括削除しない。再適用は拒否して元 backup を保つ。rollback は表示された backup を元 hook path へ戻し、確認後に対応する `.pullcept.json` を除く。
 
-テンプレート配置だけでは、稼働中の旧 launch と旧 hook の通知は統一されない。新 launch への切替・外部 wrapper の適用後に、別名の自動通知席が増えず親／子・解除予定・返信不要が本体の発言に保たれることを実機で確認する。repo の合成試験は実機確認の代わりにしない。
+テンプレート配置だけでは、稼働中の旧 launch と旧 hook の通知は統一されない。新 launch への切替・外部 wrapper の適用後に、別名の自動通知席が増えず親／子・解除予定・末尾の返信不要の添え書きが本体の発言に保たれることを実機で確認する。repo の合成試験は実機確認の代わりにしない。
 
 ### 解除予定時刻に親の再開を試す（#357）
 
