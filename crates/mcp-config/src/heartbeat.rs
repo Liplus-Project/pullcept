@@ -31,8 +31,8 @@ pub const DEFAULT_START: &str = "07:00";
 /// Width of the per-seat spread of first times.
 pub const SPREAD: Duration = Duration::from_secs(5 * 60);
 
-/// What is handed to the seat. No instruction: the seat decides.
-pub const TEXT: &str = "ハートビートです（定期の呼びかけで、指示ではありません）。続けたい仕事があれば続け、無ければ何もせずにこのターンを終えてください。部屋への発言は要りません。";
+/// What is handed to the seat: the single word, with no instruction. The seat decides.
+pub const TEXT: &str = "ハートビート";
 
 /// One account's heartbeat settings, as read now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

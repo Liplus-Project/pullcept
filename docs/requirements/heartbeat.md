@@ -14,7 +14,7 @@
   - `Claude Code`：その起動の hook が待機中を言い（`HookSeats::idle`）、親が利用上限で止まっていない。
   - `Codex CLI`：app-server 方式の席で、非公開の入力が一つも途中に無く、会話が待機中であり（`PromptTurns::ready`）、利用上限で止まっていない。hook 方式の席には渡さない。
 - **R-6 部屋に出さない** — ハートビートは部屋に投稿せず、部屋のログにも残らない。席の入力にだけ、`role` が `app` で `message_id` の無い非公開の入力として届く（再起動の保留と同じ経路、[部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md)）。`Claude Code` では端末へ打ち、`Codex CLI` では席の会話へ `turn/start` でターンを始める。
-- **R-7 文面** — 指示を含めない。続けたい仕事があれば続け、無ければ何もせずに終えてよいこと、部屋への発言は要らないことだけを言う。
+- **R-7 文面** — 文面は「ハートビート」の一語だけとし、指示も説明も含めない。続けるか何もせずに終えるかは席が決める。
 - **R-8 毎回読む** — 設定は起動の時点で持たず、タイマーの一回ごとに `config.json` から読む。稼働中の席にも効く。
 - **R-9 記録** — 時刻が来た席ごとに、app data の `logs/heartbeat.log` へ一行を書く：時刻・結果（`delivered`／`undelivered`／`skipped busy`／`skipped before_start`）・トピック・アカウント・端末。
 
