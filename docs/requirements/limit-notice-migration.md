@@ -6,7 +6,7 @@
 
 ## 要求
 
-- **R-1 本体の知らせの名乗り** — アプリの知らせは発言者 `Pullcept（自動通知）`（アカウントを持たない）、札の `role` は `app` で出し、本文の末尾に「（返信不要）」を一度だけ付ける（既に付いていれば足さない）。アプリの発言と分かるのは名前ではなく構造の印（`from_app`）によるため、同じ名前を名乗る参加者はアプリの発言として扱われない（丸印は [会話の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md) R-3）。
+- **R-1 本体の知らせの名乗り** — アプリの知らせは発言者 `Pullcept（自動通知）`（アカウントを持たない）、札の `role` は `app` で出し、本文の末尾に「（この通知への返信は不要。続きの作業があればそのまま進めてね）」を一度だけ付ける（既に付いていれば足さない）。アプリの発言と分かるのは名前ではなく構造の印（`from_app`）によるため、同じ名前を名乗る参加者はアプリの発言として扱われない（丸印は [会話の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-view.md) R-3）。
 - **R-2 知らせの持ち主の印** — 新しい起動は、アプリの http 型 hook を実際に起動の `--settings` へ載せられるときだけ、子の環境に `PULLCEPT_LIMIT_NOTICE_OWNER=app-v1` を置く。利用者の自前の `--settings` を持つ行など、載せられない起動には置かない（値は空）。外部の hook はこの印で、アプリが知らせる起動かどうかを見分ける。
 - **R-3 移行の wrapper** — `scripts/notify-stop-migration.ps1` は外部の hook の場所に置く wrapper の型である。働きは次のとおり。
   - `StopFailure` の `rate_limit` で、`PULLCEPT_LIMIT_NOTICE_OWNER` が `app-v1` かつ `PULLCEPT_CLAUDE_LAUNCH` があれば何もしない（本体が知らせる）。
@@ -26,25 +26,25 @@
 ## 適用範囲
 
 - 利用者が独自に置いた、Claude Code の席の利用上限の外部 hook を持つ環境。持たない環境では R-1・R-2 だけが働く。
-- 型を置くだけでは、走っている旧い起動と旧い hook の知らせは揃わない。新しい起動への切り替えと wrapper の適用の後に、別名の自動通知の席が増えず、親・子・解除予定・「（返信不要）」が本体の発言に保たれることを実機で確かめる。合成試験は実機の確認の代わりにしない。
+- 型を置くだけでは、走っている旧い起動と旧い hook の知らせは揃わない。新しい起動への切り替えと wrapper の適用の後に、別名の自動通知の席が増えず、親・子・解除予定・「（この通知への返信は不要。続きの作業があればそのまま進めてね）」が本体の発言に保たれることを実機で確かめる。合成試験は実機の確認の代わりにしない。
 
 ## 合格条件
 
-- **R-1** — アプリの知らせの末尾に「（返信不要）」が一つだけ付く。
+- **R-1** — アプリの知らせの末尾に「（この通知への返信は不要。続きの作業があればそのまま進めてね）」が一つだけ付く。
 - **R-2** — 利用者の自前の `--settings` を持つ起動には印が置かれない。
 - **R-3** — 印のある起動の `rate_limit` は元の処理へ渡らず、一般の API エラーと印の無い起動は渡る。一覧に一致する `-Resume` だけが止まる。
 - **R-4** — 退避がバイト一致で残り、二度目の実行は拒まれて退避が変わらない。
 
 ## 確認方法
 
-- **R-1** — `mcp-config` の `parent_resume_notices_name_the_attempt_and_the_other_cause`（文面の側は「（返信不要）」を持たない）。末尾に付けることは未（`room-floor` のテストは CI で走らない）。
+- **R-1** — `mcp-config` の `parent_resume_notices_name_the_attempt_and_the_other_cause`（文面の側は「（この通知への返信は不要。続きの作業があればそのまま進めてね）」を持たない）。末尾に付けることは未（`room-floor` のテストは CI で走らない）。
 - **R-2** — `mcp-config` の `owner_marker_requires_the_app_reporter_to_be_registered`。
 - **R-3**・**R-4** — `sidecar/test/notice-migration.test.mjs`「migration backs up bytes, suppresses new owned limits and only exact legacy resume scopes」。
 - **R-5** — 未。
 
 ## 実現
 
-- [crates/room-floor/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/room-floor/src/lib.rs) — 発言者の名前と「（返信不要）」（`APP_NOTICE_SPEAKER`・`app_notice_content`）
+- [crates/room-floor/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/room-floor/src/lib.rs) — 発言者の名前と「（この通知への返信は不要。続きの作業があればそのまま進めてね）」（`APP_NOTICE_SPEAKER`・`app_notice_content`）
 - [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — アプリの知らせの配送（`post_app_notice`）
 - [crates/mcp-config/src/claude_notice.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_notice.rs) — 持ち主の印（`owner`）
 - [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 印を子の環境に置く

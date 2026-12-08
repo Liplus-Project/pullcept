@@ -536,13 +536,13 @@ mod tests {
         assert!(other.contains("利用上限以外の理由") && other.contains("打ち直しません") && other.contains("端末を見て"));
         let back = back_after_other_cause("seat");
         assert!(back.contains("再開しました") && back.contains("解消"));
-        assert!(!back.contains("（返信不要）") && !back.contains("保留"));
+        assert!(!back.contains("返信は不要") && !back.contains("保留"));
         for text in [known, unknown, child_stop, typed("seat", false), typed("seat", true), other.clone()] {
             assert!(!text.contains("保留"), "{text}");
         }
         // The unified format (#356) is added once by the app's notice layer.
         for text in [typed("seat", false), other, reached("seat", "child:a")] {
-            assert!(!text.contains("（返信不要）"));
+            assert!(!text.contains("返信は不要"));
         }
     }
 
@@ -554,7 +554,7 @@ mod tests {
         assert!(typed.starts_with("seat のサブエージェント") && typed.contains("待機したまま") && typed.contains("再開の指示を打ちます"), "{typed}");
         for text in [told, typed] {
             assert!(!text.contains("親セッション は利用上限で停止"), "{text}");
-            assert!(!text.contains("（返信不要）"), "{text}");
+            assert!(!text.contains("返信は不要"), "{text}");
         }
     }
 }

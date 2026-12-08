@@ -109,7 +109,7 @@ pub fn seat_names<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
 /// came to, and which seats were receiving its notices when it was restarted.
 ///
 /// `server` is the name the server's account goes by, with the entry's name
-/// beside it when the two differ. 「（返信不要）」 is added by the app notice
+/// beside it when the two differ. 「（この通知への返信は不要。続きの作業があればそのまま進めてね）」 is added by the app notice
 /// itself (`room_floor::app_notice_content`).
 pub fn notice_text(requester: &str, server: &str, entry: &str, outcome: &Outcome, recipients: &[String]) -> String {
     let label = if server == entry {
