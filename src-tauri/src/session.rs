@@ -1842,7 +1842,9 @@ pub(crate) fn start_session_with_policy(
                 &topic.topic_id,
                 &account.id,
                 &started.pty_id,
-                matches!(policy, LaunchPolicy::Ui) && claude_nonce.is_some(),
+                matches!(policy, LaunchPolicy::Ui)
+                    && (claude_nonce.is_some()
+                        || crate::codex_app_server::takes_prompt_turns(&app, &started.pty_id)),
             );
             Ok(started)
         }
