@@ -30,6 +30,9 @@ export interface Dependencies {
 }
 
 /** Claude Code's Remote Control flag as a word of the options text (#432). */
+/** The heartbeat's interval and start of day when the account names none (#683). */
+const HEARTBEAT_MINUTES = 30;
+const HEARTBEAT_START = "07:00";
 const REMOTE_CONTROL = String.raw`(?:^|\s)(?:--rc|--remote-control(?:=\S*)?)(?=\s|$)`;
 
 export function createAccountDialog(deps: Dependencies) {
@@ -190,6 +193,10 @@ export function createAccountDialog(deps: Dependencies) {
     dialogClaudePlanFieldEl.hidden = kind !== "claude_code";
     // The two kinds whose seats the app types a resume into (#475).
     dialogResumeNoticeFieldEl.hidden = !resumesKind(kind);
+    // The same two kinds take the heartbeat (#683).
+    for (const field of [dialogHeartbeatFieldEl, dialogHeartbeatMinutesFieldEl, dialogHeartbeatStartFieldEl]) {
+      field.hidden = !resumesKind(kind);
+    }
     if (launchesKind(kind)) refreshDialogLine();
     // The kind picks the folder the character file is in, or that there is none (#100).
     void refreshCharacterFile();
@@ -204,6 +211,13 @@ export function createAccountDialog(deps: Dependencies) {
    */
   function hasRemoteControl(text: string): boolean {
     return new RegExp(REMOTE_CONTROL).test(text);
+  }
+
+  /** The heartbeat's interval as saved: whole minutes, 5 to 1440, 30 when blank (#683). */
+  function heartbeatMinutes(text: string): number {
+    const value = Math.round(Number(text));
+    if (!text.trim() || !Number.isFinite(value)) return HEARTBEAT_MINUTES;
+    return Math.min(1440, Math.max(5, value));
   }
 
   /** The kinds whose seats get the resume prompt after a usage limit (#475). */
@@ -480,6 +494,10 @@ export function createAccountDialog(deps: Dependencies) {
     dialogCodexStyleEl.value = draft.codex_output_style === true ? "on" : draft.codex_output_style === false ? "off" : "";
     // Missing is on, as every seat was before the switch (#475).
     dialogResumeNoticeEl.checked = draft.resume_notice !== false;
+    // Missing is off, every 30 minutes from 07:00 (#683).
+    dialogHeartbeatEl.checked = draft.heartbeat === true;
+    dialogHeartbeatMinutesEl.value = String(draft.heartbeat_minutes ?? HEARTBEAT_MINUTES);
+    dialogHeartbeatStartEl.value = draft.heartbeat_start ?? HEARTBEAT_START;
     dialogCommandEl.value = draft.command;
     dialogOptionsEl.value = deps.joinArgs(draft.args);
     dialogCodexPlanEl.checked = codexPlanEnabled(draft.args);
@@ -1076,6 +1094,11 @@ export function createAccountDialog(deps: Dependencies) {
       // Stored as the box says on the kinds that read it; on the others the
       // default, so a kind switched back finds the prompt on (#475).
       resume_notice: !resumesKind(kind) || dialogResumeNoticeEl.checked,
+      // Off on the kinds that do not read it, so nothing wakes a seat no
+      // one can see the switch for (#683).
+      heartbeat: resumesKind(kind) && dialogHeartbeatEl.checked,
+      heartbeat_minutes: heartbeatMinutes(dialogHeartbeatMinutesEl.value),
+      heartbeat_start: /^([01]\d|2[0-3]):[0-5]\d$/.test(dialogHeartbeatStartEl.value) ? dialogHeartbeatStartEl.value : HEARTBEAT_START,
       args,
       env,
     };
@@ -1631,6 +1654,13 @@ export function createAccountDialog(deps: Dependencies) {
   const dialogResumeNoticeEl = document.getElementById("dialog-resume-notice") as HTMLInputElement;
 
   const dialogResumeNoticeFieldEl = document.getElementById("dialog-resume-notice-field") as HTMLElement;
+
+  const dialogHeartbeatEl = document.getElementById("dialog-heartbeat") as HTMLInputElement;
+  const dialogHeartbeatFieldEl = document.getElementById("dialog-heartbeat-field") as HTMLElement;
+  const dialogHeartbeatMinutesEl = document.getElementById("dialog-heartbeat-minutes") as HTMLInputElement;
+  const dialogHeartbeatMinutesFieldEl = document.getElementById("dialog-heartbeat-minutes-field") as HTMLElement;
+  const dialogHeartbeatStartEl = document.getElementById("dialog-heartbeat-start") as HTMLInputElement;
+  const dialogHeartbeatStartFieldEl = document.getElementById("dialog-heartbeat-start-field") as HTMLElement;
 
   const dialogCodexAppServerFieldEl = document.getElementById("dialog-codex-app-server-field") as HTMLElement;
 

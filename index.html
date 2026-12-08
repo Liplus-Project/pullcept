@@ -702,6 +702,24 @@
                   <span id="dialog-resume-notice-title" class="launch-check-title">利用上限の解除後に再開の指示を打つ</span>
                   <span id="dialog-resume-notice-help" class="launch-check-help">切ると、上限が解けても端末へは打ちません（止まりの知らせと「制限中」の表示は今までどおり）。端末で手動再開します。</span>
                 </label>
+                <!-- ハートビート（#683）。手の空いている席にだけ、間隔ごとに指示の無い
+                     ターンを非公開で渡す。部屋には出ない。作業中・利用上限中の分は飛ば
+                     し、開始時刻より前は渡さない。既定は切。Claude Code と app-server
+                     方式の Codex CLI の席に効き、毎回 config.json から読むので稼働中の席
+                     にも効く。 -->
+                <label id="dialog-heartbeat-field" class="field launch-check" hidden>
+                  <input id="dialog-heartbeat" type="checkbox" role="switch" aria-labelledby="dialog-heartbeat-title" aria-describedby="dialog-heartbeat-help" />
+                  <span id="dialog-heartbeat-title" class="launch-check-title">ハートビート</span>
+                  <span id="dialog-heartbeat-help" class="launch-check-help">手の空いている席に、指示の無いターンを間隔ごとに渡します（部屋には出ません）。作業中・利用上限中の分は飛ばします。Codex CLI は app-server 方式の席だけです。</span>
+                </label>
+                <label id="dialog-heartbeat-minutes-field" class="field" hidden>
+                  ハートビートの間隔（分）
+                  <input id="dialog-heartbeat-minutes" type="number" min="5" max="1440" step="1" />
+                </label>
+                <label id="dialog-heartbeat-start-field" class="field" hidden>
+                  ハートビートを始める時刻（この PC の時刻、これより前は渡さない）
+                  <input id="dialog-heartbeat-start" type="time" />
+                </label>
                 <!-- 起動オプション。**その人が足したいものだけを書く欄である**
                      （#156、決定3）。セッション id の渡し方は種別が持つため、
                      `Claude Code` では `--session-id {session_id}` をここへ書かな

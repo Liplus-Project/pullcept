@@ -123,6 +123,12 @@ impl CodexLimits {
     pub fn forget(&self, pty_id: &str) {
         self.seats.lock().remove(pty_id);
     }
+
+    /// Whether the seat on `pty_id` is stopped on its usage limit. Read by the
+    /// heartbeat (#683).
+    pub fn is_limited(&self, pty_id: &str) -> bool {
+        self.seats.lock().get(pty_id).is_some_and(|entry| entry.limit.is_limited())
+    }
 }
 
 /// How to ask the app-server about one seat's account.

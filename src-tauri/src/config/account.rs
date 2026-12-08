@@ -250,6 +250,23 @@ pub struct Account {
     /// the launch, so a change reaches a seat already running.
     #[serde(default = "default_resume_notice")]
     pub resume_notice: bool,
+    /// Whether this account's seat is handed the heartbeat (#683,
+    /// `mcp_config::heartbeat`): a silent turn at `heartbeat_minutes`, from
+    /// `heartbeat_start` local time on, while the seat is free. Read on
+    /// Claude Code and app-server Codex CLI seats only.
+    ///
+    /// Missing values are off: a turn the account never asked for spends its
+    /// usage. Read at each tick, not held from the launch, so a change reaches
+    /// a seat already running.
+    #[serde(default)]
+    pub heartbeat: bool,
+    /// The heartbeat's interval in minutes; missing is 30.
+    #[serde(default = "default_heartbeat_minutes")]
+    pub heartbeat_minutes: u32,
+    /// Local time (`HH:MM`) before which no heartbeat is handed; missing is
+    /// 07:00, the Li+ day boundary.
+    #[serde(default = "default_heartbeat_start")]
+    pub heartbeat_start: String,
 }
 
 pub fn default_codex_app_server() -> bool {
@@ -258,4 +275,12 @@ pub fn default_codex_app_server() -> bool {
 
 pub fn default_resume_notice() -> bool {
     true
+}
+
+pub fn default_heartbeat_minutes() -> u32 {
+    30
+}
+
+pub fn default_heartbeat_start() -> String {
+    "07:00".into()
 }

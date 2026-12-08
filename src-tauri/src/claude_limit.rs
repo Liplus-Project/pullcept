@@ -465,6 +465,15 @@ impl ClaudeLimits {
         }
     }
 
+    /// Whether the seat's launch on `pty` is stopped on its usage limit (the
+    /// parent's, as 制限中 shows it). Read by the heartbeat (#683).
+    pub fn is_limited(&self, topic: &str, account: &str, pty: &str) -> bool {
+        self.seats
+            .lock()
+            .get(&(topic.into(), account.into()))
+            .is_some_and(|e| e.pty.as_deref() == Some(pty) && e.limited() == Some(true))
+    }
+
     pub fn first_statusline(&self, topic: &str, account: &str, pty: &str) -> Option<Instant> {
         let seats = self.seats.lock();
         let entry = seats.get(&(topic.into(), account.into()))?;

@@ -115,6 +115,9 @@ impl Default for AppConfig {
                 codex_output_style: None,
                 codex_remote_control: false,
                 resume_notice: true,
+                heartbeat: false,
+                heartbeat_minutes: account::default_heartbeat_minutes(),
+                heartbeat_start: account::default_heartbeat_start(),
             }],
             panels: PanelState::default(),
         }

@@ -34,6 +34,8 @@ pub struct PromptTurns {
     running: Option<String>,
     ended: VecDeque<String>,
     failed: bool,
+    /// The thread's state as the observer last read it (`take`).
+    thread_idle: bool,
 }
 
 impl Default for PromptTurns {
@@ -45,6 +47,7 @@ impl Default for PromptTurns {
             running: None,
             ended: VecDeque::new(),
             failed: false,
+            thread_idle: false,
         }
     }
 }
@@ -53,6 +56,14 @@ impl PromptTurns {
     /// Nothing offered, sent or running, and the line still works.
     pub fn free(&self) -> bool {
         !self.failed && self.queued.is_none() && self.asked.is_none() && self.running.is_none()
+    }
+
+    /// Free, and the thread was idle when the observer last read it: no turn
+    /// of the person's, the room's or the app's is under way. The heartbeat
+    /// (#683) is offered only then, so a turn already running is not followed
+    /// by one saved up for it.
+    pub fn ready(&self) -> bool {
+        self.free() && self.thread_idle
     }
 
     /// The server refused a prompt, or the observer's connection ended. What is
@@ -73,6 +84,7 @@ impl PromptTurns {
     /// The prompt to send now, with its request id: only while the thread is
     /// idle, so a turn the person started in the terminal is never stepped on.
     pub fn take(&mut self, thread_idle: bool) -> Option<(u64, String)> {
+        self.thread_idle = thread_idle;
         if !thread_idle || self.failed || self.asked.is_some() || self.running.is_some() {
             return None;
         }
@@ -132,6 +144,19 @@ mod tests {
 
     fn completed(thread: &str, turn: &str) -> Value {
         json!({"method": "turn/completed", "params": {"threadId": thread, "turn": {"id": turn}}})
+    }
+
+    #[test]
+    fn ready_needs_a_free_line_and_an_idle_thread() {
+        let mut turns = PromptTurns::default();
+        assert!(!turns.ready());
+        assert!(turns.take(true).is_none());
+        assert!(turns.ready());
+        assert!(turns.take(false).is_none());
+        assert!(!turns.ready());
+        turns.take(true);
+        assert!(turns.offer("hb".into()));
+        assert!(!turns.ready());
     }
 
     #[test]

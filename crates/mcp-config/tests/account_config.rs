@@ -58,3 +58,25 @@ fn resume_notice_missing_is_on_and_explicit_off_survives_save() {
         assert!(!reloaded.resume_notice);
     }
 }
+
+#[test]
+fn heartbeat_missing_is_off_with_defaults_and_saved_values_survive() {
+    // #683: an account saved before the heartbeat existed is not woken.
+    let value = json!({"id":"a", "name":"A", "command":"claude", "args":[], "kind":"claude_code"});
+    let loaded: Account = serde_json::from_value(value.clone()).unwrap();
+    assert!(!loaded.heartbeat);
+    assert_eq!(loaded.heartbeat_minutes, 30);
+    assert_eq!(loaded.heartbeat_start, "07:00");
+    let mut on = value;
+    on["heartbeat"] = json!(true);
+    on["heartbeat_minutes"] = json!(45);
+    on["heartbeat_start"] = json!("08:30");
+    let loaded: Account = serde_json::from_value(on).unwrap();
+    let saved = serde_json::to_value(&loaded).unwrap();
+    assert_eq!(saved["heartbeat"], true);
+    assert_eq!(saved["heartbeat_minutes"], 45);
+    assert_eq!(saved["heartbeat_start"], "08:30");
+    let reloaded: Account = serde_json::from_value(saved).unwrap();
+    assert!(reloaded.heartbeat);
+    assert_eq!(reloaded.heartbeat_minutes, 45);
+}

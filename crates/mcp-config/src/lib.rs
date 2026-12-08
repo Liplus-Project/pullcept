@@ -34,6 +34,7 @@
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 pub mod codex;
+pub mod heartbeat;
 pub mod hook_activity;
 pub mod claude_limit;
 pub mod claude_notice;

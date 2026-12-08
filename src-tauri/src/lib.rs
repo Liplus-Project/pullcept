@@ -5,6 +5,7 @@ mod codex_limit;
 mod claude_limit;
 mod codex_status;
 mod config;
+mod heartbeat;
 mod hook_activity;
 mod html_preview;
 mod post_link;
@@ -87,6 +88,8 @@ pub fn run() {
             // rooms (#169 / #172). Independent of the socket: a notice goes
             // through the room's own path, not over the wire.
             app_mcp::start_all(app.handle());
+            // One timer for every seat's heartbeat (#683).
+            heartbeat::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
