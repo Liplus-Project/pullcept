@@ -2,6 +2,7 @@
 
 > この文書の先頭から「[実装済み](#実装済み)」の手前までの変更記録が述べる挙動は、機能ごとの要求仕様のページが持つ。以下の本文は経緯の記録としてそのまま残す。食い違うときは要求仕様のページが正である。検証範囲と未確認の記述は記録であり、要求には移していない。
 >
+> - 要求仕様: [部屋のログ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-log.md)
 > - 要求仕様: [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)
 > - 要求仕様: [席の関所](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-seat-gateway.md)
 > - 要求仕様: [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md)
@@ -18,6 +19,14 @@
 > - 要求仕様: [部屋の道具の名を起動時に渡す](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-tool-prompt.md)
 > - 要求仕様: [キャラクターの本文の編集](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/character-file.md)
 > - 要求仕様: [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md)（インストーラーに同梱するライセンス表記）
+
+## 部屋のログを SQLite にする（#687、2026-12-08）
+
+トピックのログを、トピックごとの `.jsonl` からトピックごとの SQLite ファイル（`logs/main/{トピック}.sqlite`）に置き換えた。jsonl へは書かない。既存の `.jsonl` は、そのトピックに最初に触れたとき（起動時の一覧の読み出しで全部）に SQLite へ取り込み、中身のまま `logs/main/jsonl-archive/` へ退避する。トピックの削除は SQLite ファイルと jsonl の両方を消す。`read_room_history` の入出力（古い順、`before` でページ送り）は変えておらず、sidecar は今どおり部屋に頼み、アプリが SQLite から読んで返す。語句・話者・日時での絞り込みは別件（NTL-14）。
+
+**確かめた範囲:** `crates/topic-index` のテストが、欄の書き込みと読み戻し、取り込みと退避、印の後に残った jsonl を二重に取り込まないこと、取り込み前の追記の並び、削除で何も残らないことを確かめる。`src-tauri` のコンパイルは通っている。
+
+**未確認（実機では確かめていない）:** 稼働中の `logs/main/` にある実際の jsonl の取り込みと、取り込み後に画面と `read_room_history` が同じ発言を返すこと。
 
 ## Codex の席の rollout が別のファイルに続いたとき（#598、2026-11-23）
 
@@ -288,7 +297,7 @@ app-server 方式の Codex の席について、席の server がアプリへ送
 - 作法の短い書き直し（#337。`instructions` と道具・引数の説明を、逐語訳から AI 向けの短い書き方——文の断片、`=` や `->`、どのモデルにも通じる語と記号——に改めた。規則は落とさず足さない。合計トークンを o200k_base で 1026 → 833 に減らした）
 - 床（`say_to_room` の `last_seen` と `post_result`、既存ロック内での判定と刻印、見落としがあるときの拒否と返却。ツールは 1 本のまま。配達の返答に載せる自分の発言の `message_id`（#267）、拒否された発言を一つだけ持つ下書きと `content` を省いた出し直し（#268））
 - 拒否が返した発言の描画（画面。`message_id` による重複除去、返ってきた最新への透かしの前進、発言に載せて運ぶ宣言色、描いた分だけを述べる状況表示）
-- 部屋のログ（`logs/main/{トピック}.jsonl` への追記、床の判定と同じロック内での書き込み、保存する六欄（`account` は #193）、`hue` と `own` を持ち込まない写像、追記の失敗の画面への通知、トピックを指定する読み出しコマンド、参加者への再配信をしないこと）
+- 部屋のログ（`logs/main/{トピック}.jsonl` への追記——#687 で `{トピック}.sqlite` へ置き換えた——、床の判定と同じロック内での書き込み、保存する六欄（`account` は #193）、`hue` と `own` を持ち込まない写像、追記の失敗の画面への通知、トピックを指定する読み出しコマンド、参加者への再配信をしないこと）
 - トピック（手動の区切り、起動時の新規トピックと遅延生成、索引とディレクトリの照合、最初の発言からの命名とその場での変更、既存 `logs/main.jsonl` の移行）
 - トピックごとの部屋（#141。部屋ごとの床と席と配送とログと読み出し、`hello` の `room`、トピックを離れても止めないセッション、（トピック, アカウント）を鍵にする席の台帳と端末と再読み込みの引き取り、トピックの切り替えに追随する端末・タブ・セッションの値・名簿、一覧の走っている印、id を配らない起動でもトピックを実体化すること）
 - トピックの削除（行の `❌`、確認のダイアログ、ファイルと索引の項目の両方の削除、そのトピックで走っているセッションの終了、開いているトピックを消したときの新しいトピックへの移動、題の無い行も消せること）

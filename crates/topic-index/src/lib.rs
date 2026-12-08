@@ -4,13 +4,16 @@
 //! ```text
 //! {dir}/index.json      one entry per topic: name, when it was made,
 //!                       and the session each account was in
-//! {dir}/{topic}.jsonl   one topic's posts, append-only
+//! {dir}/{topic}.sqlite  one topic's posts, one row each, appended to (#687)
 //! {dir}/attachments/{topic}/{name}
 //!                       the files attached to its posts (#223)
+//! {dir}/jsonl-archive/{topic}.jsonl
+//!                       a topic's posts as they were kept before #687,
+//!                       set aside once they are in its SQLite file
 //! ```
 //!
 //! **The directory is what exists; the index annotates it.** A topic's posts
-//! are the file, and [`read`] adopts any `.jsonl` it finds without an entry.
+//! are the file, and [`read`] adopts any topic file it finds without an entry.
 //! That is what makes lazy creation safe — a launch mints a topic and writes
 //! nothing, so a run where nothing was said leaves no row in the list, and a
 //! crash between the post reaching the file and the entry reaching the index
@@ -23,6 +26,13 @@
 //! both in that order, and the test that matters here is the one that runs the
 //! other order and watches the topic come back.
 //!
+//! **A topic's posts were a `.jsonl` file before #687, and are carried into
+//! its SQLite file the first time anything touches the topic.** Every door
+//! to a topic's posts — the append, the reads, the scan in [`read`] — imports
+//! first, so no row is ever written ahead of the rows it came after. The
+//! `.jsonl` is then moved under [`LEGACY_ARCHIVE_DIR`], not deleted: moved,
+//! not dropped (#115). Nothing is written to it again.
+//!
 //! Everything in this crate takes the room's directory as an argument. The path
 //! to it is resolved by the app (`src-tauri/src/room_log.rs`), which is also
 //! where the lock over read-modify-write of the index lives, and where the
@@ -33,13 +43,48 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 pub mod work_status;
 
 /// The index, as it is named inside the room's directory.
 pub const INDEX_FILE: &str = "index.json";
 
-/// The extension a topic's posts are kept under.
-pub const TOPIC_EXTENSION: &str = "jsonl";
+/// The extension a topic's posts are kept under: one SQLite file per topic
+/// (#687).
+pub const TOPIC_EXTENSION: &str = "sqlite";
+
+/// The extension a topic's posts were kept under before #687, one JSON line
+/// per post. Read once, to carry the posts into the topic's SQLite file.
+pub const LEGACY_EXTENSION: &str = "jsonl";
+
+/// The directory, inside the room's, that a topic's `.jsonl` is moved to once
+/// its posts are in the SQLite file (#687). One level down for the reason the
+/// attachments are: the scan in [`read`] imports what it finds next to the
+/// index, and a file set aside is not to be imported again.
+pub const LEGACY_ARCHIVE_DIR: &str = "jsonl-archive";
+
+/// The files SQLite keeps beside a database while it is open: the write-ahead
+/// log, its index, and the rollback journal. They are the topic's as much as
+/// the database is, and go with it on a delete.
+const SQLITE_SIDE_SUFFIXES: [&str; 3] = ["-wal", "-shm", "-journal"];
+
+/// The `meta` key whose presence says the topic's `.jsonl` has been carried
+/// in. Its value is how many of that file's lines did not parse.
+const IMPORTED_KEY: &str = "jsonl_skipped_lines";
+
+/// One acquisition for carrying a `.jsonl` in and for deleting a topic's files.
+///
+/// The import is a read of one file and a write of another, and two of them
+/// at once — the room appending while the screen reads, on a topic whose
+/// `.jsonl` is still there — would put the posts in twice. A delete taken in
+/// the middle of one would leave the half the import had not reached yet.
+/// Only taken when a `.jsonl` is there, or on a delete, so an append to a
+/// topic already carried in never waits on it.
+static STORE_LOCK: Mutex<()> = Mutex::new(());
+
+fn store_lock() -> std::sync::MutexGuard<'static, ()> {
+    STORE_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 /// The directory, inside the room's, that the topics' attachments are kept
 /// under: one directory per topic below it (#223).
@@ -250,6 +295,17 @@ pub fn index_path(dir: &Path) -> PathBuf {
 /// path. A title with a slash in it would otherwise be a directory.
 pub fn topic_path(dir: &Path, topic_id: &str) -> PathBuf {
     dir.join(format!("{topic_id}.{TOPIC_EXTENSION}"))
+}
+
+/// Where one topic's posts were kept before #687.
+pub fn legacy_topic_path(dir: &Path, topic_id: &str) -> PathBuf {
+    dir.join(format!("{topic_id}.{LEGACY_EXTENSION}"))
+}
+
+/// Where one topic's `.jsonl` is set aside once it has been carried in.
+pub fn archived_legacy_path(dir: &Path, topic_id: &str) -> PathBuf {
+    dir.join(LEGACY_ARCHIVE_DIR)
+        .join(format!("{topic_id}.{LEGACY_EXTENSION}"))
 }
 
 /// Whether `topic_id` names one file in the room's directory and nothing else.
@@ -510,39 +566,131 @@ pub fn title_from(content: &str) -> String {
 
 /// Whether anything has been said in `topic_id` yet, without reading it.
 ///
-/// The file's size and nothing else, which is the same question [`read_posts`]
+/// One row looked for and no more, which is the same question [`read_posts`]
 /// answers and a different cost: a launch asks this to decide one sentence of
 /// the manners it hands the session, and paying the length of the topic for
 /// that sentence would put the cost #115 kept off every launch back on it. A
 /// count would need the read; that is why no count is handed to the session
 /// (#133).
 ///
-/// A missing file and an empty one are the same state here, as they are for the
-/// first-post check the append makes. So is a file of nothing but torn lines:
-/// it answers true, and the pull that follows says the topic is empty. Over-
-/// answering costs one call nobody had to make; under-answering costs the
+/// A missing file and one with no rows are the same state here, as they are for
+/// the first-post check the append makes. A `.jsonl` not carried in yet answers
+/// by its size, as it did before #687, and so does a file that cannot be
+/// opened: it answers true, and the pull that follows says what is wrong.
+/// Over-answering costs one call nobody had to make; under-answering costs the
 /// session the fact that it is missing something.
 pub fn has_posts(dir: &Path, topic_id: &str) -> bool {
-    std::fs::metadata(topic_path(dir, topic_id))
+    let legacy = std::fs::metadata(legacy_topic_path(dir, topic_id))
         .map(|meta| meta.len() > 0)
-        .unwrap_or(false)
+        .unwrap_or(false);
+    if legacy {
+        return true;
+    }
+    let path = topic_path(dir, topic_id);
+    if !path.is_file() {
+        return false;
+    }
+    match open(&path, false) {
+        Ok(Some(conn)) => conn
+            .query_row("SELECT EXISTS(SELECT 1 FROM posts)", [], |row| row.get(0))
+            .unwrap_or(true),
+        Ok(None) => false,
+        Err(_) => true,
+    }
 }
 
-/// One topic's posts, oldest first.
+/// The table a topic's posts are rows of, and the table that says whether its
+/// `.jsonl` has been carried in (#687).
 ///
-/// The tuple's second half is how many lines did not parse. A line that does
-/// not parse is skipped rather than failing the read: the case it covers is a
-/// torn tail from a run that ended mid-write, and refusing the whole topic over
-/// the last line of it would lose everything to protect nothing. It is not
-/// skipped quietly — the caller says how many, on the same surface a failed
-/// append is said on.
-pub fn read_posts(path: &Path) -> (Vec<LoggedPost>, usize) {
-    // No file is no history, not a failure. It is what a topic nobody has
-    // spoken in yet looks like.
-    let Ok(content) = std::fs::read_to_string(path) else {
-        return (Vec::new(), 0);
-    };
+/// One column per field of [`LoggedPost`], so a later reader can narrow by
+/// speaker, time or text in SQL rather than by reading every row. `seq` is the
+/// order the floor gave them (`room.rs`), which is the order they are read
+/// back in; `ts` is each post's own stamp and is not an order. A field a post
+/// does not have is NULL, as it was a key left out of the line. `to_names` is
+/// the JSON list of addressees, NULL when the post was said to the room.
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS posts (
+    seq        INTEGER PRIMARY KEY,
+    message_id TEXT    NOT NULL,
+    role       TEXT,
+    speaker    TEXT    NOT NULL,
+    full_name  TEXT,
+    account    TEXT,
+    from_app   INTEGER NOT NULL DEFAULT 0,
+    content    TEXT    NOT NULL,
+    to_names   TEXT,
+    ts         TEXT    NOT NULL
+);
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+";
 
+/// Open a topic's database, creating it when `create` is set. `None` when it
+/// does not exist and was not to be made.
+///
+/// Write-ahead logging, so the screen reading a topic does not hold up the room
+/// appending to it, and a commit is not a sync of the disk: the room appends
+/// with everyone waiting (`room.rs`), and `synchronous = NORMAL` in this mode
+/// keeps every commit whole and costs at most the last few posts on a power
+/// loss — the same a `.jsonl` append, which never synced, already cost.
+fn open(path: &Path, create: bool) -> Result<Option<rusqlite::Connection>, String> {
+    use rusqlite::OpenFlags;
+    if !create && !path.is_file() {
+        return Ok(None);
+    }
+    let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    if create {
+        flags |= OpenFlags::SQLITE_OPEN_CREATE;
+    }
+    let conn = rusqlite::Connection::open_with_flags(path, flags)
+        .map_err(|e| format!("Failed to open the topic's log: {e}"))?;
+    let configured = (|| -> rusqlite::Result<()> {
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        conn.execute_batch(SCHEMA)
+    })();
+    configured.map_err(|e| format!("Failed to prepare the topic's log: {e}"))?;
+    Ok(Some(conn))
+}
+
+/// Put one post into an open topic's table, after the rows already there.
+fn insert(conn: &rusqlite::Connection, post: &LoggedPost) -> rusqlite::Result<()> {
+    let to_names = if post.to.is_empty() {
+        None
+    } else {
+        Some(serde_json::to_string(&post.to).expect("a list of strings serializes"))
+    };
+    conn.execute(
+        "INSERT INTO posts (message_id, role, speaker, full_name, account, from_app, content, to_names, ts)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        rusqlite::params![
+            post.message_id,
+            post.role,
+            post.speaker,
+            post.full_name,
+            post.account,
+            post.from_app,
+            post.content,
+            to_names,
+            post.ts,
+        ],
+    )?;
+    Ok(())
+}
+
+/// The posts in a `.jsonl` as it was written before #687, and how many lines
+/// did not parse.
+///
+/// A line that does not parse is skipped rather than failing the import: the
+/// case it covers is a torn tail from a run that ended mid-write, and refusing
+/// the whole topic over the last line of it would lose everything to protect
+/// nothing. The count is kept with the topic and said on every read of it
+/// (see [`read_posts`]). Bytes that are not UTF-8 are read as replacement
+/// characters rather than failing the file.
+fn parse_legacy(content: &str) -> (Vec<LoggedPost>, usize) {
     let mut posts = Vec::new();
     let mut skipped = 0usize;
     for line in content.lines() {
@@ -555,6 +703,168 @@ pub fn read_posts(path: &Path) -> (Vec<LoggedPost>, usize) {
         }
     }
     (posts, skipped)
+}
+
+/// Carry a topic's `.jsonl` into its SQLite file, if it still has one (#687).
+///
+/// Called by every door to a topic's posts before it opens the database, so the
+/// rows of the `.jsonl` are always the first rows: nothing can be appended to a
+/// topic ahead of what was said in it before.
+///
+/// The rows and the mark saying they are in go in one transaction, and the
+/// `.jsonl` is moved aside only after it commits. A run that ends before the
+/// commit leaves no rows and no mark, and the next call carries the file in
+/// again; one that ends after it leaves the mark, and the next call only moves
+/// the file. The posts are never in the database twice, and never only in a
+/// file that is about to be moved.
+///
+/// Moved, not deleted (#115, "移す、捨てない"): the `.jsonl` goes under
+/// [`LEGACY_ARCHIVE_DIR`] as it was. A name already taken there is numbered
+/// rather than written over.
+pub fn import_legacy(dir: &Path, topic_id: &str) -> Result<(), String> {
+    if !legacy_topic_path(dir, topic_id).is_file() {
+        return Ok(());
+    }
+    if !names_one_file(topic_id) {
+        return Err(format!(
+            "Refusing to import a topic whose id is not one file name: {topic_id}"
+        ));
+    }
+    let _guard = store_lock();
+    let legacy = legacy_topic_path(dir, topic_id);
+    // Another caller may have carried it in while this one waited.
+    if !legacy.is_file() {
+        return Ok(());
+    }
+    let mut conn = open(&topic_path(dir, topic_id), true)?.expect("created when absent");
+    let imported: Option<String> = conn
+        .query_row("SELECT value FROM meta WHERE key = ?1", [IMPORTED_KEY], |row| row.get(0))
+        .map(Some)
+        .or_else(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => Ok(None),
+            e => Err(e),
+        })
+        .map_err(|e| format!("Failed to read the topic's log: {e}"))?;
+    if imported.is_none() {
+        let bytes = std::fs::read(&legacy)
+            .map_err(|e| format!("Failed to read the topic's old log: {e}"))?;
+        let (posts, skipped) = parse_legacy(&String::from_utf8_lossy(&bytes));
+        let carried = (|| -> rusqlite::Result<()> {
+            let tx = conn.transaction()?;
+            for post in &posts {
+                insert(&tx, post)?;
+            }
+            tx.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2)",
+                rusqlite::params![IMPORTED_KEY, skipped.to_string()],
+            )?;
+            tx.commit()
+        })();
+        carried.map_err(|e| format!("Failed to carry the topic's old log in: {e}"))?;
+    }
+    drop(conn);
+
+    let archive = dir.join(LEGACY_ARCHIVE_DIR);
+    std::fs::create_dir_all(&archive)
+        .map_err(|e| format!("Failed to create the old log archive: {e}"))?;
+    let name = format!("{topic_id}.{LEGACY_EXTENSION}");
+    for n in 1..=ATTACHMENT_TRIES {
+        let destination = archive.join(numbered(&name, n));
+        if destination.exists() {
+            continue;
+        }
+        return std::fs::rename(&legacy, &destination)
+            .map_err(|e| format!("Failed to set the topic's old log aside: {e}"));
+    }
+    Err(format!("Too many old logs of topic {topic_id} set aside"))
+}
+
+/// Put one post at the end of a topic, and answer whether it was the first.
+///
+/// "First" is read in the same transaction as the write, so it means the first
+/// in the topic and not the first this process wrote. A topic with no file and
+/// one with no rows are the same state here.
+///
+/// The ordering of posts is the caller's: the app calls this from inside the
+/// room's own critical section, so the rows' order is the floor's (`room.rs`).
+pub fn append(dir: &Path, topic_id: &str, post: &LoggedPost) -> Result<bool, String> {
+    if !names_one_file(topic_id) {
+        return Err(format!(
+            "Refusing to write to a topic whose id is not one file name: {topic_id}"
+        ));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| format!("Failed to create the room log dir: {e}"))?;
+    import_legacy(dir, topic_id)?;
+    let mut conn = open(&topic_path(dir, topic_id), true)?.expect("created when absent");
+    let written = (|| -> rusqlite::Result<bool> {
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let had_posts: bool =
+            tx.query_row("SELECT EXISTS(SELECT 1 FROM posts)", [], |row| row.get(0))?;
+        insert(&tx, post)?;
+        tx.commit()?;
+        Ok(!had_posts)
+    })();
+    written.map_err(|e| format!("Failed to append to the room log: {e}"))
+}
+
+/// One topic's posts, oldest first, and how many records could not be read.
+///
+/// The count is the lines of the topic's `.jsonl` that did not parse when it
+/// was carried in, plus any row whose addressees are not a list of names. A
+/// record that cannot be read is skipped rather than failing the read, and it
+/// is not skipped quietly — the caller says how many, on the same surface a
+/// failed append is said on.
+///
+/// No file is no history, not a failure. It is what a topic nobody has spoken
+/// in yet looks like.
+pub fn read_posts(dir: &Path, topic_id: &str) -> Result<(Vec<LoggedPost>, usize), String> {
+    import_legacy(dir, topic_id)?;
+    let Some(conn) = open(&topic_path(dir, topic_id), false)? else {
+        return Ok((Vec::new(), 0));
+    };
+    let read = (|| -> rusqlite::Result<(Vec<LoggedPost>, usize)> {
+        let mut skipped: usize = match conn.query_row(
+            "SELECT value FROM meta WHERE key = ?1",
+            [IMPORTED_KEY],
+            |row| row.get::<_, String>(0),
+        ) {
+            Ok(value) => value.parse().unwrap_or(0),
+            Err(rusqlite::Error::QueryReturnedNoRows) => 0,
+            Err(e) => return Err(e),
+        };
+        let mut stmt = conn.prepare(
+            "SELECT message_id, role, speaker, full_name, account, from_app, content, to_names, ts
+             FROM posts ORDER BY seq",
+        )?;
+        let mut rows = stmt.query([])?;
+        let mut posts = Vec::new();
+        while let Some(row) = rows.next()? {
+            let to_names: Option<String> = row.get(7)?;
+            let to = match to_names {
+                None => Vec::new(),
+                Some(text) => match serde_json::from_str::<Vec<String>>(&text) {
+                    Ok(names) => names,
+                    Err(_) => {
+                        skipped += 1;
+                        continue;
+                    }
+                },
+            };
+            posts.push(LoggedPost {
+                message_id: row.get(0)?,
+                role: row.get(1)?,
+                speaker: row.get(2)?,
+                full_name: row.get(3)?,
+                account: row.get(4)?,
+                from_app: row.get(5)?,
+                content: row.get(6)?,
+                to,
+                ts: row.get(8)?,
+            });
+        }
+        Ok((posts, skipped))
+    })();
+    read.map_err(|e| format!("Failed to read the topic's log: {e}"))
 }
 
 /// Read the index off disk and reconcile it with the directory.
@@ -582,11 +892,35 @@ pub fn read(dir: &Path, fallback_created_at: &str) -> Result<(TopicIndex, bool),
         TopicIndex::default()
     };
 
+    import_all_legacy(dir)?;
     let adopted = adopt_orphans(dir, &mut index, fallback_created_at);
     index
         .topics
         .sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.topic_id.cmp(&b.topic_id)));
     Ok((index, adopted || !existed))
+}
+
+/// Carry every `.jsonl` next to the index into its topic's SQLite file
+/// ([`import_legacy`]), so the scan after it sees each topic as one file.
+///
+/// A failure fails the read of the index, as a failed carry-in of the single
+/// flow before topics does (`room_log.rs`): a list read past it would be
+/// missing the topic whose file could not be carried in, and say nothing.
+fn import_all_legacy(dir: &Path) -> Result<(), String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some(LEGACY_EXTENSION) {
+            continue;
+        }
+        let Some(topic_id) = path.file_stem().and_then(|stem| stem.to_str()) else {
+            continue;
+        };
+        import_legacy(dir, topic_id)?;
+    }
+    Ok(())
 }
 
 /// Give an entry to every topic file the index does not name.
@@ -609,7 +943,9 @@ fn adopt_orphans(dir: &Path, index: &mut TopicIndex, fallback_created_at: &str) 
         if index.find(topic_id).is_some() {
             continue;
         }
-        let (posts, _) = read_posts(&path);
+        // A file that cannot be read still gets its entry, dated by the
+        // fallback: leaving it out would hide a topic that is there.
+        let (posts, _) = read_posts(dir, topic_id).unwrap_or_default();
         let first = posts.first();
         index.topics.push(Topic {
             topic_id: topic_id.to_string(),
@@ -655,6 +991,11 @@ pub fn write(dir: &Path, index: &TopicIndex) -> Result<(), String> {
 /// carries for a file that never existed — and taking the entry out is exactly
 /// what is wanted for it.
 ///
+/// The posts are the SQLite file and what SQLite keeps beside it, the `.jsonl`
+/// not carried in yet, and the `.jsonl` set aside by the carry-in (#687). The
+/// `.jsonl` not carried in goes first: left, it is what the next read carries
+/// in as the topic again.
+///
 /// The attachments go with the posts that carried their paths (#223). Kept,
 /// they would be files nothing names any more, in a topic that is gone.
 ///
@@ -666,10 +1007,31 @@ pub fn delete(dir: &Path, index: &mut TopicIndex, topic_id: &str) -> Result<(), 
             "Refusing to delete a topic whose id is not one file name: {topic_id}"
         ));
     }
-    match std::fs::remove_file(topic_path(dir, topic_id)) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(format!("Failed to delete the topic's log: {e}")),
+    {
+        let _guard = store_lock();
+        // The `.jsonl` not carried in yet before the database: left behind, it
+        // is what the next read would carry in as the topic again.
+        remove_if_there(&legacy_topic_path(dir, topic_id), "log")?;
+        remove_if_there(&topic_path(dir, topic_id), "log")?;
+        for suffix in SQLITE_SIDE_SUFFIXES {
+            let mut side = topic_path(dir, topic_id).into_os_string();
+            side.push(suffix);
+            remove_if_there(Path::new(&side), "log")?;
+        }
+        // The `.jsonl` set aside by the carry-in (#687): kept against the
+        // carry-in having gone wrong, and a topic deleted is not one to check
+        // that against any more.
+        if let Ok(entries) = std::fs::read_dir(dir.join(LEGACY_ARCHIVE_DIR)) {
+            let exact = format!("{topic_id}.{LEGACY_EXTENSION}");
+            let numbered = format!("{topic_id} (");
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(name) = name.to_str() else { continue };
+                if name == exact || name.starts_with(&numbered) {
+                    remove_if_there(&entry.path(), "old log")?;
+                }
+            }
+        }
     }
     // The attachments after the posts: the posts are the topic, and a failure
     // between the two leaves the entry #117 describes with the files still
@@ -693,6 +1055,15 @@ pub fn delete(dir: &Path, index: &mut TopicIndex, topic_id: &str) -> Result<(), 
     }
     index.forget(topic_id);
     Ok(())
+}
+
+/// Remove one file of a topic's; a file that is not there is not a failure.
+fn remove_if_there(path: &Path, what: &str) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("Failed to delete the topic's {what}: {e}")),
+    }
 }
 
 #[cfg(test)]
@@ -734,9 +1105,7 @@ mod tests {
             to: Vec::new(),
             ts: ts.to_string(),
         };
-        let mut line = serde_json::to_string(&post).expect("serialize");
-        line.push('\n');
-        std::fs::write(topic_path(dir, topic_id), line).expect("write topic");
+        append(dir, topic_id, &post).expect("append");
     }
 
     fn read_now(dir: &Path) -> TopicIndex {
@@ -943,15 +1312,164 @@ mod tests {
     #[test]
     fn a_torn_line_is_skipped_and_counted_rather_than_failing_the_read() {
         let scratch = Scratch::new();
-        put_topic(scratch.path(), "alpha", "読める行", "2026-08-27T10:00:00+09:00");
-        let path = topic_path(scratch.path(), "alpha");
-        let mut content = std::fs::read_to_string(&path).expect("read");
-        content.push_str("{\"message_id\":\"torn\",\"spea\n");
-        std::fs::write(&path, content).expect("write");
+        let line = r#"{"message_id":"a","speaker":"Lin","content":"読める行","ts":"2026-08-27T10:00:00+09:00"}"#;
+        std::fs::write(
+            legacy_topic_path(scratch.path(), "alpha"),
+            format!("{line}\n{{\"message_id\":\"torn\",\"spea\n"),
+        )
+        .expect("write");
 
-        let (posts, skipped) = read_posts(&path);
+        let (posts, skipped) = read_posts(scratch.path(), "alpha").expect("read");
         assert_eq!(posts.len(), 1);
         assert_eq!(skipped, 1);
+        // Said on every read, as it was while the line was in the file.
+        let (_, skipped) = read_posts(scratch.path(), "alpha").expect("read again");
+        assert_eq!(skipped, 1);
+    }
+
+    /// The fields of a post go in as columns and come back as they went in:
+    /// the optional ones absent when absent, the addressees as the list.
+    #[test]
+    fn a_post_reads_back_as_it_was_appended() {
+        let scratch = Scratch::new();
+        let full = LoggedPost {
+            role: Some("admin".to_string()),
+            message_id: "m1".to_string(),
+            speaker: "Master".to_string(),
+            full_name: Some("Original".to_string()),
+            account: Some("master".to_string()),
+            from_app: true,
+            content: "一行目\n二行目".to_string(),
+            to: vec!["Lin".to_string(), "Lay".to_string()],
+            ts: "2026-12-08T10:00:00+09:00".to_string(),
+        };
+        let bare = LoggedPost {
+            role: None,
+            message_id: "m2".to_string(),
+            speaker: "Lin".to_string(),
+            full_name: None,
+            account: None,
+            from_app: false,
+            content: "x".to_string(),
+            to: Vec::new(),
+            ts: "2026-12-08T10:00:01+09:00".to_string(),
+        };
+
+        assert!(append(scratch.path(), "t", &full).expect("append"), "the first post");
+        assert!(!append(scratch.path(), "t", &bare).expect("append"), "not the first");
+
+        let (posts, skipped) = read_posts(scratch.path(), "t").expect("read");
+        assert_eq!(skipped, 0);
+        let as_json = |post: &LoggedPost| serde_json::to_value(post).expect("serialize");
+        assert_eq!(as_json(&posts[0]), as_json(&full));
+        assert_eq!(as_json(&posts[1]), as_json(&bare));
+        assert!(topic_path(scratch.path(), "t").is_file());
+        assert!(!legacy_topic_path(scratch.path(), "t").exists(), "nothing is written as JSON lines");
+    }
+
+    /// A topic's old `.jsonl` is carried into its SQLite file on the first read
+    /// of the index, and set aside unchanged rather than deleted (#687).
+    #[test]
+    fn an_old_jsonl_is_carried_in_and_set_aside_unchanged() {
+        let scratch = Scratch::new();
+        let one = r#"{"message_id":"a","speaker":"Lin","content":"最初の一言","ts":"2026-08-27T10:00:00+09:00"}"#;
+        let two = r#"{"message_id":"b","speaker":"Lay","content":"二番目","to":"Claude Lin","ts":"2026-08-27T10:01:00+09:00"}"#;
+        let original = format!("{one}\n{two}\n");
+        std::fs::write(legacy_topic_path(scratch.path(), "alpha"), &original).expect("write");
+
+        let (index, needs_write) = read(scratch.path(), NOW).expect("read");
+        assert!(needs_write);
+        let topic = index.find("alpha").expect("adopted");
+        assert_eq!(topic.title, "最初の一言");
+        assert_eq!(topic.created_at, "2026-08-27T10:00:00+09:00");
+
+        assert!(!legacy_topic_path(scratch.path(), "alpha").exists());
+        assert_eq!(
+            std::fs::read_to_string(archived_legacy_path(scratch.path(), "alpha")).expect("archived"),
+            original,
+        );
+        let (posts, skipped) = read_posts(scratch.path(), "alpha").expect("read");
+        assert_eq!(skipped, 0);
+        let ids: Vec<&str> = posts.iter().map(|post| post.message_id.as_str()).collect();
+        assert_eq!(ids, ["a", "b"]);
+        assert_eq!(posts[1].to, ["Claude Lin"]);
+
+        // The set-aside file is not a topic, and is not carried in again.
+        let (index, _) = read(scratch.path(), NOW).expect("read again");
+        assert_eq!(index.topics.len(), 1);
+        assert_eq!(read_posts(scratch.path(), "alpha").expect("read").0.len(), 2);
+    }
+
+    /// Whatever reaches a topic first carries its `.jsonl` in, so a post
+    /// appended before the index was read still comes after the old posts.
+    #[test]
+    fn an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts() {
+        let scratch = Scratch::new();
+        let old = r#"{"message_id":"old","speaker":"Lin","content":"前","ts":"2026-08-27T10:00:00+09:00"}"#;
+        std::fs::write(legacy_topic_path(scratch.path(), "alpha"), format!("{old}\n")).expect("write");
+        assert!(has_posts(scratch.path(), "alpha"), "a jsonl not carried in yet has posts");
+
+        put_topic(scratch.path(), "alpha", "後", NOW);
+
+        let (posts, _) = read_posts(scratch.path(), "alpha").expect("read");
+        let contents: Vec<&str> = posts.iter().map(|post| post.content.as_str()).collect();
+        assert_eq!(contents, ["前", "後"]);
+        assert!(has_posts(scratch.path(), "alpha"));
+    }
+
+    /// A run that ended after the rows were committed and before the `.jsonl`
+    /// was moved leaves both; the next call moves the file and does not put
+    /// the posts in twice.
+    #[test]
+    fn a_jsonl_left_after_its_rows_went_in_is_only_set_aside() {
+        let scratch = Scratch::new();
+        let line = r#"{"message_id":"a","speaker":"Lin","content":"一度だけ","ts":"2026-08-27T10:00:00+09:00"}"#;
+        std::fs::write(legacy_topic_path(scratch.path(), "alpha"), format!("{line}\n")).expect("write");
+        import_legacy(scratch.path(), "alpha").expect("import");
+        std::fs::copy(
+            archived_legacy_path(scratch.path(), "alpha"),
+            legacy_topic_path(scratch.path(), "alpha"),
+        )
+        .expect("put it back");
+
+        let (posts, _) = read_posts(scratch.path(), "alpha").expect("read");
+        assert_eq!(posts.len(), 1, "the posts are in once");
+        assert!(!legacy_topic_path(scratch.path(), "alpha").exists());
+        assert!(scratch.path().join(LEGACY_ARCHIVE_DIR).join("alpha (2).jsonl").is_file());
+    }
+
+    /// Deleting a topic takes its SQLite file, a `.jsonl` not carried in yet,
+    /// and the `.jsonl` set aside; none of them brings the topic back.
+    #[test]
+    fn deleting_takes_the_sqlite_file_and_every_old_jsonl() {
+        let scratch = Scratch::new();
+        let line = r#"{"message_id":"a","speaker":"Lin","content":"消す","ts":"2026-08-27T10:00:00+09:00"}"#;
+        std::fs::write(legacy_topic_path(scratch.path(), "alpha"), format!("{line}\n")).expect("write");
+        let mut index = read_now(scratch.path());
+        assert!(archived_legacy_path(scratch.path(), "alpha").is_file());
+        put_topic(scratch.path(), "alpha", "後から", NOW);
+        // A second `.jsonl` for the same topic, as a crash would leave one.
+        std::fs::write(legacy_topic_path(scratch.path(), "alpha"), format!("{line}\n")).expect("write");
+        // And one for a topic nothing has read yet.
+        std::fs::write(legacy_topic_path(scratch.path(), "beta"), format!("{line}\n")).expect("write");
+
+        delete(scratch.path(), &mut index, "alpha").expect("delete");
+        delete(scratch.path(), &mut index, "beta").expect("delete");
+        write(scratch.path(), &index).expect("write");
+
+        for id in ["alpha", "beta"] {
+            assert!(!topic_path(scratch.path(), id).exists());
+            assert!(!legacy_topic_path(scratch.path(), id).exists());
+            assert!(!archived_legacy_path(scratch.path(), id).exists());
+        }
+        let left: Vec<_> = std::fs::read_dir(scratch.path())
+            .expect("dir")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .filter(|name| name != INDEX_FILE && name != LEGACY_ARCHIVE_DIR)
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+        assert!(read_now(scratch.path()).topics.is_empty());
     }
 
     /// A line written before `account` existed carries none, and reads as
@@ -960,14 +1478,14 @@ mod tests {
     #[test]
     fn the_account_is_read_back_when_written_and_absent_when_not() {
         let scratch = Scratch::new();
-        let path = scratch.path().join("t.jsonl");
+        let path = legacy_topic_path(scratch.path(), "t");
         let before = r#"{"message_id":"a","speaker":"webhook","content":"x","ts":"2026-09-27T00:00:00Z"}"#;
         let after = r#"{"message_id":"b","speaker":"github-webhook-mcp","full_name":"Original Webhook", "account":"mcp-github-webhook-mcp","content":"y","ts":"2026-09-28T00:00:00Z"}"#;
         std::fs::write(&path, format!("{before}
 {after}
 ")).expect("write");
 
-        let (posts, skipped) = read_posts(&path);
+        let (posts, skipped) = read_posts(scratch.path(), "t").expect("read");
         assert_eq!(skipped, 0);
         assert_eq!(posts[0].account, None);
         assert_eq!(posts[0].full_name, None);
@@ -986,12 +1504,12 @@ mod tests {
     #[test]
     fn the_app_s_own_post_is_read_back_as_the_app_s() {
         let scratch = Scratch::new();
-        let path = scratch.path().join("t.jsonl");
+        let path = legacy_topic_path(scratch.path(), "t");
         let before = r#"{"message_id":"a","speaker":"Pullcept","content":"x","ts":"2026-10-07T00:00:00Z"}"#;
         let after = r#"{"message_id":"b","speaker":"Pullcept","from_app":true,"content":"y","ts":"2026-10-08T00:00:00Z"}"#;
         std::fs::write(&path, format!("{before}\n{after}\n")).expect("write");
 
-        let (posts, skipped) = read_posts(&path);
+        let (posts, skipped) = read_posts(scratch.path(), "t").expect("read");
         assert_eq!(skipped, 0);
         assert!(!posts[0].from_app, "a line without the key is not the app's");
         assert!(posts[1].from_app);
@@ -1009,7 +1527,7 @@ mod tests {
     #[test]
     fn a_single_addressee_written_before_the_list_reads_as_a_list_of_one() {
         let scratch = Scratch::new();
-        let path = scratch.path().join("t.jsonl");
+        let path = legacy_topic_path(scratch.path(), "t");
         let one = r#"{"message_id":"a","speaker":"Master","content":"x","to":"Claude Lay","ts":"2026-09-27T00:00:00Z"}"#;
         let many = r#"{"message_id":"b","speaker":"Master","content":"y","to":["Claude Lay","Claude Lin"],"ts":"2026-09-28T00:00:00Z"}"#;
         let room = r#"{"message_id":"c","speaker":"Master","content":"z","ts":"2026-09-28T00:00:01Z"}"#;
@@ -1017,7 +1535,7 @@ mod tests {
         std::fs::write(&path, [one, many, room, null].join("
 ")).expect("write");
 
-        let (posts, skipped) = read_posts(&path);
+        let (posts, skipped) = read_posts(scratch.path(), "t").expect("read");
         assert_eq!(skipped, 0);
         assert_eq!(posts[0].to, ["Claude Lay"]);
         assert_eq!(posts[1].to, ["Claude Lay", "Claude Lin"]);

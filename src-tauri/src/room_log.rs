@@ -17,7 +17,7 @@
 //! ```text
 //! logs/{room}/index.json      one entry per topic: name, when it was made,
 //!                             and the session each account was in
-//! logs/{room}/{topic}.jsonl   one topic's posts, append-only
+//! logs/{room}/{topic}.sqlite  one topic's posts, one row each, appended to
 //! ```
 //!
 //! One file per topic rather than one file with a `topic_id` column, for two
@@ -28,7 +28,7 @@
 //! index does.
 //!
 //! **The directory is what exists; the index annotates it.** A topic's posts
-//! are the file, and `read_index` adopts any `.jsonl` it finds without an
+//! are the file, and `read_index` adopts any topic file it finds without an
 //! entry. That is what makes lazy creation safe: a launch mints a topic and
 //! writes nothing, so a run where nothing was said leaves no row in the list
 //! (#115, 決定5から導かれること) — and the one window that would otherwise
@@ -50,9 +50,16 @@
 //! one topic the first time the index is built. It is moved, not copied and not
 //! dropped (#115, decision 8), and the scan above is what gives it its entry.
 //!
-//! One line is one post, and it carries the six fields a post is:
+//! **A topic's posts are a SQLite file, one row per post (#687).** They were a
+//! `.jsonl` file, one line per post, until then. The crate carries a topic's
+//! `.jsonl` into its SQLite file the first time anything touches the topic, and
+//! sets the `.jsonl` aside rather than deleting it; nothing writes JSON lines
+//! any more. The single flow above is moved in as a `.jsonl` and carried in by
+//! the same step.
+//!
+//! One row is one post, and it carries the six fields a post is:
 //! `message_id` / `speaker` / `account` / `content` / `to` / `ts`. `account` is
-//! written only when the speaker declared one, as `to` is only when there is an
+//! present only when the speaker declared one, as `to` is only when there is an
 //! addressee, and a line from before it existed reads as declaring none.
 //!
 //! `account` is among them because it is who spoke, the way `speaker` is (#193).
@@ -66,7 +73,7 @@
 //! back; what a later reader would draw is a colour nobody is declaring any
 //! more. `own` is not among them either, and could not be: the type it comes
 //! from says so itself — it is a property of whoever is looking, not of whoever
-//! spoke (`room.rs`) — so a file that recorded it would be recording one
+//! spoke (`room.rs`) — so a log that recorded it would be recording one
 //! viewer's position as if it were part of the utterance.
 //!
 //! The room's name occupies a position in the path and is fixed at `main`:
@@ -81,7 +88,6 @@
 use parking_lot::Mutex;
 use room_floor::Post;
 use serde::Serialize;
-use std::io::Write;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
 use topic_index::TopicIndex;
@@ -179,11 +185,6 @@ pub(crate) fn room_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir.join("logs").join(ROOM_NAME))
 }
 
-/// Where one topic's posts live.
-fn topic_path(app: &AppHandle, topic_id: &str) -> Result<PathBuf, String> {
-    Ok(topic_index::topic_path(&room_dir(app)?, topic_id))
-}
-
 /// Where one topic's stopped Codex seats keep their marks (#312, #403): beside
 /// the topic's posts, so deleting the topic deletes them (`topic_index::delete`).
 pub fn mailboxes_path(app: &AppHandle, topic_id: &str) -> Result<PathBuf, String> {
@@ -247,7 +248,7 @@ fn migrate_legacy(app: &AppHandle) -> Result<(), String> {
     }
     let dir = room_dir(app)?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create the room log dir: {e}"))?;
-    let destination = dir.join(format!("{}.jsonl", uuid::Uuid::new_v4()));
+    let destination = topic_index::legacy_topic_path(&dir, &uuid::Uuid::new_v4().to_string());
     if std::fs::rename(&legacy, &destination).is_ok() {
         return Ok(());
     }
@@ -318,7 +319,7 @@ pub(crate) fn announce(app: &AppHandle) {
 /// Put one post at the end of a topic.
 ///
 /// Called from inside the room's own critical section, which is what makes the
-/// file's order the floor's order. The alternative — appending once the lock is
+/// rows' order the floor's order. The alternative — appending once the lock is
 /// dropped — leaves two speakers the floor has already ordered to reach the disk
 /// in whichever order the scheduler hands them, and the room would then hold two
 /// orderings of one conversation instead of one (`room.rs`).
@@ -333,35 +334,10 @@ pub(crate) fn announce(app: &AppHandle) {
 /// doing the screen's work with the room stopped; `room.rs` reports once it is
 /// out.
 ///
-/// The content may contain newlines. It stays one line per post regardless,
-/// because what is written is JSON and JSON escapes them.
+/// The write is the crate's (`topic_index::append`): one row in one
+/// transaction, so no post is half put down.
 pub fn append(app: &AppHandle, topic_id: &str, post: &Post, role: &str) -> Result<bool, String> {
-    let path = topic_path(app, topic_id)?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("Failed to create the room log dir: {e}"))?;
-    }
-    // Read before the write, so "first" means the first in the topic and not
-    // the first this process wrote. A missing file and an empty one are the
-    // same state here.
-    let first = std::fs::metadata(&path)
-        .map(|meta| meta.len() == 0)
-        .unwrap_or(true);
-
-    let mut line = serde_json::to_string(&logged(post, role))
-        .map_err(|e| format!("Failed to serialize the post: {e}"))?;
-    line.push('\n');
-
-    let mut file = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .map_err(|e| format!("Failed to open the room log: {e}"))?;
-    // One write of the whole line, so no line is half put down by one call and
-    // finished by another's.
-    file.write_all(line.as_bytes())
-        .map_err(|e| format!("Failed to append to the room log: {e}"))?;
-    Ok(first)
+    topic_index::append(&room_dir(app)?, topic_id, &logged(post, role))
 }
 
 /// Give a topic its entry and its name, from the first thing said in it.
@@ -403,8 +379,7 @@ pub fn realize_from_first_post(app: &AppHandle, topic: &TopicRef, content: &str)
 /// screen makes. One function, so the two surfaces cannot disagree about what a
 /// topic contains.
 pub fn topic_posts(app: &AppHandle, topic_id: &str) -> Result<Vec<LoggedPost>, String> {
-    let path = topic_path(app, topic_id)?;
-    let (posts, skipped) = topic_index::read_posts(&path);
+    let (posts, skipped) = topic_index::read_posts(&room_dir(app)?, topic_id)?;
     if skipped > 0 {
         report(app, format!("読めなかった記録が {skipped} 件あります"));
     }
@@ -418,8 +393,7 @@ pub fn topic_posts(app: &AppHandle, topic_id: &str) -> Result<Vec<LoggedPost>, S
 /// [`topic_posts`]: the answer needed is whether, and reading the topic to get
 /// it would charge every launch the length of the conversation.
 ///
-/// Unreadable is answered as no history, the way [`topic_posts`] answers a
-/// missing file with no posts. Nothing is reported on the error surface: this
+/// A room directory that cannot be resolved is answered as no history. Nothing is reported on the error surface: this
 /// is a question asked to word one sentence of the manners, and a failure to
 /// answer it costs the session a sentence it can still reach the pull without.
 pub fn topic_has_posts(app: &AppHandle, topic_id: &str) -> bool {

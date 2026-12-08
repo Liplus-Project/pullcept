@@ -34,13 +34,16 @@ pub fn save(dir: &Path, topic: &str, value: &Value) -> Result<(), String> {
     std::fs::rename(temp, path).map_err(|e| e.to_string())
 }
 /// An ID must be unique in this topic's persisted log and carry delivery-time admin evidence.
+/// A log with any record that could not be read is not evidence (#687 keeps this strict:
+/// a `.jsonl` line that did not parse when it was carried in still refuses).
 pub fn message(dir: &Path, topic: &str, id: &str) -> Result<super::LoggedPost, String> {
     path(dir, topic)?;
-    let text = std::fs::read_to_string(super::topic_path(dir, topic)).map_err(|e| e.to_string())?;
+    let (posts, skipped) = super::read_posts(dir, topic)?;
+    if skipped > 0 {
+        return Err(format!("Invalid topic log: {skipped} unreadable records"));
+    }
     let mut found = None;
-    for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let post: super::LoggedPost =
-            serde_json::from_str(line).map_err(|e| format!("Invalid topic log: {e}"))?;
+    for post in posts {
         if post.message_id == id {
             if found.is_some() {
                 return Err("Ambiguous message id".into());
@@ -68,21 +71,22 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("work-evidence-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = serde_json::json!({"message_id":"m","speaker":"human","content":"yes","ts":"now"});
-        std::fs::write(super::super::topic_path(&dir, "t"), format!("{p}\n")).unwrap();
-        assert!(human_answer(&dir, "t", "m").is_err());
+        let post = |value: &Value| serde_json::from_value::<super::super::LoggedPost>(value.clone()).unwrap();
+        super::super::append(&dir, "plain", &post(&p)).unwrap();
+        assert!(human_answer(&dir, "plain", "m").is_err());
         let mut p = p;
         p["role"] = "admin".into();
-        std::fs::write(super::super::topic_path(&dir, "t"), format!("{p}\n")).unwrap();
+        super::super::append(&dir, "t", &post(&p)).unwrap();
         assert_eq!(human_answer(&dir, "t", "m").unwrap()["content"], "yes");
         assert!(human_answer(&dir, "other", "m").is_err());
-        std::fs::write(super::super::topic_path(&dir, "t"), format!("{p}\n{p}\n")).unwrap();
-        assert!(human_answer(&dir, "t", "m").is_err());
-        std::fs::write(
-            super::super::topic_path(&dir, "t"),
-            format!("{p}\nbroken\n"),
-        )
-        .unwrap();
-        assert!(human_answer(&dir, "t", "m").is_err());
+        super::super::append(&dir, "twice", &post(&p)).unwrap();
+        super::super::append(&dir, "twice", &post(&p)).unwrap();
+        assert!(human_answer(&dir, "twice", "m").is_err());
+        // A line of the old log that did not parse when it was carried in.
+        std::fs::write(super::super::legacy_topic_path(&dir, "torn"), format!("{p}
+broken
+")).unwrap();
+        assert!(human_answer(&dir, "torn", "m").is_err());
         save(&dir, "t", &serde_json::json!({"records":{}})).unwrap();
         assert!(read(&dir, "t").is_ok());
         std::fs::write(path(&dir, "t").unwrap(), "broken").unwrap();
