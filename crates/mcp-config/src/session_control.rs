@@ -1,6 +1,7 @@
 //! App-owned, retry-safe session operation records (#415).
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 pub const CAPABILITY_ENV: &str = "PULLCEPT_CONTROL_CAPABILITY";
 pub struct ControlBinding {
@@ -44,6 +45,42 @@ pub enum Action {
 pub enum Mode {
     Fresh,
     Resume,
+}
+
+/// The completion notice already exists in room history while it waits for
+/// terminal delivery. Statusline shows startup progress, not composer focus.
+/// This grace is a mitigation for the first Enter reaching Claude too early.
+#[derive(Debug, PartialEq, Eq)]
+pub enum StartupDelivery {
+    Wait,
+    Submit,
+    HistoryOnly,
+}
+
+pub fn startup_delivery(
+    current_launch: bool,
+    waiting: Duration,
+    since_statusline: Option<Duration>,
+) -> StartupDelivery {
+    const LIMIT: Duration = Duration::from_secs(15);
+    const GRACE: Duration = Duration::from_secs(1);
+    if !current_launch || waiting >= LIMIT {
+        StartupDelivery::HistoryOnly
+    } else if since_statusline.is_some_and(|elapsed| elapsed >= GRACE) {
+        StartupDelivery::Submit
+    } else {
+        StartupDelivery::Wait
+    }
+}
+
+/// In-memory eligibility for first activation in this app process.
+#[derive(Default)]
+pub struct StartupWelcomes(BTreeSet<String>);
+
+impl StartupWelcomes {
+    pub fn reserve(&mut self, account: &str, eligible_launch: bool) -> bool {
+        self.0.insert(account.to_owned()) && eligible_launch
+    }
 }
 
 #[derive(Clone)]
@@ -284,6 +321,43 @@ pub fn notice_text(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_notice_waits_for_statusline_and_grace() {
+        use StartupDelivery::{Submit, Wait};
+        let waiting = Duration::from_secs(2);
+        assert_eq!(startup_delivery(true, waiting, None), Wait);
+        assert_eq!(startup_delivery(true, waiting, Some(Duration::from_millis(999))), Wait);
+        assert_eq!(startup_delivery(true, waiting, Some(Duration::from_secs(1))), Submit);
+    }
+
+    #[test]
+    fn restart_notice_stays_in_history_after_expiry_or_relaunch() {
+        let statusline = Some(Duration::from_secs(2));
+        assert_eq!(
+            startup_delivery(false, Duration::from_secs(3), statusline),
+            StartupDelivery::HistoryOnly,
+        );
+        assert_eq!(
+            startup_delivery(true, Duration::from_secs(15), statusline),
+            StartupDelivery::HistoryOnly,
+        );
+        assert_eq!(
+            startup_delivery(true, Duration::from_secs(15), None),
+            StartupDelivery::HistoryOnly,
+        );
+    }
+
+    #[test]
+    fn a_welcome_is_reserved_only_on_an_accounts_first_eligible_activation() {
+        let mut welcomes = StartupWelcomes::default();
+        assert!(welcomes.reserve("a", true));
+        assert!(!welcomes.reserve("a", true));
+        assert!(!welcomes.reserve("b", false));
+        assert!(!welcomes.reserve("b", true));
+        assert!(welcomes.reserve("c", true));
+        assert!(StartupWelcomes::default().reserve("a", true));
+    }
     fn request(action: Action) -> Request {
         Request {
             operation_id: "op".into(),

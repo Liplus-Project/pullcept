@@ -47,10 +47,11 @@
 use crate::session::RoomSeats;
 use mcp_config::hook_activity::{Activity, Reporter};
 use mcp_config::permission_prompt::{Decision, Press, Request};
-use mcp_config::prompt_hold::{self, Item, Queue};
+use mcp_config::prompt_hold::{self, Item, Queue, TurnReceipt};
 use parking_lot::Mutex;
 use serde_json::Value;
 use std::collections::HashMap;
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::oneshot;
 
@@ -93,6 +94,7 @@ struct Seat {
     posts: Queue,
     /// What its own task hooks have listed so far (#551).
     plan: mcp_config::work_status::ClaudePlan,
+    receipt: TurnReceipt,
 }
 
 impl Seat {
@@ -103,6 +105,7 @@ impl Seat {
             held: Vec::new(),
             posts: Queue::new(),
             plan: Default::default(),
+            receipt: TurnReceipt::default(),
         }
     }
 
@@ -121,6 +124,17 @@ impl Seat {
     /// agent is waiting.
     fn to_hand_over(&self) -> bool {
         !self.posts.is_empty() && !self.activity.any_waiting()
+    }
+
+    fn follow_launch(&mut self, topic_id: &str, account_id: &str, pty_id: &str) {
+        if self.reporter.pty_id() == pty_id {
+            return;
+        }
+        let old = std::mem::replace(self, Self::new(topic_id, account_id, pty_id));
+        for held in old.held {
+            held.settle("relaunch");
+        }
+        self.posts = old.posts.carry();
     }
 }
 
@@ -150,22 +164,26 @@ impl HookSeats {
         let Some(pty_id) = app.state::<RoomSeats>().running_pty(topic_id, account_id) else {
             return;
         };
+        let receipt = if matches!(event, "UserPromptSubmit" | "Stop") {
+            serde_json::from_slice::<Value>(body).ok().filter(|value| value["hook_event_name"] == event)
+        } else { None };
+        let message_id = if event == "UserPromptSubmit" {
+            receipt.as_ref()
+                .and_then(|value| terminal_input::prompt_delivery_id(value.get("prompt")?.as_str()?))
+        } else { None };
         let (told, hand_over, steps) = {
             let mut seats = self.seats.lock();
             let key = (topic_id.to_string(), account_id.to_string());
             let seat = seats
                 .entry(key)
                 .or_insert_with(|| Seat::new(topic_id, account_id, &pty_id));
-            if seat.reporter.pty_id() != pty_id {
-                // Launched again: the last run's prompts are gone with it, and
-                // what the room kept for it goes to this one.
-                let old = std::mem::replace(seat, Seat::new(topic_id, account_id, &pty_id));
-                for held in old.held {
-                    held.settle("relaunch");
-                }
-                seat.posts = old.posts.carry();
-            }
+            seat.follow_launch(topic_id, account_id, &pty_id);
             seat.activity.hear(event, body);
+            match event {
+                "UserPromptSubmit" => seat.receipt.submit(message_id),
+                "Stop" if receipt.is_some() => seat.receipt.stop(Instant::now()),
+                _ => {}
+            }
             seat.settle();
             let steps = seat.plan.feed(event, body);
             (seat.reporter.next(&seat.activity), seat.to_hand_over(), steps)
@@ -178,7 +196,7 @@ impl HookSeats {
             let _ = app.emit("seat-activity", event);
         }
         if hand_over {
-            schedule_hand_over(app, topic_id, account_id);
+            schedule_hand_over(app, topic_id, account_id, &pty_id);
         }
     }
 
@@ -244,8 +262,23 @@ impl HookSeats {
             let _ = app.emit("seat-activity", event);
         }
         if let Some((topic_id, account_id)) = hand_over {
-            schedule_hand_over(app, &topic_id, &account_id);
+            schedule_hand_over(app, &topic_id, &account_id, pty_id);
         }
+    }
+
+    /// A restart may submit its next post only after the same launch accepted
+    /// the previous label and ended that turn.
+    pub(crate) fn can_follow_message(
+        &self,
+        topic_id: &str,
+        account_id: &str,
+        pty_id: &str,
+        message_id: &str,
+    ) -> bool {
+        self.seats.lock().get(&(topic_id.into(), account_id.into())).is_some_and(|seat| {
+            seat.reporter.pty_id() == pty_id && seat.activity.idle()
+                && seat.receipt.can_follow(message_id, Instant::now())
+        })
     }
 
     /// What the room would type into the terminal `pty_id`, kept when that
@@ -274,11 +307,11 @@ impl HookSeats {
     /// Hand the posts kept for one seat over, once its wait has ended
     /// (`prompt_hold`). Each item is taken under the lock and typed outside
     /// it.
-    fn hand_over(&self, app: &AppHandle, topic_id: &str, account_id: &str) {
+    fn hand_over(&self, app: &AppHandle, topic_id: &str, account_id: &str, expected_pty: &str) {
         let key = (topic_id.to_string(), account_id.to_string());
         {
             let mut seats = self.seats.lock();
-            let Some(seat) = seats.get_mut(&key) else {
+            let Some(seat) = seats.get_mut(&key).filter(|seat| seat.reporter.pty_id() == expected_pty) else {
                 return;
             };
             let waiting = seat.activity.any_waiting();
@@ -290,7 +323,7 @@ impl HookSeats {
         loop {
             let (item, pty_id) = {
                 let mut seats = self.seats.lock();
-                let Some(seat) = seats.get_mut(&key) else {
+                let Some(seat) = seats.get_mut(&key).filter(|seat| seat.reporter.pty_id() == expected_pty) else {
                     return;
                 };
                 let waiting = seat.activity.any_waiting();
@@ -425,12 +458,13 @@ pub fn type_or_keep(app: &AppHandle, pty_id: &str, item: Item) -> bool {
 
 /// Begin a seat's hand-over `prompt_hold::RELEASE_GRACE` after its wait
 /// ended, if no wait has begun by then (`HookSeats::hand_over` reads it again).
-fn schedule_hand_over(app: &AppHandle, topic_id: &str, account_id: &str) {
+fn schedule_hand_over(app: &AppHandle, topic_id: &str, account_id: &str, pty_id: &str) {
     let app = app.clone();
     let (topic_id, account_id) = (topic_id.to_string(), account_id.to_string());
+    let pty_id = pty_id.to_string();
     std::thread::spawn(move || {
         std::thread::sleep(prompt_hold::RELEASE_GRACE);
-        app.state::<HookSeats>().hand_over(&app, &topic_id, &account_id);
+        app.state::<HookSeats>().hand_over(&app, &topic_id, &account_id, &pty_id);
     });
 }
 

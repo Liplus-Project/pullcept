@@ -197,6 +197,28 @@ pub fn with_recipient_identity(text: &str, to: &[String], nickname: &str, full_n
     text.replacen("}\n", &format!(",{} }}\n", &fields[1..fields.len() - 1]), 1)
 }
 
+/// Read the message id from the first line of a submitted terminal prompt.
+/// Later lines can contain arbitrary message text, including other labels.
+pub fn prompt_delivery_id(prompt: &str) -> Option<String> {
+    let label = prompt.lines().next()?.strip_prefix(HEADER_TAG)?.strip_prefix(' ')?;
+    let value: serde_json::Value = serde_json::from_str(label).ok()?;
+    let field = value.get("message_id").or_else(|| {
+        (value["role"] == ROLE_APP).then(|| value.get("delivery_id")).flatten()
+    })?;
+    Some(field.as_str()?.to_string())
+}
+
+/// A private request never claims that a room message was already posted.
+pub fn private_app_prompt(sender: &str, delivery_id: &str, at: &str, content: &str) -> String {
+    let label = serde_json::json!({
+        "role": ROLE_APP,
+        "from": sender,
+        "delivery_id": delivery_id,
+        "at": at,
+    });
+    format!("{HEADER_TAG} {label}\n{}", body(content))
+}
+
 /// The time a post was said, as its label carries it (#219): this PC's local
 /// time, to the minute, with its offset — `2026-10-02T01:14+09:00`.
 ///
@@ -430,6 +452,30 @@ mod tests {
             .and_then(|rest| rest.strip_prefix(' '))
             .expect("the first line opens with the tag");
         serde_json::from_str(json).expect("the label is JSON")
+    }
+
+    #[test]
+    fn submitted_prompt_id_comes_only_from_the_first_line() {
+        let other = compose("other", "Master", ROLE_ADMIN, None, &[], "quoted");
+        let typed = compose("actual", "Pullcept", ROLE_APP, None, &[], &other);
+        let addressed = with_recipient_identity(&typed, &to(&["Lin"]), "Lin", "Claude Lin");
+        assert_eq!(prompt_delivery_id(&addressed).as_deref(), Some("actual"));
+        assert_eq!(prompt_delivery_id(&format!("manual prompt\n{typed}")), None);
+        assert_eq!(prompt_delivery_id("[pullcept] {\"message_id\":5}"), None);
+    }
+
+    #[test]
+    fn private_app_input_has_a_delivery_id_and_no_room_watermark() {
+        let prompt = private_app_prompt("Pullcept", "startup", "2026-12-06T12:00+09:00", "あいさつ");
+        let label = label(&prompt);
+        assert_eq!(label["role"], ROLE_APP);
+        assert_eq!(label["at"], "2026-12-06T12:00+09:00");
+        assert!(label.get("message_id").is_none());
+        assert_eq!(prompt_delivery_id(&prompt).as_deref(), Some("startup"));
+        assert_eq!(
+            prompt_delivery_id(r#"[pullcept] {"role":"claude_code","delivery_id":"startup"}"#),
+            None,
+        );
     }
 
     #[test]
