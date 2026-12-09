@@ -26,9 +26,9 @@ fn setup_style(cwd: &str, args: &[String], command: &str, sealed: &[account_env:
     let mut options = style_setup::scoped_options(args, &effective, &home)?;
     options = mcp_config::codex::discovery_options(&options, &home)?;
     options.extend(["-c".into(), "features.codex_hooks=true".into()]);
-    let (entry, _) = crate::session::resolve_sidecar_paths()?;
-    let mut child = std::process::Command::new("node");
-    child.arg(entry.parent().unwrap().join("codex-style-setup.mjs"))
+    let sidecar = crate::session::resolve_sidecar()?;
+    let mut child = std::process::Command::new(&sidecar.node);
+    child.arg(sidecar.beside("codex-style-setup.mjs"))
         .arg(command).arg(base).arg(serde_json::to_string(&options).unwrap())
         .arg(canonical(&effective)?.to_string_lossy().trim_start_matches(r"\\?\"))
         .arg(style_setup::installed_hash(&effective)?)

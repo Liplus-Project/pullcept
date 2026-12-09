@@ -60,6 +60,11 @@ pub fn run() {
         // What each Claude Code seat is doing, as its hooks tell it (#331).
         .manage(hook_activity::HookSeats::new())
         .setup(|app| {
+            // Where an installed app's bundled sidecar is (#699), before
+            // anything resolves it.
+            if let Ok(dir) = app.path().resource_dir() {
+                session::set_resource_dir(dir);
+            }
             if let Err(error) = app.state::<session_control::SessionControl>().initialize(app.handle()) {
                 eprintln!("[session-control] {error}");
             }
