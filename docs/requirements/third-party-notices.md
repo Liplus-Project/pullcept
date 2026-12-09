@@ -2,7 +2,7 @@
 
 ## 目的
 
-アプリに入れて配る第三者のライブラリと crate について、版ごとの名前・ライセンス・著作権表示と本文をインストーラーに同梱し、縛りの強いライセンスのものを入れない。
+アプリに入れて配る第三者のライブラリ・crate・Node.js について、版ごとの名前・ライセンス・著作権表示と本文をインストーラーに同梱し、縛りの強いライセンスのものを入れない。
 
 ## 要求
 
@@ -11,7 +11,8 @@
 - **R-3 Rust の crate の表記** — `THIRD-PARTY-NOTICES-RUST.txt` は、Windows 版（`x86_64-pc-windows-msvc`）の通常の依存でたどれる第三者の crate を、`src-tauri/Cargo.lock` の版で挙げ、各 crate が持つライセンスのファイルの本文を写す。ライセンスのファイルを持たない crate は、名前を挙げたものだけ `scripts/rust-licences/` の本文を写す。
 - **R-4 Rust の crate のライセンス** — `AND` の各項に許すライセンスの選択が一つあることを求める。MPL-2.0 は名前を挙げた 5 件（`cssparser`・`cssparser-macros`・`dtoa-short`・`option-ext`・`selectors`）だけを、書き換えずに使うものとして受ける。許す外のものやライセンスのファイルの無いものがあれば止まる。
 - **R-5 インストーラーに入れる** — `LICENSE`・`NOTICE.txt`・`THIRD-PARTY-NOTICES.txt`・`THIRD-PARTY-NOTICES-RUST.txt` をインストーラーに同梱する（`src-tauri/tauri.conf.json` の `bundle.resources`）。
-- **R-6 版を上げたら作り直す** — 画面のライブラリを足すか版を上げたら `node scripts/third-party-notices.mjs` で、Rust の crate を足すか版を上げたら `node scripts/rust-notices.mjs` でファイルを作り直す。
+- **R-7 サイドカーと Node.js の表記** — `THIRD-PARTY-NOTICES.txt` は、インストーラーに入るまとめたサイドカーの束（[インストール版のサイドカー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/installed-sidecar.md) R-2）に esbuild が入れたパッケージを、その metafile から読んで、依存をたどらずにそのまま挙げる。許すライセンスは R-2 と同じである。公開したファイルにライセンスを持たない `github-webhook-mcp` は、名前を挙げて、そのリポジトリの NOTICE と LICENSE（`scripts/npm-licences/`）を写す。同梱する Node.js は、固定した版の LICENSE（`scripts/node-licence/LICENSE`）を写す。
+- **R-6 版を上げたら作り直す** — 画面のライブラリかサイドカーのパッケージを足すか版を上げたら、または同梱する Node.js の版を上げたら（`scripts/node-licence/LICENSE` も差し替える）`node scripts/third-party-notices.mjs` で、Rust の crate を足すか版を上げたら `node scripts/rust-notices.mjs` でファイルを作り直す。
 
 ## 適用範囲
 
@@ -23,6 +24,7 @@
 - **R-2** — `elkjs` が一覧に無い。
 - **R-3** — `THIRD-PARTY-NOTICES-RUST.txt` が挙げる crate と版がすべて `src-tauri/Cargo.lock` にある。
 - **R-5** — インストーラーの同梱物に四つのファイルがある。
+- **R-7** — 束に入ったパッケージがすべて一覧にあり、Node.js が固定した版で載る。
 
 ## 確認方法
 
@@ -31,10 +33,11 @@
 - **R-3** — `sidecar/test/third-party-notices.test.mjs`「THIRD-PARTY-NOTICES-RUST.txt lists only crates at the versions Cargo.lock holds, and ships (#360)」。
 - **R-4** — 未。
 - **R-5** — `sidecar/test/third-party-notices.test.mjs`「the installer carries the notices」、「THIRD-PARTY-NOTICES-RUST.txt lists only crates at the versions Cargo.lock holds, and ships (#360)」。`LICENSE` は未。
+- **R-7** — `sidecar/test/third-party-notices.test.mjs`「the sidecar bundle's packages and the shipped Node.js carry notices, and the installer carries both (#699)」。
 - **R-6** — 画面の側は R-1 の最初のテストが、作り直していない `THIRD-PARTY-NOTICES.txt` で落ちる。Rust の側は、`src-tauri/Cargo.lock` に無い版が残っていれば R-3 のテストが落ちる。足した crate が載っていないことは未。
 
 ## 実現
 
-- [scripts/third-party-notices.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/third-party-notices.mjs) — 画面のライブラリの表記（`ROOTS`・許すライセンス）
+- [scripts/third-party-notices.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/third-party-notices.mjs) — 画面のライブラリの表記（`ROOTS`・許すライセンス）、サイドカーの束のパッケージ（`sidecarPackages`）と Node.js
 - [scripts/rust-notices.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/rust-notices.mjs) — Rust の crate の表記（MPL-2.0 の 5 件、`scripts/rust-licences/`）
 - [src-tauri/tauri.conf.json](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/tauri.conf.json) — 同梱物（`bundle.resources`）

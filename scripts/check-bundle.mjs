@@ -1,0 +1,134 @@
+// Checks what `npm run tauri:build` produced (#699): that the installers carry
+// the Node.js and the bundled sidecar the installed app runs seats with, and
+// that the sidecar starts on that Node.js out of the installer's own files.
+//
+//   node scripts/check-bundle.mjs [target dir]   default src-tauri/target/release
+//
+// - the MSI is unpacked with `msiexec /a` (an administrative image: nothing is
+//   installed) and must hold node.exe beside pullcept.exe and sidecar/ beside
+//   them with index.mjs, webhook-bridge.mjs and the helpers;
+// - the NSIS setup is listed with 7-Zip where it is on PATH (CI's runner);
+// - from the unpacked MSI, node.exe runs sidecar/index.mjs and answers MCP
+//   `initialize` over stdio, and runs sidecar/webhook-bridge.mjs to a clean
+//   exit on stdin EOF, with no module missing.
+//
+// Prints the installers' sizes. Exits non-zero on the first failure.
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { COPIED } from "./build-sidecar.mjs";
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TARGET = process.argv[2] ?? join(REPO, "src-tauri", "target", "release");
+const SIDECAR_FILES = ["index.mjs", "webhook-bridge.mjs", ...COPIED];
+
+const fail = (message) => {
+  console.error(`check-bundle: ${message}`);
+  process.exit(1);
+};
+
+/** Every file under `dir`, as paths relative to it with `/`. */
+function walk(dir, base = dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((one) =>
+    one.isDirectory() ? walk(join(dir, one.name), base) : [relative(base, join(dir, one.name)).replaceAll("\\", "/")],
+  );
+}
+
+function only(dir, suffix) {
+  const found = existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(suffix)) : [];
+  if (found.length !== 1) fail(`expected one ${suffix} in ${dir}, found ${found.length}`);
+  return join(dir, found[0]);
+}
+
+const mib = (path) => `${(statSync(path).size / 1048576).toFixed(1)} MiB`;
+
+// tauri-build copies both beside the release executable too.
+for (const file of ["node.exe", "sidecar/index.mjs"]) {
+  if (!existsSync(join(TARGET, file))) fail(`${file} is not beside the built executable in ${TARGET}`);
+}
+
+const msi = only(join(TARGET, "bundle", "msi"), ".msi");
+const nsis = only(join(TARGET, "bundle", "nsis"), "-setup.exe");
+console.log(`MSI  ${mib(msi)}  ${msi}`);
+console.log(`NSIS ${mib(nsis)}  ${nsis}`);
+
+// The MSI's files, unpacked without installing.
+const image = mkdtempSync(join(tmpdir(), "pullcept-msi-"));
+process.on("exit", () => rmSync(image, { recursive: true, force: true }));
+const unpack = spawnSync("msiexec", ["/a", msi, "/qn", `TARGETDIR=${image}`], { stdio: "inherit", windowsHide: true });
+if (unpack.status !== 0) fail(`msiexec /a exited ${unpack.status}`);
+const files = walk(image);
+const exe = files.find((file) => file.toLowerCase().endsWith("/pullcept.exe"));
+if (!exe) fail("the MSI holds no pullcept.exe");
+const appDir = dirname(exe);
+for (const file of ["node.exe", ...SIDECAR_FILES.map((name) => `sidecar/${name}`)]) {
+  if (!files.includes(`${appDir}/${file}`)) fail(`the MSI holds no ${file} beside pullcept.exe`);
+}
+const node = join(image, appDir, "node.exe");
+const sidecar = join(image, appDir, "sidecar");
+
+// The NSIS setup's file list, where 7-Zip can read it.
+const sevenZip = spawnSync("7z", ["l", nsis], { encoding: "utf8", windowsHide: true });
+if (sevenZip.error) {
+  console.log("NSIS contents not listed: 7z is not on PATH");
+} else {
+  const listing = sevenZip.stdout.replaceAll("\\", "/");
+  for (const file of ["node.exe", "sidecar/index.mjs", "sidecar/webhook-bridge.mjs"]) {
+    if (!listing.includes(file)) fail(`the NSIS setup holds no ${file}`);
+  }
+  console.log("NSIS setup holds node.exe and the sidecar");
+}
+
+const version = execFileSync(node, ["--version"], { encoding: "utf8" }).trim();
+console.log(`bundled Node.js ${version}`);
+
+/** Run `script` on the bundled node, send `input`, and collect until `done` or a timeout. */
+function run(script, input, env, done) {
+  return new Promise((resolve) => {
+    const child = spawn(node, [join(sidecar, script)], { env: { ...process.env, ...env }, windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    const finish = (code) => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    };
+    const timer = setTimeout(() => {
+      child.kill();
+      finish("timeout");
+    }, 20000);
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      if (done?.(stdout)) {
+        child.kill();
+        finish("done");
+      }
+    });
+    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child.on("exit", (code) => finish(code));
+    child.stdin.end(input);
+  });
+}
+
+const initialize = JSON.stringify({
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "check-bundle", version: "1" } },
+});
+// No room: the sidecar answers `initialize` offline (round-trip.test.mjs).
+const room = await run(`index.mjs`, `${initialize}\n`, { PULLCEPT_ROOM_ADMISSION: "0", PULLCEPT_ROOM_URL: "", PULLCEPT_LAUNCH_ID: "" }, (out) =>
+  out.includes('"pullcept-room"'),
+);
+if (room.code !== "done") fail(`sidecar/index.mjs did not answer initialize (${room.code}): ${room.stderr}`);
+console.log("sidecar/index.mjs answers initialize on the bundled Node.js");
+
+// A fresh home with no token file: the bridge has nothing to open and ends on EOF.
+const home = mkdtempSync(join(tmpdir(), "pullcept-bridge-home-"));
+process.on("exit", () => rmSync(home, { recursive: true, force: true }));
+const bridge = await run("webhook-bridge.mjs", "", { USERPROFILE: home, HOME: home });
+if (bridge.code !== 0 || /Cannot find (module|package)|ERR_MODULE_NOT_FOUND|package\.json/.test(bridge.stderr)) {
+  fail(`sidecar/webhook-bridge.mjs exited ${bridge.code}: ${bridge.stderr}`);
+}
+console.log("sidecar/webhook-bridge.mjs starts and ends on EOF on the bundled Node.js");

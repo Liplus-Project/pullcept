@@ -23,8 +23,11 @@ fn main() {
         None,
         &[],
         None,
-        &repo.join("node_modules/tsx/dist/cli.mjs"),
-        &repo.join("sidecar/src/index.ts"),
+        &mcp_config::Sidecar {
+            node: "node".into(),
+            runner: Some(repo.join("node_modules/tsx/dist/cli.mjs")),
+            entry: repo.join("sidecar/src/index.ts"),
+        },
     )
     .unwrap();
     mcp_config::codex::check_command_length(command, &args).unwrap();

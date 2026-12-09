@@ -39,20 +39,19 @@ pub fn runtime_args(
     base: &[String],
     own: &str,
     disabled: &[String],
-    runner: &Path,
-    entry: &Path,
+    sidecar: &Sidecar,
 ) -> Result<Vec<String>, String> {
-    let paths = sidecar_paths(runner, entry)?;
-    let mut args = launch_args(&transport_options(base)?, own, disabled);
-    args.extend(["-c".into(), room_server_definition(own, &paths[0], &paths[1])]);
-    Ok(args)
+    let (command, args) = sidecar_paths(sidecar)?;
+    let mut line = launch_args(&transport_options(base)?, own, disabled);
+    line.extend(["-c".into(), room_server_definition(own, &command, &args)]);
+    Ok(line)
 }
 
 /// The room server's whole `-c` table for a seat named `own` (#297). The same
 /// table rides on the CLI's line (`runtime_args`) or, for a seat launched
 /// through its own app-server (#299), on that server's line: wherever the
 /// process that starts MCP servers is.
-pub(crate) fn room_server_definition(own: &str, runner: &str, entry: &str) -> String {
+pub(crate) fn room_server_definition(own: &str, command: &str, args: &[String]) -> String {
     let vars = SIDECAR_ENV
         .iter()
         .map(|key| format!("'{key}'"))
@@ -60,17 +59,21 @@ pub(crate) fn room_server_definition(own: &str, runner: &str, entry: &str) -> St
         .join(",");
     // The only registration (#297). The whole table, so it works before project trust
     // and an entry left in a trusted project's config cannot override this launch.
-    format!("mcp_servers.{own}={{command='node',args=[{},{}],env_vars=[{vars}],enabled=true,tools={{say_to_room={{approval_mode='approve'}},read_room_history={{approval_mode='approve'}},my_usage={{approval_mode='approve'}},status={{approval_mode='approve'}},list_account_sessions={{approval_mode='approve'}},account_session_status={{approval_mode='approve'}},control_account_session={{approval_mode='approve'}},mcp_server_status={{approval_mode='approve'}},restart_mcp_server={{approval_mode='approve'}}}}}}", instruction_value(runner), instruction_value(entry))
+    let args = args.iter().map(|arg| instruction_value(arg)).collect::<Vec<_>>().join(",");
+    format!("mcp_servers.{own}={{command={},args=[{args}],env_vars=[{vars}],enabled=true,tools={{say_to_room={{approval_mode='approve'}},read_room_history={{approval_mode='approve'}},my_usage={{approval_mode='approve'}},status={{approval_mode='approve'}},list_account_sessions={{approval_mode='approve'}},account_session_status={{approval_mode='approve'}},control_account_session={{approval_mode='approve'}},mcp_server_status={{approval_mode='approve'}},restart_mcp_server={{approval_mode='approve'}}}}}}", instruction_value(command))
 }
 
-/// The runner and entry paths as the room server's table carries them, or why
-/// they cannot be carried.
-pub fn sidecar_paths(runner: &Path, entry: &Path) -> Result<[String; 2], String> {
-    let paths = [runner, entry].map(|p| p.to_string_lossy().replace('\\', "/"));
-    if paths.iter().any(|p| !console_safe(p) || p.contains("'''")) {
+/// The room server's command and arguments as its table carries them, or why
+/// they cannot be carried: the Node.js the sidecar runs on (#699), then the
+/// runner where there is one, then the entry.
+pub fn sidecar_paths(sidecar: &Sidecar) -> Result<(String, Vec<String>), String> {
+    let slash = |p: &str| p.replace('\\', "/");
+    let command = slash(&sidecar.node.to_string_lossy());
+    let args: Vec<String> = sidecar.args().iter().map(|arg| slash(arg)).collect();
+    if std::iter::once(&command).chain(&args).any(|p| !console_safe(p) || p.contains("'''")) {
         return Err("Codex MCP runner path cannot be carried by the Windows launch line".into());
     }
-    Ok(paths)
+    Ok((command, args))
 }
 
 pub fn launch_args(base: &[String], own: &str, disabled: &[String]) -> Vec<String> {
@@ -418,10 +421,17 @@ pub fn prepare_project(dir: &Path) -> Result<(), String> {
     std::fs::write(dir.join(".codex/config.toml"), doc.to_string()).map_err(|e| e.to_string())
 }
 
-pub fn register_hook(dir: &Path, script: &Path) -> Result<(), String> {
+/// Add the session-id hook (`codex-session.mjs`) to the project's
+/// `hooks.json`, run by `node` — the Node.js the sidecar runs on (#699).
+///
+/// The hook's command goes through a shell, so `node` is written unquoted and
+/// must be a `line_word`: the caller hands in its 8.3 form when the long one
+/// holds a space (`session::line_path`). The script stays quoted as before.
+pub fn register_hook(dir: &Path, node: &Path, script: &Path) -> Result<(), String> {
     if !console_safe(&script.to_string_lossy()) {
         return Err("Codex hook path contains shell characters".into());
     }
+    let node = line_word(node).ok_or("Codex hook の Node.js のパスを起動の行へ安全に運べません。")?;
     // A mapped nested root may not exist yet. Validate its existing ancestry
     // before creating it, then enforce the actual .codex/file write boundary.
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -438,7 +448,7 @@ pub fn register_hook(dir: &Path, script: &Path) -> Result<(), String> {
     let handlers = handlers
         .as_array_mut()
         .ok_or("SessionStart must be an array")?;
-    let command = format!("node \"{}\"", script.to_string_lossy().replace('\\', "/"));
+    let command = format!("{node} \"{}\"", script.to_string_lossy().replace('\\', "/"));
     let handler = json!({"hooks":[{"type":"command","command":command,"timeout":10}]});
     // Idempotent without touching other commands or their trust state.
     if !handlers.iter().any(|h| h == &handler) {
@@ -708,7 +718,7 @@ mod tests {
         std::fs::create_dir_all(dir.join(".codex")).unwrap();
         dir
     }
-    fn room<'a>(entry: &'a Path, account: &'a str, room_id: &'a str) -> RoomRegistration<'a> {
+    fn room<'a>(sidecar: &'a Sidecar, account: &'a str, room_id: &'a str) -> RoomRegistration<'a> {
         RoomRegistration {
             room_url: "ws://127.0.0.1:12345",
             token: "secret-never-in-argv",
@@ -717,8 +727,7 @@ mod tests {
             agent_name: "Codex Luna",
             agent_hue: Some(120.),
             unseen_history: true,
-            sidecar_entry: entry,
-            sidecar_runner: entry,
+            sidecar,
         }
     }
     /// A config.toml as builds before #297 left it: two seats' disabled entries.
@@ -820,7 +829,8 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             || arg.contains("character")));
         // A Claude seat in the same folder still writes .mcp.json and leaves Codex's file alone.
         let before = std::fs::read_to_string(&path).unwrap();
-        let claude = register_sidecar(&dir, &room(&script, "claude", "t")).unwrap();
+        let sidecar = Sidecar { node: "node".into(), runner: None, entry: script.clone() };
+        let claude = register_sidecar(&dir, &room(&sidecar, "claude", "t")).unwrap();
         assert!(claude.is_file());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
         assert!(!before.contains("secret-never-in-argv"));
@@ -831,8 +841,8 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         let dir = scratch();
         let path = dir.join(".codex/hooks.json");
         std::fs::write(&path,r#"{"other":"keep","hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"user-hook"}]}],"Stop":[]}}"#).unwrap();
-        register_hook(&dir, &dir.join("codex-session.mjs")).unwrap();
-        register_hook(&dir, &dir.join("codex-session.mjs")).unwrap();
+        register_hook(&dir, Path::new("node"), &dir.join("codex-session.mjs")).unwrap();
+        register_hook(&dir, Path::new("node"), &dir.join("codex-session.mjs")).unwrap();
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         assert_eq!(doc["hooks"]["SessionStart"].as_array().unwrap().len(), 2);
         assert_eq!(
@@ -877,7 +887,7 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         #[cfg(unix)]
         std::os::unix::fs::symlink(&outside, &link).unwrap();
         assert!(prepare_project(&dir).is_err());
-        assert!(register_hook(&dir, Path::new("script")).is_err());
+        assert!(register_hook(&dir, Path::new("node"), Path::new("script")).is_err());
         assert!(!outside.join("config.toml").exists());
         assert!(!outside.join("hooks.json").exists());
         #[cfg(windows)]
@@ -1152,8 +1162,11 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             &[],
             "own",
             &[],
-            Path::new("C:/runner/cli.mjs"),
-            Path::new("C:/repo/sidecar.ts"),
+            &Sidecar {
+                node: "node".into(),
+                runner: Some("C:/runner/cli.mjs".into()),
+                entry: "C:/repo/sidecar.ts".into(),
+            },
         )
         .unwrap();
         assert_eq!(count(&runtime), 1);
@@ -1181,8 +1194,11 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             &[],
             "own",
             &[],
-            Path::new("C:/runner path/cli.mjs"),
-            Path::new("C:/repo/sidecar.ts"),
+            &Sidecar {
+                node: "node".into(),
+                runner: Some("C:/runner path/cli.mjs".into()),
+                entry: "C:/repo/sidecar.ts".into(),
+            },
         )
         .unwrap();
         let definition = args.last().unwrap();
@@ -1212,5 +1228,37 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             .iter()
             .any(|v| v.as_str() == Some(ROOM_TOKEN_ENV)));
         assert!(!definition.contains("secret-never-in-argv"));
+    }
+
+    #[test]
+    fn an_installed_app_runs_the_room_server_on_its_own_node_with_no_runner() {
+        // #699: the Node.js the installer ships, then the bundled entry alone.
+        let sidecar = Sidecar {
+            node: r"C:\Users\u\AppData\Local\pullcept\node.exe".into(),
+            runner: None,
+            entry: r"C:\Users\u\AppData\Local\pullcept\sidecar\index.mjs".into(),
+        };
+        let args = runtime_args(&[], "own", &[], &sidecar).unwrap();
+        let parsed: DocumentMut = args.last().unwrap().parse().unwrap();
+        let own = &parsed["mcp_servers"]["own"];
+        assert_eq!(own["command"].as_str(), Some("C:/Users/u/AppData/Local/pullcept/node.exe"));
+        let carried: Vec<&str> = own["args"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();
+        assert_eq!(carried, ["C:/Users/u/AppData/Local/pullcept/sidecar/index.mjs"]);
+        // A Node.js under a directory `cmd.exe` acts on is refused like the entry.
+        let unsafe_node = Sidecar { node: r"C:\Program Files (x86)\p\node.exe".into(), ..sidecar };
+        assert!(runtime_args(&[], "own", &[], &unsafe_node).is_err());
+    }
+    #[test]
+    fn the_session_hook_runs_on_the_node_it_is_given_as_a_line_word() {
+        let dir = scratch();
+        let script = dir.join("codex-session.mjs");
+        register_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), &script).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap()).unwrap();
+        let command = doc["hooks"]["SessionStart"][0]["hooks"][0]["command"].as_str().unwrap().to_string();
+        assert!(command.starts_with("C:/PROGRA~1/pullcept/node.exe \""), "{command}");
+        // Unquoted, the program path cannot hold a space: no quoting is read
+        // alike by every shell a hook may go through.
+        assert!(register_hook(&dir, Path::new(r"C:\Program Files\pullcept\node.exe"), &script).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

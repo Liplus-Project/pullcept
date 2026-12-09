@@ -3,6 +3,10 @@ node_modules/
 
 # Build output
 dist/
+# What the installer carries (#699, scripts/build-sidecar.mjs): the bundled
+# sidecar and the downloaded Node.js
+sidecar/dist/
+src-tauri/binaries/
 .artifacts/
 src-tauri/target/
 crates/*/target/

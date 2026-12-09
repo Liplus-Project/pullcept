@@ -16,7 +16,7 @@ use mcp_config::{
     carried_launch_options, console_safe, declared_character, declares_session_id,
     declares_settings, other_room_servers, register_sidecar, reject_incompatible_flags,
     resume_launch_args, runtime_launch_args, server_name_for, session_id_launch_args,
-    split_launch_options, substitute_session_id, Cli, RoomRegistration, SeatReport,
+    split_launch_options, substitute_session_id, Cli, RoomRegistration, SeatReport, Sidecar,
     LAUNCHED_AS_ENV, ROOM_ID_ENV, ROOM_TOKEN_ENV,
 };
 use parking_lot::Mutex;
@@ -29,16 +29,41 @@ use tauri::{AppHandle, Manager};
 #[path = "session_codex_requirements_tests.rs"]
 mod requirements_tests;
 
-/// The sidecar entry point and the runner that executes it.
+/// Where the app's resources are, as Tauri resolves them, set once at setup.
+/// Unset (a test, or before setup), the executable's own directory stands in:
+/// that is where an installer puts them on Windows.
+static RESOURCE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// Record the app's resource directory for `resolve_sidecar` (#699).
+pub(crate) fn set_resource_dir(dir: PathBuf) {
+    let _ = RESOURCE_DIR.set(dir);
+}
+
+/// The Node.js executable's file name.
+const NODE_EXE: &str = if cfg!(windows) { "node.exe" } else { "node" };
+
+/// The sidecar, and the Node.js and runner that run it (`Sidecar`).
 ///
-/// Both come from one walk, and both are absolute. The CLI spawns the sidecar
-/// from the user's own project directory, so a path resolved by name there
-/// resolves against their tree, not ours (#22).
+/// Every path is absolute but a development tree's `node`. The CLI spawns the
+/// sidecar from the user's own project directory, so a path resolved by name
+/// there resolves against their tree, not ours (#22).
 ///
-/// Stage-one distribution runs from the repository, so the walk up from the
-/// working directory is the normal path; the env overrides exist for a layout
-/// this does not predict.
-pub(crate) fn resolve_sidecar_paths() -> Result<(PathBuf, PathBuf), String> {
+/// Three layouts, tried in this order (#699):
+///
+/// 1. `PULLCEPT_SIDECAR_ENTRY` and `PULLCEPT_SIDECAR_RUNNER` together: a
+///    layout nothing below predicts. One of them alone fills its half of the
+///    development walk, as before.
+/// 2. An installed app: `node.exe` beside the executable (Tauri's
+///    `bundle.externalBin`) and the bundled `sidecar/index.mjs` in the
+///    resources (`scripts/build-sidecar.mjs`). Its own Node.js, so a PC with
+///    none on PATH runs seats, and no runner: the sidecar is plain JavaScript.
+/// 3. A development tree: the walk up from the working directory for
+///    `sidecar/src/index.ts` beside `node_modules/tsx`, run by `node` from
+///    PATH. `tauri dev` copies neither file of layout 2 (the installer's
+///    config is `tauri.bundle.conf.json`), so a tree always takes this one.
+///
+/// `PULLCEPT_SIDECAR_NODE` names the Node.js in any layout.
+pub(crate) fn resolve_sidecar() -> Result<Sidecar, String> {
     fn from_env(key: &str) -> Result<Option<PathBuf>, String> {
         match std::env::var(key) {
             Err(_) => Ok(None),
@@ -53,10 +78,29 @@ pub(crate) fn resolve_sidecar_paths() -> Result<(PathBuf, PathBuf), String> {
         }
     }
 
+    let node_override = from_env("PULLCEPT_SIDECAR_NODE")?;
     let entry_override = from_env("PULLCEPT_SIDECAR_ENTRY")?;
     let runner_override = from_env("PULLCEPT_SIDECAR_RUNNER")?;
+    let path_node = || node_override.clone().unwrap_or_else(|| PathBuf::from("node"));
     if let (Some(entry), Some(runner)) = (&entry_override, &runner_override) {
-        return Ok((entry.clone(), runner.clone()));
+        return Ok(Sidecar {
+            node: path_node(),
+            runner: Some(runner.clone()),
+            entry: entry.clone(),
+        });
+    }
+
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) {
+        let node = exe_dir.join(NODE_EXE);
+        let resources = RESOURCE_DIR.get().cloned().unwrap_or_else(|| exe_dir.clone());
+        let entry = resources.join("sidecar").join("index.mjs");
+        if node.is_file() && entry.is_file() {
+            return Ok(Sidecar {
+                node: node_override.clone().unwrap_or(node),
+                runner: None,
+                entry,
+            });
+        }
     }
 
     let mut dir = std::env::current_dir()
@@ -69,20 +113,55 @@ pub(crate) fn resolve_sidecar_paths() -> Result<(PathBuf, PathBuf), String> {
             .join("dist")
             .join("cli.mjs");
         if entry.is_file() && runner.is_file() {
-            return Ok((
-                entry_override.unwrap_or(entry),
-                runner_override.unwrap_or(runner),
-            ));
+            return Ok(Sidecar {
+                node: path_node(),
+                runner: Some(runner_override.unwrap_or(runner)),
+                entry: entry_override.unwrap_or(entry),
+            });
         }
         if !dir.pop() {
             break;
         }
     }
     Err(
-        "Could not find sidecar/src/index.ts next to node_modules/tsx. \
-         Run npm install, or set PULLCEPT_SIDECAR_ENTRY and PULLCEPT_SIDECAR_RUNNER."
+        "サイドカーが見つかりません。Pullcept を入れ直してください。\
+         開発用のフォルダーから動かしている場合は npm install を実行するか、\
+         PULLCEPT_SIDECAR_ENTRY と PULLCEPT_SIDECAR_RUNNER を設定してください。"
             .to_string(),
     )
+}
+
+/// `path` as a word a shell on the launch line reads as written
+/// (`mcp_config::line_word`), or `None` (#699).
+///
+/// Its long form when that passes; otherwise its Windows 8.3 short form
+/// (`C:/PROGRA~1/…`), which carries no space and no name outside ASCII. The
+/// short form exists only where the volume keeps 8.3 names; where it does not,
+/// `None`, and the caller leaves off what needed the word. A name without a
+/// directory (`node` in a development tree) is passed as it is.
+pub(crate) fn line_path(path: &Path) -> Option<PathBuf> {
+    if mcp_config::line_word(path).is_some() {
+        return Some(path.to_path_buf());
+    }
+    short_path(path).filter(|short| mcp_config::line_word(short).is_some())
+}
+
+#[cfg(windows)]
+fn short_path(path: &Path) -> Option<PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let mut buffer = vec![0u16; 1024];
+    // SAFETY: `wide` is NUL-terminated and `buffer` is as long as we say.
+    let len = unsafe {
+        winapi::um::fileapi::GetShortPathNameW(wide.as_ptr(), buffer.as_mut_ptr(), buffer.len() as u32)
+    } as usize;
+    (len > 0 && len < buffer.len()).then(|| PathBuf::from(OsString::from_wide(&buffer[..len])))
+}
+
+#[cfg(not(windows))]
+fn short_path(_: &Path) -> Option<PathBuf> {
+    None
 }
 
 fn ensure_codex_version(command: &str, env: &[(String, String)], cwd: &Path) -> Result<(), String> {
@@ -154,7 +233,7 @@ fn codex_character_args(
     options: &[String],
     cwd: &Path,
     env: &[(String, String)],
-    entry: &Path,
+    sidecar: &Sidecar,
     character: Option<&str>,
     enabled: Option<bool>,
     mut composed: Vec<String>,
@@ -164,7 +243,7 @@ fn codex_character_args(
     }
     let selected = character.map(str::trim).filter(|name| !name.is_empty());
     let options = mcp_config::codex::transport_options(options)?;
-    let style = codex_style(app, command, &options, cwd, env, entry, selected, false, enabled)?;
+    let style = codex_style(app, command, &options, cwd, env, sidecar, selected, false, enabled)?;
     let effective = mcp_config::codex::effective_cwd(cwd, &options)?;
     let home = mcp_config::codex::style_setup::codex_home(cwd, env)?;
     if enabled != Some(false) && (enabled == Some(true) || selected.is_some()) {
@@ -196,7 +275,7 @@ fn codex_style(
     options: &[String],
     cwd: &Path,
     env: &[(String, String)],
-    entry: &Path,
+    sidecar: &Sidecar,
     selected: Option<&str>,
     body: bool,
     enabled: Option<bool>,
@@ -213,8 +292,8 @@ fn codex_style(
     } else { options.to_vec() };
     let mut discovery = mcp_config::codex::discovery_options(&options, &home)?;
     discovery.extend(["-c".into(), "features.codex_hooks=true".into()]);
-    let mut resolver = std::process::Command::new("node");
-    resolver.arg(entry.parent().unwrap().join("codex-style.mjs"))
+    let mut resolver = std::process::Command::new(&sidecar.node);
+    resolver.arg(sidecar.beside("codex-style.mjs"))
         .arg(command).arg(cwd).arg(serde_json::to_string(&discovery).unwrap())
         .arg(effective).arg(selected.unwrap_or("")).arg(if body { "body" } else { "" }).arg(match enabled { Some(true) => "on", Some(false) => "off", None => "" })
         .envs(env.iter().cloned()).env_remove(mcp_config::codex::OUTPUT_STYLE_ENV)
@@ -238,10 +317,10 @@ fn codex_effective_instructions(
     options: &[String],
     cwd: &Path,
     env: &[(String, String)],
-    entry: &Path,
+    sidecar: &Sidecar,
 ) -> Result<Option<String>, String> {
-    let mut child = std::process::Command::new("node");
-    child.arg(entry.parent().unwrap().join("codex-character.mjs"))
+    let mut child = std::process::Command::new(&sidecar.node);
+    child.arg(sidecar.beside("codex-character.mjs"))
         .arg(command).arg(cwd).arg(serde_json::to_string(options).unwrap())
         .envs(env.iter().cloned()).env_remove(mcp_config::codex::OUTPUT_STYLE_ENV).current_dir(cwd)
         .stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
@@ -288,7 +367,7 @@ fn codex_delivery(
     options: &[String],
     cwd: &Path,
     env: &[(String, String)],
-    entry: &Path,
+    sidecar: &Sidecar,
     character: Option<&str>,
     server_name: &str,
     enabled: Option<bool>,
@@ -298,7 +377,7 @@ fn codex_delivery(
     }
     let selected = character.map(str::trim).filter(|name| !name.is_empty());
     let options = mcp_config::codex::transport_options(options)?;
-    let style = codex_style(app, command, &options, cwd, env, entry, selected, true, enabled)?;
+    let style = codex_style(app, command, &options, cwd, env, sidecar, selected, true, enabled)?;
     let mode = style["mode"].as_str().filter(|mode| ["file", "disabled"].contains(mode))
         .ok_or("Codex の output style 応答が不正です。")?.to_string();
     let name = style["name"].as_str().map(str::to_string);
@@ -314,7 +393,7 @@ fn codex_delivery(
     let room_prompt = mcp_config::Cli::CodexCli.room_system_prompt(server_name);
     let instructions = mcp_config::codex::app_server::seat_instructions(
         &mode, instructions.as_deref(), room_prompt.as_deref(),
-        || codex_effective_instructions(app, command, &options, cwd, env, entry),
+        || codex_effective_instructions(app, command, &options, cwd, env, sidecar),
     )?;
     Ok(CodexDelivery { mode, name, instructions, hook_keys, room_prompt })
 }
@@ -325,10 +404,10 @@ fn codex_hook_dir(
     options: &[String],
     cwd: &Path,
     env: &[(String, String)],
-    entry: &Path,
+    sidecar: &Sidecar,
     verify_hook: bool,
 ) -> Result<PathBuf, String> {
-    let script = entry.parent().unwrap().join("codex-project.mjs");
+    let script = sidecar.beside("codex-project.mjs");
     let home = env
         .iter()
         .find(|(key, _)| key.eq_ignore_ascii_case("CODEX_HOME"))
@@ -340,7 +419,7 @@ fn codex_hook_dir(
     let options = mcp_config::codex::transport_options(options)?;
     let mut discovery = mcp_config::codex::discovery_options(&options, &home)?;
     discovery.extend(["-c".into(), "features.codex_hooks=true".into()]);
-    let mut child = std::process::Command::new("node");
+    let mut child = std::process::Command::new(&sidecar.node);
     child
         .arg(script)
         .arg(command)
@@ -424,13 +503,16 @@ fn status_script(entry: &Path) -> Option<PathBuf> {
 /// From the same walk, for the same reason `status_script` gives: one
 /// distribution, found once. The error names what was not found, and the app
 /// says it and carries on without webhooks.
-pub fn webhook_bridge_script() -> Result<PathBuf, String> {
-    let (entry, _) = resolve_sidecar_paths()?;
-    let script = entry
-        .parent()
-        .map(|dir| dir.join("webhook-bridge.mjs"))
-        .filter(|script| script.is_file());
-    script.ok_or_else(|| format!("webhook-bridge.mjs is not beside {}", entry.display()))
+///
+/// Returned with the Node.js the sidecar runs on, which runs the bridge too
+/// (#699): the installed app's own, so a PC without Node.js still receives.
+pub fn webhook_bridge() -> Result<(PathBuf, PathBuf), String> {
+    let sidecar = resolve_sidecar()?;
+    let script = sidecar.beside("webhook-bridge.mjs");
+    if !script.is_file() {
+        return Err(format!("webhook-bridge.mjs is not beside {}", sidecar.entry.display()));
+    }
+    Ok((sidecar.node, script))
 }
 
 /// This seat's status-line command and the activity probe's hooks (#325),
@@ -441,13 +523,19 @@ pub fn webhook_bridge_script() -> Result<PathBuf, String> {
 /// (`mcp_config::line_safe_word`). Both are the same answer here, because both
 /// leave the same rows reading `—` — and the probe's hooks ride only where the
 /// status line does (`SeatReport`).
+///
+/// A third, since the app ships its own Node.js (#699): its path, or the
+/// script's, holds a space or a name outside ASCII and the volume keeps no 8.3
+/// name for it (`line_path`).
 fn status_command_beside(
-    entry: &Path,
+    sidecar: &Sidecar,
     port: u16,
     topic_id: &str,
     account_id: &str,
 ) -> Option<SeatReport> {
-    SeatReport::for_seat(&status_script(entry)?, port, topic_id, account_id)
+    let script = line_path(&status_script(&sidecar.entry)?)?;
+    let node = line_path(&sidecar.node)?;
+    SeatReport::for_seat(&node, &script, port, topic_id, account_id)
 }
 
 /// The same command for a caller that is not holding a resolved sidecar — the
@@ -458,8 +546,8 @@ fn status_command_beside(
 /// resolves the sidecar for itself and passes it in, so the line it spawns and
 /// the line the form shows cannot come from two different walks.
 fn status_command(port: Option<u16>, topic_id: &str, account_id: &str) -> Option<SeatReport> {
-    let (entry, _) = resolve_sidecar_paths().ok()?;
-    status_command_beside(&entry, port?, topic_id, account_id)
+    let sidecar = resolve_sidecar().ok()?;
+    status_command_beside(&sidecar, port?, topic_id, account_id)
 }
 
 /// Which seat each account is holding, in which room.
@@ -1039,7 +1127,7 @@ pub async fn preview_launch_args(
             status.as_ref(),
         ), character_mode: None, character_name: None, server_args: None, room_prompt: None });
     }
-    let (entry, runner) = resolve_sidecar_paths()?;
+    let sidecar = resolve_sidecar()?;
     if codex_app_server.unwrap_or_else(crate::config::default_codex_app_server) {
         let command = command.filter(|value| !value.trim().is_empty()).unwrap_or_else(|| "codex".into());
         let cwd = cwd.filter(|value| !value.trim().is_empty()).map(PathBuf::from)
@@ -1055,11 +1143,11 @@ pub async fn preview_launch_args(
                 mcp_config::codex::style_setup::scoped_options(&args, &effective, &home)?
             } else { mcp_config::codex::transport_options(&args)? };
             let plan = mcp_config::codex::app_server::plan(&scoped)?;
-            let delivery = codex_delivery(&app, &command, &args, &cwd, &env, &entry, character.as_deref(), &server_name, codex_output_style)?;
+            let delivery = codex_delivery(&app, &command, &args, &cwd, &env, &sidecar, character.as_deref(), &server_name, codex_output_style)?;
             // Placeholders where the launch puts its own values: the token's
             // digest, the port the server binds and the thread it starts.
             let server = mcp_config::codex::app_server::server_args(
-                &plan, &server_name, &runner, &entry, &delivery.hook_keys, "<sha256>")?;
+                &plan, &server_name, &sidecar, &delivery.hook_keys, "<sha256>")?;
             Ok(LaunchPreview {
                 args: mcp_config::codex::app_server::tui_args(&plan, "<会話 id>", "ws://127.0.0.1:<port>"),
                 character_mode: Some(delivery.mode),
@@ -1076,8 +1164,7 @@ pub async fn preview_launch_args(
         character.as_deref(),
         &others,
         status.as_ref(),
-        &runner,
-        &entry,
+        &sidecar,
     )?;
     let command = command.filter(|value| !value.trim().is_empty()).unwrap_or_else(|| "codex".into());
     let cwd = cwd.filter(|value| !value.trim().is_empty()).map(PathBuf::from)
@@ -1086,7 +1173,7 @@ pub async fn preview_launch_args(
     let sealed = if let Some(text) = env_text { crate::config::seal_account_env(text, previous)? } else { previous };
     let env = crate::config::open_account_env(&sealed).map_err(|_| "環境変数を読めません。")?;
     tauri::async_runtime::spawn_blocking(move || {
-        codex_character_args(&app, &command, &args, &cwd, &env, &entry, character.as_deref(), codex_output_style, composed).map(|launch| launch.preview)
+        codex_character_args(&app, &command, &args, &cwd, &env, &sidecar, character.as_deref(), codex_output_style, composed).map(|launch| launch.preview)
     }).await.map_err(|_| "Codex のプレビュー処理を完了できませんでした。".to_string())?
 }
 
@@ -1903,7 +1990,7 @@ fn launch(
     cols: u16,
     rows: u16,
 ) -> Result<StartedSession, String> {
-    let (sidecar_entry, sidecar_runner) = resolve_sidecar_paths()?;
+    let sidecar = resolve_sidecar()?;
     if account.kind == AccountKind::CodexCli && account.codex_app_server {
         return launch_codex_app_server(
             app,
@@ -1921,8 +2008,7 @@ fn launch(
             account_env,
             cols,
             rows,
-            &sidecar_entry,
-            &sidecar_runner,
+            &sidecar,
         );
     }
     let registration = RoomRegistration {
@@ -1933,8 +2019,7 @@ fn launch(
         agent_name: name,
         agent_hue: account.hue,
         unseen_history,
-        sidecar_entry: &sidecar_entry,
-        sidecar_runner: &sidecar_runner,
+        sidecar: &sidecar,
     };
     let mcp_config = if account.kind == AccountKind::CodexCli {
         let project_cwd = mcp_config::codex::effective_cwd(cwd, &account.args)?;
@@ -1947,12 +2032,15 @@ fn launch(
             &account.args,
             cwd,
             account_env,
-            &sidecar_entry,
+            &sidecar,
             false,
         )?;
+        // The hook's command goes through a shell: its Node.js as a line word.
+        let hook_node = line_path(&sidecar.node).unwrap_or_else(|| sidecar.node.clone());
         mcp_config::codex::register_hook(
             &hook_dir,
-            &sidecar_entry.parent().unwrap().join("codex-session.mjs"),
+            &hook_node,
+            &sidecar.beside("codex-session.mjs"),
         )?;
         let path = hook_dir.join(".codex/hooks.json");
         codex_hook_dir(
@@ -1961,7 +2049,7 @@ fn launch(
             &account.args,
             cwd,
             account_env,
-            &sidecar_entry,
+            &sidecar,
             true,
         )?;
         path
@@ -1977,7 +2065,7 @@ fn launch(
     // row's note never says 制限中, because that word is read off two of those
     // five (#161). It stops nothing else. Beside the sidecar this launch
     // resolved, not beside one a second walk found.
-    let status = status_command_beside(&sidecar_entry, room_port, topic_id, &account.id);
+    let status = status_command_beside(&sidecar, room_port, topic_id, &account.id);
     // The same function the preview goes through, so what the form showed is
     // what spawns. Nothing is written for the settings: `--settings` takes the
     // JSON inline, and a file per account would grow the very directory this
@@ -1989,11 +2077,10 @@ fn launch(
         character,
         others,
         status.as_ref(),
-        &sidecar_runner,
-        &sidecar_entry,
+        &sidecar,
     )?;
     let (composed, output_style) = if account.kind == AccountKind::CodexCli {
-        let launch = codex_character_args(&app, &line.command, &line.args, cwd, account_env, &sidecar_entry, character, account.codex_output_style, composed)?;
+        let launch = codex_character_args(&app, &line.command, &line.args, cwd, account_env, &sidecar, character, account.codex_output_style, composed)?;
         (launch.preview.args, launch.output_style)
     } else { (composed, None) };
     // The id goes in last, over the whole line. The account's own options may
@@ -2118,8 +2205,7 @@ fn launch_codex_app_server(
     account_env: &[(String, String)],
     cols: u16,
     rows: u16,
-    sidecar_entry: &Path,
-    sidecar_runner: &Path,
+    sidecar: &Sidecar,
 ) -> Result<StartedSession, String> {
     use mcp_config::codex::app_server;
     let style_home = mcp_config::codex::style_setup::codex_home(cwd, account_env)?;
@@ -2139,14 +2225,13 @@ fn launch_codex_app_server(
         mcp_config::codex::style_setup::scoped_options(&account.args, &project_cwd, &style_home)?
     } else { mcp_config::codex::transport_options(&account.args)? };
     let plan = app_server::plan(&scoped_options)?;
-    let delivery = codex_delivery(&app, &account.command, &account.args, cwd, account_env, sidecar_entry, character, server_name, account.codex_output_style)?;
+    let delivery = codex_delivery(&app, &account.command, &account.args, cwd, account_env, sidecar, character, server_name, account.codex_output_style)?;
     let launch_id = uuid::Uuid::new_v4().to_string();
     let token = crate::codex_app_server::new_token();
     let mut server_args = app_server::server_args(
         &plan,
         server_name,
-        sidecar_runner,
-        sidecar_entry,
+        sidecar,
         &delivery.hook_keys,
         &crate::codex_app_server::token_sha256(&token),
     )?;
@@ -2203,9 +2288,9 @@ fn launch_codex_app_server(
         let secrets: BTreeMap<_,_> = server_env.iter().filter(|(key,_)| mcp_config::codex::SIDECAR_ENV.iter().any(|k| key.eq_ignore_ascii_case(k))).cloned().collect();
         let path = process_cwd.join(format!("seat-{}.json",uuid::Uuid::new_v4()));
         credential=Some(std::sync::Arc::new(crate::codex_app_server::CredentialFile::create(path.clone(),&serde_json::json!(secrets))?));
-        let bootstrap = sidecar_entry.parent().ok_or("席の起動補助が見つかりません。")?.join("shared-seat.mjs");
+        let bootstrap = sidecar.beside("shared-seat.mjs");
         if !bootstrap.is_file() { return Err("共有接続の起動補助がありません。Pullcept を更新してください。".into()); }
-        app_server::shared_room_config(&mut thread_config, server_name, &bootstrap, &path, sidecar_runner, sidecar_entry, &delivery.hook_keys);
+        app_server::shared_room_config(&mut thread_config, server_name, &bootstrap, &path, sidecar, &delivery.hook_keys);
         let mut effective: BTreeMap<String,String> = std::env::vars().map(|(k,v)|(k.to_ascii_uppercase(),v)).collect();
         for (k,v) in account_env { effective.insert(k.to_ascii_uppercase(),v.clone()); }
         effective.retain(|k,_| !k.starts_with("PULLCEPT_") && k != mcp_config::codex::OUTPUT_STYLE_ENV);

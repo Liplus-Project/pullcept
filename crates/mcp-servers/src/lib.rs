@@ -62,21 +62,83 @@ pub struct Server {
 }
 
 /// The file as it is written when there is none: the bundled bridge, run the
-/// way the app ran it before there was a file (`node <webhook-bridge.mjs>`),
+/// way the app ran it before there was a file (`<node> <webhook-bridge.mjs>`),
 /// with nothing added to its environment.
+///
+/// `node` is the Node.js the sidecar runs on: the one the installer ships, or
+/// `node` by name in a development tree (#699).
 ///
 /// Nothing added means the bridge's own defaults stand — the worker it reaches
 /// included — so an app that writes this file behaves as the one before it did.
-pub fn default_file(bridge_script: &str) -> Value {
+pub fn default_file(node: &str, bridge_script: &str) -> Value {
     json!({
         SERVERS_KEY: {
             BRIDGE_SERVER: {
-                "command": "node",
+                "command": node,
                 "args": [bridge_script],
                 "env": {},
             }
         }
     })
+}
+
+/// The last component of a path written with either separator.
+fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// Whether an entry is the app's own webhook bridge as some build of the app
+/// wrote it (#699): Node.js — by name or by path — running one
+/// `webhook-bridge.mjs` that sits in a sidecar directory (`sidecar/src` in a
+/// development tree, `sidecar` in an install).
+pub fn is_own_bridge(server: &Server) -> bool {
+    let node = file_name(&server.command).to_ascii_lowercase();
+    let [script] = server.args.as_slice() else {
+        return false;
+    };
+    let script = script.replace('\\', "/");
+    (node == "node" || node == "node.exe")
+        && (script.ends_with("/sidecar/src/webhook-bridge.mjs")
+            || script.ends_with("/sidecar/webhook-bridge.mjs"))
+}
+
+/// Point the app's own bridge entries at this run's Node.js and bridge script
+/// (#699). Returns whether anything changed.
+///
+/// An entry is moved when it is the app's own bridge (`is_own_bridge`) and
+/// either it names Node.js by name while this run has its own — every file a
+/// development tree wrote, read by an installed app on a PC that may have no
+/// `node` on PATH — or a file it names is gone (`exists`), as after the
+/// install it pointed at was removed. An entry that runs, and runs on a Node.js
+/// it names, is left as the person or another build has it. `env` and every
+/// other field stay as they are.
+pub fn migrate_bridge(
+    root: &mut Value,
+    node: &str,
+    bridge_script: &str,
+    exists: impl Fn(&str) -> bool,
+) -> bool {
+    let Some(listed) = root.get_mut(SERVERS_KEY).and_then(Value::as_object_mut) else {
+        return false;
+    };
+    let own_node = node != "node";
+    let mut changed = false;
+    for entry in listed.values_mut() {
+        let Ok(server) = serde_json::from_value::<Server>(entry.clone()) else {
+            continue;
+        };
+        if !is_own_bridge(&server) || (server.command == node && server.args == [bridge_script]) {
+            continue;
+        }
+        let by_name = file_name(&server.command) == server.command;
+        let gone = !exists(&server.args[0]) || (!by_name && !exists(&server.command));
+        if (by_name && own_node) || gone {
+            entry["command"] = json!(node);
+            entry["args"] = json!([bridge_script]);
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Read the servers out of the file's contents.
@@ -392,7 +454,7 @@ mod tests {
 
     #[test]
     fn the_default_file_is_the_bridge_run_as_before() {
-        let root = default_file("C:/pullcept/sidecar/src/webhook-bridge.mjs");
+        let root = default_file("node", "C:/pullcept/sidecar/src/webhook-bridge.mjs");
         let servers = servers(&root).unwrap();
         assert_eq!(servers.len(), 1);
         let bridge = &servers[BRIDGE_SERVER];
@@ -400,6 +462,73 @@ mod tests {
         assert_eq!(bridge.args, ["C:/pullcept/sidecar/src/webhook-bridge.mjs"]);
         // Nothing added: the bridge's own defaults stand, the worker included.
         assert!(bridge.env.is_empty());
+        // An installed app writes the Node.js it ships (#699).
+        let installed = default_file(r"C:\Program Files\pullcept\node.exe", r"C:\Program Files\pullcept\sidecar\webhook-bridge.mjs");
+        assert_eq!(servers_of(&installed)[BRIDGE_SERVER].command, r"C:\Program Files\pullcept\node.exe");
+    }
+
+    fn servers_of(root: &Value) -> BTreeMap<String, Server> {
+        servers(root).unwrap()
+    }
+
+    const NODE: &str = r"C:\Users\u\AppData\Local\pullcept\node.exe";
+    const BRIDGE: &str = r"C:\Users\u\AppData\Local\pullcept\sidecar\webhook-bridge.mjs";
+
+    #[test]
+    fn an_installed_app_moves_the_bridge_a_development_tree_wrote_onto_its_own_node() {
+        // A file from a run that had `node` on PATH (#699): the installed app
+        // may be on a PC with none, so its own Node.js takes the entry. The
+        // name, `env` and fields the app does not write stay.
+        let mut root = json!({SERVERS_KEY: {
+            "renamed": {"command": "node", "args": ["D:/dev/pullcept/sidecar/src/webhook-bridge.mjs"], "env": {"A": "1"}, "disabled": false},
+            "theirs": {"command": "node", "args": ["C:/tools/other.mjs"]},
+        }});
+        assert!(migrate_bridge(&mut root, NODE, BRIDGE, |_| true));
+        let moved = &root[SERVERS_KEY]["renamed"];
+        assert_eq!(moved["command"], NODE);
+        assert_eq!(moved["args"], json!([BRIDGE]));
+        assert_eq!(moved["env"], json!({"A": "1"}));
+        assert_eq!(moved["disabled"], false);
+        assert_eq!(root[SERVERS_KEY]["theirs"]["command"], "node", "not the app's bridge");
+        // Done once: the second read changes nothing.
+        assert!(!migrate_bridge(&mut root, NODE, BRIDGE, |_| true));
+    }
+
+    #[test]
+    fn a_bridge_on_a_node_it_names_is_left_unless_its_files_are_gone() {
+        let other_node = r"D:\other\pullcept\node.exe";
+        let other_bridge = r"D:\other\pullcept\sidecar\webhook-bridge.mjs";
+        let file = || json!({SERVERS_KEY: {BRIDGE_SERVER: {"command": other_node, "args": [other_bridge]}}});
+        let mut kept = file();
+        assert!(!migrate_bridge(&mut kept, NODE, BRIDGE, |_| true));
+        assert_eq!(kept, file());
+        // The install it pointed at was removed.
+        let mut gone = file();
+        assert!(migrate_bridge(&mut gone, NODE, BRIDGE, |path| path != other_node));
+        assert_eq!(gone[SERVERS_KEY][BRIDGE_SERVER]["command"], NODE);
+        // A development tree has no Node.js of its own to move a working entry
+        // onto, and leaves one it did not write alone.
+        let mut dev = file();
+        assert!(!migrate_bridge(&mut dev, "node", "D:/dev/sidecar/src/webhook-bridge.mjs", |_| true));
+        // Its own deleted tree is moved, onto `node` by name.
+        let mut stale = json!({SERVERS_KEY: {BRIDGE_SERVER: {"command": "node", "args": ["D:/old/sidecar/src/webhook-bridge.mjs"]}}});
+        assert!(migrate_bridge(&mut stale, "node", "D:/dev/sidecar/src/webhook-bridge.mjs", |p| !p.starts_with("D:/old")));
+        assert_eq!(stale[SERVERS_KEY][BRIDGE_SERVER]["args"], json!(["D:/dev/sidecar/src/webhook-bridge.mjs"]));
+    }
+
+    #[test]
+    fn the_own_bridge_is_recognised_by_shape_only() {
+        let server = |command: &str, args: &[&str]| Server {
+            command: command.into(),
+            args: args.iter().map(|a| a.to_string()).collect(),
+            env: BTreeMap::new(),
+        };
+        assert!(is_own_bridge(&server("node", &["C:/p/sidecar/src/webhook-bridge.mjs"])));
+        assert!(is_own_bridge(&server(NODE, &[BRIDGE])));
+        assert!(is_own_bridge(&server("C:/n/NODE.EXE", &[r"C:\p\sidecar\webhook-bridge.mjs"])));
+        assert!(!is_own_bridge(&server("npx", &["github-webhook-mcp"])));
+        assert!(!is_own_bridge(&server("node", &["C:/p/webhook-bridge.mjs"])));
+        assert!(!is_own_bridge(&server("node", &["C:/p/sidecar/webhook-bridge.mjs", "--x"])));
     }
 
     #[test]

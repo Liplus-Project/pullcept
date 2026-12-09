@@ -72,6 +72,20 @@ jobs:
       - name: Test the sidecar round trip
         run: npm run sidecar:test
 
+      # The installer runs seats on its own Node.js and the sidecar bundled
+      # into JavaScript (#699). Bundle it, fetch the pinned node.exe, and run
+      # the round trip and the webhook bridge against those instead of tsx.
+      - name: Bundle the sidecar and fetch the pinned Node.js
+        run: npm run sidecar:bundle
+
+      - name: Test the bundled sidecar on the Node.js the installer ships
+        run: |
+          $env:PULLCEPT_TEST_SIDECAR_DIR = (Resolve-Path sidecar/dist).Path
+          $env:PULLCEPT_TEST_NODE = (Get-Item src-tauri/binaries/node-*.exe | Select-Object -First 1).FullName
+          & $env:PULLCEPT_TEST_NODE --version
+          node --test sidecar/test/round-trip.test.mjs sidecar/test/webhook-bridge.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Test static HTML preview in real Edge
         run: npm run preview:test
 
@@ -172,15 +186,52 @@ jobs:
       - name: Test webhook bridge EOF and HTTP lifecycle on Node 24
         run: node --test sidecar/test/webhook-bridge.test.mjs
 
+  # The installers as CD builds them (#699): Node.js and the bundled sidecar
+  # inside, and the sidecar starting on that Node.js out of the MSI's files.
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: installer-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: installer-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+
+      - uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      - name: Build the installers with the bundled Node.js and sidecar
+        run: npm run tauri:build
+
+      - name: Check the installers carry Node.js and the sidecar, and that it starts
+        run: node scripts/check-bundle.mjs
+
   # Gate job: single Required status check for branch protection.
   # Add new jobs to `needs` when CI grows. No Settings change needed.
   CI:
     if: always()
-    needs: [check, bridge-node24]
+    needs: [check, bridge-node24, installer]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          if [[ "${{ needs.check.result }}" != "success" || "${{ needs.bridge-node24.result }}" != "success" ]]; then
-            echo "CI failed: check=${{ needs.check.result }}, bridge-node24=${{ needs.bridge-node24.result }}"
+          if [[ "${{ needs.check.result }}" != "success" || "${{ needs.bridge-node24.result }}" != "success" || "${{ needs.installer.result }}" != "success" ]]; then
+            echo "CI failed: check=${{ needs.check.result }}, bridge-node24=${{ needs.bridge-node24.result }}, installer=${{ needs.installer.result }}"
             exit 1
           fi

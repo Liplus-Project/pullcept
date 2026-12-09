@@ -48,6 +48,7 @@
 - [[会話面の見た目|requirements-conversation-view]]
 - [[設定メニューと表示の寸法|requirements-display-settings]]
 - [[ハートビート|requirements-heartbeat]]
+- [[インストール版のサイドカー|requirements-installed-sidecar]]
 - [[HTML のプレビュー|requirements-html-preview]]
 - [[起動の行に載せられない値|requirements-launch-field-check]]
 - [[起動オプション|requirements-launch-options]]

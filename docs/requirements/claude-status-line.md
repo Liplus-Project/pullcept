@@ -6,9 +6,9 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 
 ## 要求
 
-- **R-1 起動の行に載せる** — 起動の行の `--settings` に Claude Code の `statusLine` を載せる。コマンドは `node <スクリプト> <アドレス>` の三語だけであり、スクリプトは pullcept が持つ `sidecar/src/status.mjs` である。
+- **R-1 起動の行に載せる** — 起動の行の `--settings` に Claude Code の `statusLine` を載せる。コマンドは `<Node.js> <スクリプト> <アドレス>` の三語だけであり、Node.js はサイドカーを走らせるもの（インストール版は同梱の `node.exe`、開発用のフォルダーは `node`）、スクリプトは pullcept が持つ `status.mjs`（インストール版は `sidecar/status.mjs`、開発用のフォルダーは `sidecar/src/status.mjs`）である（#699）。
 - **R-2 載せる席** — 種別 `Claude Code` の席にだけ載せる。種別 `CLI（汎用）` の席には載せない。起動オプションに自前の `--settings` があり、[部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md) R-9 で行をそのまま使う席にも載せない。
-- **R-3 載せられなければ載せない** — スクリプトのパスとアドレスは、ASCII の英数字と `/ : . _ -` だけで書ける（`line_safe_word`）ときだけ載せる。パスの `\` は `/` に直してから判定する。通らない語があるとき、部屋のポートがまだ無いときは、ステータスラインを載せずに起動する。起動は止めない。
+- **R-3 載せられなければ載せない** — Node.js とスクリプトのパスは引用せずに載せる。Windows で行を走らせるのは Git Bash か（無ければ）PowerShell であり、両方が同じに読む引用の形は無いためである。パスは `\` を `/` に直し、ASCII の英数字と `/ : . _ - ~` だけ（`~` は先頭に置かない。`line_word`）で書けるときだけ載せる。書けないパス（空白・`(`・ASCII 外の文字を含む。インストール先の `C:/Program Files/…` やユーザー名の入った `%LOCALAPPDATA%` など）は、Windows の短い名前（8.3 形式、`C:/PROGRA~1/…`）に直して載せる（#699）。アドレスは ASCII の英数字と `/ : . _ -` だけで書ける（`line_safe_word`）ときだけ載せる。短い名前も無いとき、通らない語があるとき、部屋のポートがまだ無いときは、ステータスラインを載せずに起動する。起動は止めない。
 - **R-4 アドレス** — アドレスは部屋のポートの `http://127.0.0.1:<港>/hooks/status/<トピック>/<アカウント>` であり、席は起動が名指す。二つの id はパスの区分として置き、`cmd.exe` が反応する文字が出ないよう percent encode する。クエリは持たない。
 - **R-5 トークンはヘッダで** — スクリプトは `Authorization: Bearer <部屋のトークン>` を付けて POST する。トークンは起動した子の環境（`PULLCEPT_ROOM_TOKEN`）から読み、行には載せない。トークンの合わない要求は `401` で断り、何も変えない。
 - **R-6 今の起動の報告だけを取る** — スクリプトは起動ごとの印（`PULLCEPT_CLAUDE_LAUNCH`）を `X-Pullcept-Claude-Launch` ヘッダで添える。アプリは、印がその席の今の起動のものであり、本文の `session_id` がその起動の会話であるときだけ報告を取る。前の起動の報告は取らない。
@@ -38,9 +38,9 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 
 ## 合格条件
 
-- **R-1**・**R-4** — `Claude Code` の起動の行の `--settings` に、`node <…>/status.mjs http://127.0.0.1:<港>/hooks/status/<トピック>/<アカウント>` が載る。
+- **R-1**・**R-4** — `Claude Code` の起動の行の `--settings` に、`<Node.js> <…>/status.mjs http://127.0.0.1:<港>/hooks/status/<トピック>/<アカウント>` が載る。
 - **R-2** — `CLI（汎用）` の起動の行に `statusLine` が載らない。
-- **R-3** — 空白や `(` を含むパスに置かれたスクリプトでは、ステータスラインの無い行で起動する。
+- **R-3** — 空白や `(` を含むパスは、8.3 形式の語に直して載るか、直せなければステータスラインの無い行で起動する。
 - **R-6** — 同じ席を起動し直した後に前の起動から届いた報告は、パネルを変えない。
 - **R-8** — アプリが聞いていないとき、JSON でない入力のときも、バーに一行が出る。無い値はバーに書かれない。
 - **R-10** — 届いた報告に `effort` が無ければ、エフォートの欄が「—」になる。
@@ -48,9 +48,9 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 
 ## 確認方法
 
-- **R-1** — `mcp-config` の `the_status_line_rides_in_settings_and_names_the_script_and_the_seat`。
+- **R-1** — `mcp-config` の `the_status_line_rides_in_settings_and_names_the_script_and_the_seat`、`the_status_line_runs_on_the_node_the_app_ships_written_as_a_line_word`。
 - **R-2** — `mcp-config` の `a_kind_naming_no_cli_is_handed_nothing_of_the_apps`、`a_line_left_alone_for_its_own_settings_carries_no_status_line_either`。
-- **R-3** — `mcp-config` の `a_script_path_that_cannot_be_written_onto_the_line_carries_no_status_line`、`a_status_line_command_carries_nothing_a_shell_on_the_way_acts_on`、`the_whole_settings_argument_carries_nothing_cmd_exe_acts_on`。
+- **R-3** — `mcp-config` の `a_script_path_that_cannot_be_written_onto_the_line_carries_no_status_line`、`a_status_line_command_carries_nothing_a_shell_on_the_way_acts_on`、`the_whole_settings_argument_carries_nothing_cmd_exe_acts_on`、`a_line_word_takes_a_tilde_inside_a_path_and_nothing_else_more`。8.3 形式への変換（`session::line_path`）は未。
 - **R-4** — `mcp-config` の `the_status_hook_address_carries_nothing_a_windows_shell_acts_on`、`the_status_line_names_the_seat_it_was_launched_for`、`a_target_that_is_not_the_status_hook_names_no_seat`。
 - **R-5** — 未。
 - **R-6** — `mcp-config` の `missing_transcript_preserves_reporters_and_can_be_adopted_later`（印と会話の id の照合）。

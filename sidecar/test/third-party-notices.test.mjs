@@ -68,3 +68,20 @@ test("THIRD-PARTY-NOTICES-RUST.txt lists only crates at the versions Cargo.lock 
   const resources = JSON.parse(read("../../src-tauri/tauri.conf.json")).bundle.resources;
   assert.equal(resources["../THIRD-PARTY-NOTICES-RUST.txt"], "THIRD-PARTY-NOTICES-RUST.txt");
 });
+
+test("the sidecar bundle's packages and the shipped Node.js carry notices, and the installer carries both (#699)", async () => {
+  const { sidecarPackages, NODE_LICENCE } = await import("../../scripts/third-party-notices.mjs");
+  const { NODE_VERSION } = await import("../../scripts/build-sidecar.mjs");
+  const notices = readFileSync(NOTICES, "utf8").replace(/\r\n?/g, "\n");
+  const bundled = sidecarPackages();
+  for (const name of ["@modelcontextprotocol/sdk", "ws", "github-webhook-mcp"]) assert.ok(bundled.includes(name), `${name} is in the bundle`);
+  assert.ok(!bundled.includes("tsx"), "the runner is not shipped");
+  const listed = notices.split("\n").filter((line) => line.startsWith("- ")).map((line) => line.slice(2).split(" (")[0]);
+  const names = listed.map((line) => line.slice(0, line.lastIndexOf(" ")));
+  for (const name of bundled) assert.ok(names.includes(name), `${name} is bundled but has no notice`);
+  assert.ok(listed.includes(`Node.js ${NODE_VERSION}`), "the shipped Node.js is listed at its version");
+  assert.ok(notices.includes(readFileSync(NODE_LICENCE, "utf8").replace(/\r\n?/g, "\n").trim()));
+  const bundle = JSON.parse(read("../../src-tauri/tauri.bundle.conf.json")).bundle;
+  assert.deepEqual(bundle.externalBin, ["binaries/node"]);
+  assert.equal(bundle.resources["../sidecar/dist/"], "sidecar/");
+});

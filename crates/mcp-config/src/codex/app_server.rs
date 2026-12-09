@@ -158,14 +158,13 @@ pub fn hook_override(keys: &[String]) -> Result<Option<String>, String> {
 pub fn server_args(
     plan: &Plan,
     own: &str,
-    runner: &std::path::Path,
-    entry: &std::path::Path,
+    sidecar: &crate::Sidecar,
     hook_keys: &[String],
     token_sha256: &str,
 ) -> Result<Vec<String>, String> {
-    let paths = super::sidecar_paths(runner, entry)?;
+    let (command, sidecar_args) = super::sidecar_paths(sidecar)?;
     let mut args = plan.server.clone();
-    args.extend(["-c".into(), super::room_server_definition(own, &paths[0], &paths[1])]);
+    args.extend(["-c".into(), super::room_server_definition(own, &command, &sidecar_args)]);
     args.extend(["-c".into(), "features.codex_hooks=true".into()]);
     if let Some(off) = hook_override(hook_keys)? {
         args.extend(["-c".into(), off]);
@@ -291,10 +290,13 @@ pub fn left_log_line(thread: &str, turn: Option<&str>, turn_ended: Option<bool>,
     )
 }
 
-pub fn shared_room_config(config: &mut Value, own: &str, bootstrap: &std::path::Path, credential: &std::path::Path, runner: &std::path::Path, entry: &std::path::Path, hook_keys: &[String]) {
+/// `bootstrap` (`shared-seat.mjs`) runs on the sidecar's Node.js and then
+/// runs the sidecar's own arguments in that process (#699).
+pub fn shared_room_config(config: &mut Value, own: &str, bootstrap: &std::path::Path, credential: &std::path::Path, sidecar: &crate::Sidecar, hook_keys: &[String]) {
     let mut tools = Map::new();
     for name in ["say_to_room","read_room_history","my_usage","status","list_account_sessions","account_session_status","control_account_session","mcp_server_status","restart_mcp_server"] { tools.insert(name.into(),json!({"approval_mode":"approve"})); }
-    config[format!("mcp_servers.{own}")] = json!({"command":"node", "args":[bootstrap,credential,runner,entry], "env_vars":[], "enabled":true, "tools":tools});
+    let args: Vec<String> = [bootstrap, credential].into_iter().map(|p| p.to_string_lossy().to_string()).chain(sidecar.args()).collect();
+    config[format!("mcp_servers.{own}")] = json!({"command":sidecar.node, "args":args, "env_vars":[], "enabled":true, "tools":tools});
     if !hook_keys.is_empty() {
         if !config["hooks.state"].is_object() { config["hooks.state"] = json!({}); }
         for key in hook_keys { config["hooks.state"][key]["enabled"] = json!(false); }
@@ -591,7 +593,8 @@ mod tests {
     fn server_line_carries_room_hooks_and_auth_but_never_the_token() {
         let p = planned(&["-c", "model_reasoning_effort=low"]).unwrap();
         let key = r"D:\proj\.codex\hooks.json:session_start:0:1".to_string();
-        let args = server_args(&p, "own", std::path::Path::new("C:/r/cli.mjs"), std::path::Path::new("C:/r/sidecar.ts"), &[key.clone()], "ab12").unwrap();
+        let sidecar = crate::Sidecar { node: "node".into(), runner: Some("C:/r/cli.mjs".into()), entry: "C:/r/sidecar.ts".into() };
+        let args = server_args(&p, "own", &sidecar, &[key.clone()], "ab12").unwrap();
         let tail: Vec<&str> = args.iter().rev().take(7).rev().map(String::as_str).collect();
         assert_eq!(tail, ["app-server", "--listen", LISTEN, "--ws-auth", "capability-token", "--ws-token-sha256", "ab12"]);
         assert!(args.iter().any(|a| a.starts_with("mcp_servers.own=")));

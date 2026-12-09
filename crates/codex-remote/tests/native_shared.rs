@@ -250,8 +250,11 @@ fn native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui() {
             &format!("fixture_{}", marker.to_lowercase()),
             &bootstrap,
             &file.path,
-            &runner,
-            &fake,
+            &mcp_config::Sidecar {
+                node: "node".into(),
+                runner: Some(runner.clone()),
+                entry: fake.clone(),
+            },
             &hook_keys,
         );
         config["model_reasoning_effort"] = json!("low");

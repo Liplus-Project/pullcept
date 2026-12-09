@@ -180,8 +180,9 @@ async fn sleep_until(deadline: Option<Instant>) {
 /// belongs to receive(), so dropping/restarting that generation kills this child.
 /// Notification authentication/refresh and get_event remain on the normal child.
 async fn observe(server: &Server, report: &Reporter) -> Result<(), String> {
-    let bundled = crate::session::webhook_bridge_script().ok().is_some_and(|path|
-        server.command == "node" && server.args.len() == 1 && std::path::Path::new(&server.args[0]) == path);
+    // The bridge this run would write (#699): its Node.js and its script.
+    let bundled = crate::session::webhook_bridge().ok().is_some_and(|(node, path)|
+        std::path::Path::new(&server.command) == node && server.args.len() == 1 && std::path::Path::new(&server.args[0]) == path);
     if !bundled {
         report.observer(serde_json::json!({"state":"unsupported"})); return Ok(());
     }
@@ -252,8 +253,8 @@ async fn observer_send(stdin: &mut ChildStdin, line: &str) -> Result<(), String>
 /// environment and all three streams piped.
 ///
 /// Spawned directly, with no shell between — the way the bridge was run before
-/// it had an entry (`node <script>`, as `mcp_config::spawn_form` has the
-/// sidecar). A command that is a script rather than an executable is written
+/// it had an entry (`<node> <script>`, as `mcp_config::spawn_form` has the
+/// sidecar; the installed app's own Node.js, #699). A command that is a script rather than an executable is written
 /// with its extension (`npx.cmd`).
 fn spawn(server: &Server) -> Result<Child, String> {
     let mut command = Command::new(&server.command);

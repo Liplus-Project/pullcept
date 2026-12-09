@@ -188,10 +188,47 @@ pub struct RoomRegistration<'a> {
     /// crosses is the fact that there is something to pull, never the posts
     /// themselves, and whether to pull stays the session's call.
     pub unseen_history: bool,
-    /// Absolute path of the sidecar entry point.
-    pub sidecar_entry: &'a Path,
-    /// Absolute path of the TypeScript runner that executes the entry point.
-    pub sidecar_runner: &'a Path,
+    /// How the sidecar is run (`Sidecar`).
+    pub sidecar: &'a Sidecar,
+}
+
+/// How the sidecar is run (#699): the Node.js program, the TypeScript runner
+/// a development tree has, and the entry point.
+///
+/// Absolute paths, all three, except `node` in a development tree, which is
+/// `node` by name the way it always was there. An installed app carries its
+/// own Node.js and the sidecar bundled into plain JavaScript, so it has no
+/// runner: `node <entry>` rather than `node <runner> <entry>`. Which layout
+/// is found is the app's (`session::resolve_sidecar`); what is written from it
+/// is here.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sidecar {
+    /// The Node.js executable.
+    pub node: PathBuf,
+    /// The TypeScript runner (tsx) in a development tree; `None` for the
+    /// bundled sidecar.
+    pub runner: Option<PathBuf>,
+    /// The entry point: `sidecar/src/index.ts`, or the bundled `index.mjs`.
+    pub entry: PathBuf,
+}
+
+impl Sidecar {
+    /// What follows `node` on the line that runs the sidecar.
+    pub fn args(&self) -> Vec<String> {
+        self.runner
+            .iter()
+            .chain(std::iter::once(&self.entry))
+            .map(|path| path.to_string_lossy().to_string())
+            .collect()
+    }
+
+    /// A script the distribution ships beside the entry point
+    /// (`status.mjs`, `codex-session.mjs`, …).
+    pub fn beside(&self, name: &str) -> PathBuf {
+        self.entry
+            .parent()
+            .map_or_else(|| PathBuf::from(name), |dir| dir.join(name))
+    }
 }
 
 /// Reject a launch whose flags would leave the session unable to hear the room.
@@ -844,11 +881,10 @@ pub fn runtime_launch_args(
     character: Option<&str>,
     disabled: &[String],
     status: Option<&SeatReport>,
-    runner: &Path,
-    entry: &Path,
+    sidecar: &Sidecar,
 ) -> Result<Vec<String>, String> {
     if cli == Some(Cli::CodexCli) {
-        codex::runtime_args(base, server, disabled, runner, entry)
+        codex::runtime_args(base, server, disabled, sidecar)
     } else {
         Ok(launch_args(base, cli, server, character, disabled, status))
     }
@@ -1063,9 +1099,15 @@ pub struct SeatReport {
 impl SeatReport {
     /// This seat's report, or `None` when its status-line command cannot be
     /// written (`status_line_command`).
-    pub fn for_seat(script: &Path, port: u16, room_id: &str, account_id: &str) -> Option<Self> {
+    pub fn for_seat(
+        node: &Path,
+        script: &Path,
+        port: u16,
+        room_id: &str,
+        account_id: &str,
+    ) -> Option<Self> {
         let status_command =
-            status_line_command(script, &status_hook_url(port, room_id, account_id))?;
+            status_line_command(node, script, &status_hook_url(port, room_id, account_id))?;
         Some(Self {
             status_command,
             hooks: activity_hook_settings(port, room_id, account_id),
@@ -1153,6 +1195,27 @@ fn percent_decode(text: &str) -> Option<String> {
 /// except that here nothing is lost by declining it.
 pub fn line_safe_word(text: &str) -> bool {
     !text.is_empty() && text.chars().all(line_safe_char)
+}
+
+/// A path as a word that may be put on a launch line unquoted, or `None` (#699).
+///
+/// `line_safe_word`'s set with `~` added inside the word, never first, and the
+/// separators folded to `/`. The `~` is for Windows' 8.3 short names
+/// (`C:/PROGRA~1/pullcept/node.exe`), which is how the app writes a path
+/// holding a space, or a name outside ASCII, onto the line
+/// (`session::line_path`): the two shells the status line goes through share
+/// no quoting — Git Bash runs `'C:/a b/node.exe' …`, PowerShell refuses that
+/// without `&`, and Git Bash refuses the `&` (Claude Code docs, `statusline`:
+/// "through Git Bash when Git Bash is installed, or through PowerShell when Git
+/// Bash is absent", read 2026-12-09). An unquoted word with no space is read
+/// alike by both, and by `cmd.exe` on the way. Neither acts on a `~` inside a
+/// word: Bash expands it at the start of a word only, `cmd.exe` not at all.
+pub fn line_word(path: &Path) -> Option<String> {
+    let word = path.to_string_lossy().replace('\\', "/");
+    let safe = !word.is_empty()
+        && !word.starts_with('~')
+        && word.chars().all(|ch| ch == '~' || line_safe_char(ch));
+    safe.then_some(word)
 }
 
 /// One character of the set the two checks around it are built from.
@@ -1252,30 +1315,28 @@ pub fn carried_launch_options(options: &[String]) -> &[String] {
     }
 }
 
-/// The program that runs the status-line script.
-///
-/// By name, the way the sidecar's own `command` is (`spawn_form`): it is an
-/// executable rather than a shell script, and the CLI resolves it from the
-/// environment the launch handed it.
-const STATUS_RUNNER: &str = "node";
-
 /// The status-line command for one seat, or `None` when it cannot be written
 /// onto the launch line as it stands (#155).
 ///
-/// `node <script> <url>`, and nothing else on the line: the token is not here,
+/// `<node> <script> <url>`, and nothing else on the line: the token is not here,
 /// because the line is drawn on screen (`session::preview_launch_args`) and the
 /// script reads `ROOM_TOKEN_ENV` out of the environment the launch set.
 ///
-/// `None` rather than a quoted form when either word fails `line_safe_word`.
+/// `node` is the Node.js the sidecar runs on (`Sidecar::node`): the one the
+/// installer ships, so a PC without Node.js still has its status line (#699).
+///
+/// `None` rather than a quoted form when a path fails `line_word` or the
+/// address fails `line_safe_word`. The caller hands in the 8.3 form of a path
+/// whose long form fails (`session::line_path`).
 /// The seat's own address passes by construction — `percent_encode` leaves
 /// `%XX`, and `%` is refused here although `status_hook_url` leaves it
 /// standing. The two answers are not in conflict: the address is composed
 /// unconditionally and has no caller that could decline it, while this line is
 /// an addition, and the safer side for an addition is not to add it.
-pub fn status_line_command(script: &Path, url: &str) -> Option<String> {
-    let script = script.to_string_lossy().replace('\\', "/");
-    (line_safe_word(&script) && line_safe_word(url))
-        .then(|| format!("{STATUS_RUNNER} {script} {url}"))
+pub fn status_line_command(node: &Path, script: &Path, url: &str) -> Option<String> {
+    let node = line_word(node)?;
+    let script = line_word(script)?;
+    line_safe_word(url).then(|| format!("{node} {script} {url}"))
 }
 
 /// The `statusLine` value that has the CLI report what it knows about itself.
@@ -1504,14 +1565,12 @@ pub fn split_launch_options(text: &str) -> Vec<String> {
 /// `npx tsx` searched for a package that lives in Pullcept and asked to
 /// install it, from a process with no way to answer (#22). `node` is an
 /// executable rather than a shell script, so no shell wrapper is needed either.
-fn spawn_form(runner: &Path, entry: &Path) -> (&'static str, Vec<String>) {
-    (
-        "node",
-        vec![
-            runner.to_string_lossy().to_string(),
-            entry.to_string_lossy().to_string(),
-        ],
-    )
+///
+/// `node` is the Node.js the app resolved (#699): the one the installer ships,
+/// or `node` by name in a development tree. `.mcp.json` is read by the CLI and
+/// spawned without a shell, so a path holding a space is carried as it is.
+fn spawn_form(sidecar: &Sidecar) -> (String, Vec<String>) {
+    (sidecar.node.to_string_lossy().to_string(), sidecar.args())
 }
 
 /// The `.mcp.json` at `dir`, parsed, or an empty object when there is none.
@@ -1605,7 +1664,7 @@ pub fn other_room_servers(
 /// where a Claude Code MCP server is normally registered. Only this one key is
 /// touched; existing servers and unrelated top-level keys survive verbatim.
 pub fn register_sidecar(dir: &Path, room: &RoomRegistration<'_>) -> Result<PathBuf, String> {
-    let (command, args) = spawn_form(room.sidecar_runner, room.sidecar_entry);
+    let (command, args) = spawn_form(room.sidecar);
     let server_name = server_name_for(room.account_id, room.room_id);
 
     let path = dir.join(".mcp.json");
@@ -1702,7 +1761,16 @@ mod tests {
     /// A second topic, open at the same time as the first (#141).
     const OTHER_ROOM: &str = "7e2b0a9c-1f3d-4c5e-8a6b-0c1d2e3f4a5b";
 
-    fn registration<'a>(entry: &'a Path, runner: &'a Path) -> RoomRegistration<'a> {
+    /// The development tree's sidecar: `node` by name, through tsx.
+    fn dev_sidecar() -> Sidecar {
+        Sidecar {
+            node: PathBuf::from("node"),
+            runner: Some(PathBuf::from(RUNNER)),
+            entry: PathBuf::from(ENTRY),
+        }
+    }
+
+    fn registration(sidecar: &Sidecar) -> RoomRegistration<'_> {
         RoomRegistration {
             room_url: "ws://127.0.0.1:1234",
             token: "tok",
@@ -1711,8 +1779,7 @@ mod tests {
             agent_name: "Lin",
             agent_hue: None,
             unseen_history: false,
-            sidecar_entry: entry,
-            sidecar_runner: runner,
+            sidecar,
         }
     }
 
@@ -1723,10 +1790,9 @@ mod tests {
     #[test]
     fn registers_the_room_server_when_no_config_exists() {
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
         let path =
-            register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("register");
+            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
 
         let json = read(&path);
         let server = &json["mcpServers"][server_name_for(LIN, ROOM)];
@@ -1770,16 +1836,37 @@ mod tests {
     }
 
     #[test]
+    fn an_installed_app_registers_its_own_node_and_the_bundled_entry() {
+        // The installed app has no tsx and maybe no `node` on PATH: the
+        // Node.js it ships runs the bundled entry, and nothing else (#699).
+        // A path holding a space is carried as it is: `.mcp.json` is spawned
+        // without a shell.
+        let scratch = Scratch::new();
+        let sidecar = Sidecar {
+            node: PathBuf::from(r"C:\Program Files\pullcept\node.exe"),
+            runner: None,
+            entry: PathBuf::from(r"C:\Program Files\pullcept\sidecar\index.mjs"),
+        };
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let server = &read(&path)["mcpServers"][server_name_for(LIN, ROOM)];
+        assert_eq!(server["command"], r"C:\Program Files\pullcept\node.exe");
+        assert_eq!(server["args"], json!([r"C:\Program Files\pullcept\sidecar\index.mjs"]));
+        assert_eq!(
+            sidecar.beside("status.mjs"),
+            PathBuf::from(r"C:\Program Files\pullcept\sidecar\status.mjs")
+        );
+    }
+
+    #[test]
     fn the_unseen_history_flag_is_written_only_for_a_seat_that_has_one() {
         // Both directions, because the sidecar reads presence: a key that stayed
         // behind from a launch where it did hold would tell the next session it
         // is missing something in a topic nobody has spoken in (#133).
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
 
         let path =
-            register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("no history");
+            register_sidecar(scratch.path(), &registration(&sidecar)).expect("no history");
         let json = read(&path);
         assert!(
             !json["mcpServers"][server_name_for(LIN, ROOM)]["env"]
@@ -1791,7 +1878,7 @@ mod tests {
 
         let seated_late = RoomRegistration {
             unseen_history: true,
-            ..registration(&entry, &runner)
+            ..registration(&sidecar)
         };
         let path = register_sidecar(scratch.path(), &seated_late).expect("history");
         let json = read(&path);
@@ -1803,7 +1890,7 @@ mod tests {
         // And back again, on the same file: the entry is rewritten whole, so
         // the key goes when the state does.
         let path =
-            register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("no history");
+            register_sidecar(scratch.path(), &registration(&sidecar)).expect("no history");
         let json = read(&path);
         assert!(
             !json["mcpServers"][server_name_for(LIN, ROOM)]["env"]
@@ -1825,10 +1912,9 @@ mod tests {
         )
         .expect("seed");
 
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
         let path =
-            register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("register");
+            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
 
         let json = read(&path);
         assert_eq!(json["mcpServers"]["theirs"]["command"], "their-server");
@@ -1839,10 +1925,9 @@ mod tests {
     #[test]
     fn re_registering_the_same_account_replaces_its_own_entry() {
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
 
-        register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("first");
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("first");
         let second = RoomRegistration {
             room_url: "ws://127.0.0.1:1234",
             token: "tok2",
@@ -1851,8 +1936,7 @@ mod tests {
             agent_name: "Lin",
             agent_hue: Some(145.0),
             unseen_history: false,
-            sidecar_entry: &entry,
-            sidecar_runner: &runner,
+            sidecar: &sidecar,
         };
         let path = register_sidecar(scratch.path(), &second).expect("second");
 
@@ -1875,10 +1959,9 @@ mod tests {
         // old key, while the CLI holding that session still names the old
         // `server:` tag on a command line nothing can go back and change.
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
 
-        register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("as Lin");
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("as Lin");
         let renamed = RoomRegistration {
             room_url: "ws://127.0.0.1:1234",
             token: "tok",
@@ -1887,8 +1970,7 @@ mod tests {
             agent_name: "リン",
             agent_hue: None,
             unseen_history: false,
-            sidecar_entry: &entry,
-            sidecar_runner: &runner,
+            sidecar: &sidecar,
         };
         let path = register_sidecar(scratch.path(), &renamed).expect("as リン");
 
@@ -1909,10 +1991,9 @@ mod tests {
         // overwrote the first one's name while that session was still running,
         // so the room heard one identity twice (#40).
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
 
-        register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("Lin");
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("Lin");
         let lay = RoomRegistration {
             room_url: "ws://127.0.0.1:1234",
             token: "tok",
@@ -1921,8 +2002,7 @@ mod tests {
             agent_name: "Lay",
             agent_hue: Some(25.0),
             unseen_history: false,
-            sidecar_entry: &entry,
-            sidecar_runner: &runner,
+            sidecar: &sidecar,
         };
         let path = register_sidecar(scratch.path(), &lay).expect("Lay");
 
@@ -1957,10 +2037,9 @@ mod tests {
         )
         .expect("seed");
 
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
         let path =
-            register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("register");
+            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
 
         let json = read(&path);
         let servers = json["mcpServers"].as_object().expect("servers");
@@ -2011,13 +2090,12 @@ mod tests {
         // from under it — nor sweep it as dead, since both carry this run's
         // address.
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
 
-        register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("first room");
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("first room");
         let elsewhere = RoomRegistration {
             room_id: OTHER_ROOM,
-            ..registration(&entry, &runner)
+            ..registration(&sidecar)
         };
         let path = register_sidecar(scratch.path(), &elsewhere).expect("second room");
 
@@ -2052,9 +2130,8 @@ mod tests {
         let seeded = "{ not json";
         std::fs::write(scratch.path().join(".mcp.json"), seeded).expect("seed");
 
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
-        let err = register_sidecar(scratch.path(), &registration(&entry, &runner)).unwrap_err();
+        let sidecar = dev_sidecar();
+        let err = register_sidecar(scratch.path(), &registration(&sidecar)).unwrap_err();
         assert!(err.contains("not valid JSON"), "unexpected error: {err}");
         assert_eq!(
             std::fs::read_to_string(scratch.path().join(".mcp.json")).expect("read"),
@@ -2117,6 +2194,7 @@ mod tests {
     /// A Claude Code seat's report with a script path that passes the line.
     fn report() -> SeatReport {
         SeatReport::for_seat(
+            Path::new("node"),
             &PathBuf::from("C:/pullcept/sidecar/src/status.mjs"),
             1234,
             ROOM,
@@ -2289,9 +2367,8 @@ mod tests {
 
         // Read before the write, answering for the file after it. Registering
         // must not change what the list said.
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
-        register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("register");
+        let sidecar = dev_sidecar();
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         assert_eq!(
             other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
                 .expect("read"),
@@ -2309,9 +2386,8 @@ mod tests {
             "no file is not a failure: it is a directory nothing has been registered in yet"
         );
 
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
-        register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("register");
+        let sidecar = dev_sidecar();
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         assert!(
             other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
                 .expect("read")
@@ -2634,14 +2710,59 @@ mod tests {
     }
 
     #[test]
+    fn the_status_line_runs_on_the_node_the_app_ships_written_as_a_line_word() {
+        // The installed app's Node.js (#699). Its long path is written as it
+        // is when it passes; the app hands in the 8.3 form when it does not
+        // (`session::line_path`), and that form passes with its `~`.
+        let url = status_hook_url(1234, ROOM, LIN);
+        let script = PathBuf::from(r"C:\Users\hal\AppData\Local\pullcept\sidecar\status.mjs");
+        let node = PathBuf::from(r"C:\Users\hal\AppData\Local\pullcept\node.exe");
+        assert_eq!(
+            status_line_command(&node, &script, &url).as_deref(),
+            Some(format!(
+                "C:/Users/hal/AppData/Local/pullcept/node.exe \
+                 C:/Users/hal/AppData/Local/pullcept/sidecar/status.mjs {url}"
+            ))
+            .as_deref()
+        );
+        let short = PathBuf::from(r"C:\PROGRA~1\pullcept\node.exe");
+        let short_script = PathBuf::from(r"C:\PROGRA~1\pullcept\sidecar\status.mjs");
+        assert_eq!(
+            status_line_command(&short, &short_script, &url),
+            Some(format!("C:/PROGRA~1/pullcept/node.exe C:/PROGRA~1/pullcept/sidecar/status.mjs {url}"))
+        );
+        // The long form of either is still refused, not quoted: Git Bash and
+        // PowerShell share no quoting for a program path.
+        let spaced = PathBuf::from(r"C:\Program Files\pullcept\node.exe");
+        assert_eq!(status_line_command(&spaced, &short_script, &url), None);
+        assert_eq!(status_line_command(&short, &PathBuf::from("C:/ゆーざ/status.mjs"), &url), None);
+    }
+
+    #[test]
+    fn a_line_word_takes_a_tilde_inside_a_path_and_nothing_else_more() {
+        assert_eq!(line_word(Path::new("node")).as_deref(), Some("node"));
+        assert_eq!(
+            line_word(Path::new(r"C:\Users\AB12~1\x.mjs")).as_deref(),
+            Some("C:/Users/AB12~1/x.mjs")
+        );
+        // At the start Bash would expand it to a home directory.
+        assert_eq!(line_word(Path::new("~/x.mjs")), None);
+        for hazard in ["C:/a b/x", "C:/a(b)/x", "C:/a&b/x", "C:/a%b/x", "C:/ゆ/x", "C:/a\"b/x", ""] {
+            assert_eq!(line_word(Path::new(hazard)), None, "{hazard}");
+        }
+    }
+
+    #[test]
     fn the_status_line_rides_in_settings_and_names_the_script_and_the_seat() {
         let url = status_hook_url(1234, ROOM, LIN);
         let script = PathBuf::from(r"C:\pullcept\sidecar\src\status.mjs");
-        let command = status_line_command(&script, &url).expect("a path with nothing to escape");
+        let command = status_line_command(Path::new("node"), &script, &url)
+            .expect("a path with nothing to escape");
         // Forward slashes: Git Bash eats an unquoted `\` before the script is
         // ever run (Claude Code docs, `statusline`, read 2026-09-17).
         assert_eq!(command, format!("node C:/pullcept/sidecar/src/status.mjs {url}"));
-        let report = SeatReport::for_seat(&script, 1234, ROOM, LIN).expect("safe path");
+        let report =
+            SeatReport::for_seat(Path::new("node"), &script, 1234, ROOM, LIN).expect("safe path");
         assert_eq!(report.status_command, command);
         let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &[], Some(&report));
         let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
@@ -2668,6 +2789,7 @@ mod tests {
         // is checked here at all (#152).
         let lay = server_name_for(LAY, ROOM);
         let report = SeatReport::for_seat(
+            Path::new("node"),
             &PathBuf::from("C:/pullcept/sidecar/src/status.mjs"),
             62361,
             ROOM,
@@ -2703,7 +2825,7 @@ mod tests {
         // seat. Refusing the line instead would be #151 again.
         let url = status_hook_url(1234, ROOM, LIN);
         let script = PathBuf::from(r"C:\Program Files (x86)\pullcept\status.mjs");
-        assert_eq!(status_line_command(&script, &url), None);
+        assert_eq!(status_line_command(Path::new("node"), &script, &url), None);
         let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &[], None);
         let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
         let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
@@ -2753,10 +2875,9 @@ mod tests {
         // drift between them is a session held at the CLI's "New MCP server
         // found" prompt, with no `say_to_room` to answer through.
         let scratch = Scratch::new();
-        let entry = PathBuf::from(ENTRY);
-        let runner = PathBuf::from(RUNNER);
+        let sidecar = dev_sidecar();
         let path =
-            register_sidecar(scratch.path(), &registration(&entry, &runner)).expect("register");
+            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         let registered = read(&path)["mcpServers"]
             .as_object()
             .expect("servers")

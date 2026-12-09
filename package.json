@@ -9,8 +9,10 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "tauri:build": "tauri build --config src-tauri/tauri.bundle.conf.json",
     "sidecar": "tsx sidecar/src/index.ts",
     "sidecar:check": "tsc -p sidecar/tsconfig.json",
+    "sidecar:bundle": "node scripts/build-sidecar.mjs",
     "sidecar:test": "node --test \"sidecar/test/*.test.mjs\"",
     "preview:test": "node --test --test-concurrency=1 tests/html-preview.browser.test.mjs tests/participant-details.browser.test.mjs tests/account-dialog.browser.test.mjs tests/codex-remote.browser.test.mjs tests/room-accessibility.browser.test.mjs",
     "postinstall": "node scripts/patch-xterm-webgl.mjs"
@@ -45,6 +47,7 @@
     "@types/node": "^22.19.17",
     "@types/qrcode": "^1.5.6",
     "@types/ws": "^8.18.1",
+    "esbuild": "^0.25.12",
     "playwright-core": "^1.64.1",
     "tsx": "^4.0.0",
     "typescript": "~5.6.2",

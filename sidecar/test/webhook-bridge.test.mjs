@@ -29,7 +29,13 @@ import { dirname, join } from "node:path";
 import { WebSocketServer } from "ws";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SCRIPT = join(HERE, "..", "src", "webhook-bridge.mjs");
+// The wrapper as written, or — with PULLCEPT_TEST_SIDECAR_DIR set — the
+// bundled one with github-webhook-mcp inside it, on the installer's Node.js
+// (PULLCEPT_TEST_NODE; #699).
+const SCRIPT = process.env.PULLCEPT_TEST_SIDECAR_DIR
+  ? join(process.env.PULLCEPT_TEST_SIDECAR_DIR, "webhook-bridge.mjs")
+  : join(HERE, "..", "src", "webhook-bridge.mjs");
+const NODE = (process.env.PULLCEPT_TEST_SIDECAR_DIR && process.env.PULLCEPT_TEST_NODE) || process.execPath;
 
 const TIMEOUT = 20_000;
 
@@ -81,7 +87,7 @@ function startBridge(worker, extraEnv = {}, nodeArgs = []) {
     JSON.stringify({ flow: "web", access_token: "test-access-token" }),
   );
 
-  const child = spawn(process.execPath, [...nodeArgs, SCRIPT], {
+  const child = spawn(NODE, [...nodeArgs, SCRIPT], {
     cwd: tmpdir(),
     env: { ...process.env, HOME: home, USERPROFILE: home, WEBHOOK_WORKER_URL: worker.url, ...extraEnv },
     stdio: ["pipe", "pipe", "pipe"],

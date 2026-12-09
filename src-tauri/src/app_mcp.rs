@@ -365,22 +365,34 @@ fn file_path(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// The file's contents, writing the default first when there is no file.
 ///
-/// The default names the bridge by the path the sidecar walk finds it at
-/// (`session::webhook_bridge_script`). Where that walk finds nothing, no file
-/// is written: a file listing a path that is not there would be written once
-/// and then read as the person's own choice from then on.
+/// The default names the bridge, and the Node.js that runs it, as the sidecar
+/// walk finds them (`session::webhook_bridge`). Where that walk finds nothing,
+/// no file is written: a file listing a path that is not there would be
+/// written once and then read as the person's own choice from then on.
+///
+/// A file that is there has the app's own bridge entries moved onto this run's
+/// Node.js where they need it (`mcp_servers::migrate_bridge`, #699), and is
+/// written back only when one moved.
 fn read_file(app: &AppHandle) -> Result<Value, String> {
     let path = file_path(app)?;
+    let bridge = crate::session::webhook_bridge();
     if !path.exists() {
-        let script = crate::session::webhook_bridge_script()
-            .map_err(|e| format!("{FILE_NAME} を書き出せませんでした: {e}"))?;
-        let root = mcp_servers::default_file(&script.to_string_lossy());
+        let (node, script) = bridge.map_err(|e| format!("{FILE_NAME} を書き出せませんでした: {e}"))?;
+        let root = mcp_servers::default_file(&node.to_string_lossy(), &script.to_string_lossy());
         write_file(&path, &root)?;
         return Ok(root);
     }
     let text = std::fs::read_to_string(&path)
         .map_err(|e| format!("{FILE_NAME} を読めませんでした: {e}"))?;
-    serde_json::from_str(&text).map_err(|e| format!("{FILE_NAME} を読めませんでした: {e}"))
+    let mut root: Value =
+        serde_json::from_str(&text).map_err(|e| format!("{FILE_NAME} を読めませんでした: {e}"))?;
+    if let Ok((node, script)) = bridge {
+        let exists = |p: &str| std::path::Path::new(p).is_file();
+        if mcp_servers::migrate_bridge(&mut root, &node.to_string_lossy(), &script.to_string_lossy(), exists) {
+            write_file(&path, &root)?;
+        }
+    }
+    Ok(root)
 }
 
 fn write_file(path: &PathBuf, root: &Value) -> Result<(), String> {
