@@ -74,12 +74,33 @@ pub fn default_file(node: &str, bridge_script: &str) -> Value {
     json!({
         SERVERS_KEY: {
             BRIDGE_SERVER: {
-                "command": node,
-                "args": [bridge_script],
+                "command": plain(node),
+                "args": [plain(bridge_script)],
                 "env": {},
             }
         }
     })
+}
+
+/// The Windows verbatim prefix, which Node.js cannot start from (#699).
+const VERBATIM: &str = r"\\?\";
+
+/// `path` without the Windows verbatim prefix (#699): `\\?\C:\…` as
+/// `C:\…`, `\\?\UNC\server\share\…` as `\\server\share\…`, anything
+/// else as it is. The same reading as `mcp_config::plain_path`, on the text
+/// this file holds. Node.js reads a verbatim entry point as relative to the
+/// drive and stops (`EISDIR: illegal operation on a directory, lstat 'C:'`,
+/// measured on the installed app with its bundled 22.24.0).
+pub fn plain(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    match path.strip_prefix(VERBATIM) {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.as_bytes()[0].is_ascii_alphabetic() => {
+            rest.to_string()
+        }
+        _ => path.to_string(),
+    }
 }
 
 /// The last component of a path written with either separator.
@@ -109,9 +130,12 @@ pub fn is_own_bridge(server: &Server) -> bool {
 /// either it names Node.js by name while this run has its own — every file a
 /// development tree wrote, read by an installed app on a PC that may have no
 /// `node` on PATH — or a file it names is gone (`exists`), as after the
-/// install it pointed at was removed. An entry that runs, and runs on a Node.js
-/// it names, is left as the person or another build has it. `env` and every
-/// other field stay as they are.
+/// install it pointed at was removed — or a path it holds carries the Windows
+/// verbatim prefix, which the first installed build wrote and on which Node.js
+/// cannot start. An entry that runs, and runs on a Node.js it names, is left as
+/// the person or another build has it. `env` and every other field stay as
+/// they are. What is written is `node` and `bridge_script` in their `plain`
+/// form.
 pub fn migrate_bridge(
     root: &mut Value,
     node: &str,
@@ -121,6 +145,8 @@ pub fn migrate_bridge(
     let Some(listed) = root.get_mut(SERVERS_KEY).and_then(Value::as_object_mut) else {
         return false;
     };
+    let (node, bridge_script) = (plain(node), plain(bridge_script));
+    let (node, bridge_script) = (node.as_str(), bridge_script.as_str());
     let own_node = node != "node";
     let mut changed = false;
     for entry in listed.values_mut() {
@@ -132,7 +158,8 @@ pub fn migrate_bridge(
         }
         let by_name = file_name(&server.command) == server.command;
         let gone = !exists(&server.args[0]) || (!by_name && !exists(&server.command));
-        if (by_name && own_node) || gone {
+        let verbatim = server.command.starts_with(VERBATIM) || server.args[0].starts_with(VERBATIM);
+        if (by_name && own_node) || gone || verbatim {
             entry["command"] = json!(node);
             entry["args"] = json!([bridge_script]);
             changed = true;
@@ -492,6 +519,28 @@ mod tests {
         assert_eq!(root[SERVERS_KEY]["theirs"]["command"], "node", "not the app's bridge");
         // Done once: the second read changes nothing.
         assert!(!migrate_bridge(&mut root, NODE, BRIDGE, |_| true));
+    }
+
+    #[test]
+    fn a_verbatim_bridge_entry_is_moved_onto_a_plain_path() {
+        // The first installed build wrote the resource directory as Tauri
+        // hands it over, with the verbatim prefix, and Node.js stops on it
+        // (#699). The files are there, so only the prefix moves the entry.
+        let verbatim_node = r"\\?\C:\Users\u\AppData\Local\pullcept\node.exe";
+        let verbatim_bridge = r"\\?\C:\Users\u\AppData\Local\pullcept\sidecar\webhook-bridge.mjs";
+        let mut root = json!({SERVERS_KEY: {BRIDGE_SERVER: {"command": NODE, "args": [verbatim_bridge], "env": {"A": "1"}}}});
+        assert!(migrate_bridge(&mut root, NODE, BRIDGE, |_| true));
+        assert_eq!(root[SERVERS_KEY][BRIDGE_SERVER]["args"], json!([BRIDGE]));
+        assert_eq!(root[SERVERS_KEY][BRIDGE_SERVER]["env"], json!({"A": "1"}));
+        assert!(!migrate_bridge(&mut root, NODE, BRIDGE, |_| true));
+        // Handed a verbatim pair itself, it writes the plain one.
+        let mut handed = json!({SERVERS_KEY: {BRIDGE_SERVER: {"command": verbatim_node, "args": [verbatim_bridge]}}});
+        assert!(migrate_bridge(&mut handed, verbatim_node, verbatim_bridge, |_| true));
+        assert_eq!(handed[SERVERS_KEY][BRIDGE_SERVER]["command"], NODE);
+        assert_eq!(handed[SERVERS_KEY][BRIDGE_SERVER]["args"], json!([BRIDGE]));
+        assert!(!default_file(verbatim_node, verbatim_bridge).to_string().contains('?'));
+        assert_eq!(plain(r"\\?\UNC\host\share\a.mjs"), r"\\host\share\a.mjs");
+        assert_eq!(plain("node"), "node");
     }
 
     #[test]

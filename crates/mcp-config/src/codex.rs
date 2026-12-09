@@ -68,7 +68,7 @@ pub(crate) fn room_server_definition(own: &str, command: &str, args: &[String]) 
 /// runner where there is one, then the entry.
 pub fn sidecar_paths(sidecar: &Sidecar) -> Result<(String, Vec<String>), String> {
     let slash = |p: &str| p.replace('\\', "/");
-    let command = slash(&sidecar.node.to_string_lossy());
+    let command = slash(&crate::plain_path(&sidecar.node).to_string_lossy());
     let args: Vec<String> = sidecar.args().iter().map(|arg| slash(arg)).collect();
     if std::iter::once(&command).chain(&args).any(|p| !console_safe(p) || p.contains("'''")) {
         return Err("Codex MCP runner path cannot be carried by the Windows launch line".into());
@@ -428,6 +428,7 @@ pub fn prepare_project(dir: &Path) -> Result<(), String> {
 /// must be a `line_word`: the caller hands in its 8.3 form when the long one
 /// holds a space (`session::line_path`). The script stays quoted as before.
 pub fn register_hook(dir: &Path, node: &Path, script: &Path) -> Result<(), String> {
+    let script = &crate::plain_path(script);
     if !console_safe(&script.to_string_lossy()) {
         return Err("Codex hook path contains shell characters".into());
     }
@@ -1247,6 +1248,27 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         // A Node.js under a directory `cmd.exe` acts on is refused like the entry.
         let unsafe_node = Sidecar { node: r"C:\Program Files (x86)\p\node.exe".into(), ..sidecar };
         assert!(runtime_args(&[], "own", &[], &unsafe_node).is_err());
+    }
+    #[test]
+    fn no_codex_launch_or_hook_carries_a_verbatim_prefix() {
+        // The installed layout as Tauri hands it over (#699).
+        let sidecar = Sidecar {
+            node: r"\\?\C:\Users\u\AppData\Local\pullcept\node.exe".into(),
+            runner: None,
+            entry: r"\\?\C:\Users\u\AppData\Local\pullcept\sidecar\index.mjs".into(),
+        };
+        let args = runtime_args(&[], "own", &[], &sidecar).unwrap();
+        assert!(args.iter().all(|arg| !arg.contains('?')), "{args:?}");
+        let parsed: DocumentMut = args.last().unwrap().parse().unwrap();
+        let own = &parsed["mcp_servers"]["own"];
+        assert_eq!(own["command"].as_str(), Some("C:/Users/u/AppData/Local/pullcept/node.exe"));
+        let dir = scratch();
+        let script = PathBuf::from(format!(r"\\?\{}", dir.join("codex-session.mjs").display()));
+        register_hook(&dir, &sidecar.node, &script).unwrap();
+        let hooks = std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap();
+        assert!(!hooks.contains('?'), "{hooks}");
+        assert!(hooks.contains("C:/Users/u/AppData/Local/pullcept/node.exe"), "{hooks}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
     fn the_session_hook_runs_on_the_node_it_is_given_as_a_line_word() {

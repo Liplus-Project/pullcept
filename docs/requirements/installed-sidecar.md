@@ -12,9 +12,10 @@
 - **R-4 見つける順** — サイドカーは次の順で探す。(1) `PULLCEPT_SIDECAR_ENTRY` と `PULLCEPT_SIDECAR_RUNNER` が両方あればそれ。(2) `pullcept.exe` の隣の `node.exe` と、リソースの `sidecar/index.mjs` が両方あればインストール版（ランナーは無い）。(3) 作業ディレクトリから 4 階層上までの `sidecar/src/index.ts` と `node_modules/tsx`（開発用のフォルダー。Node.js は PATH の `node`）。`PULLCEPT_SIDECAR_NODE` はどの場合も Node.js を差し替える。どれも見つからなければ、入れ直しを促す日本語の文で起動を断る。
 - **R-5 すべて同じ Node.js で走らせる** — 見つけた Node.js で、次をすべて起動する：Claude Code の席の `.mcp.json` の部屋のサーバ（`command` が Node.js、`args` がランナーと入口、インストール版は入口だけ）、ステータスライン、Codex の席の部屋のサーバ（起動の行の `-c` と共有接続の `shared-seat.mjs`）、Codex CLI 方式の `SessionStart` hook、Codex の補助（output style・キャラ探索・project discovery・承認設定）、webhook のブリッジ。PATH の `node` を名前で引くのは開発用のフォルダーのときだけである。
 - **R-6 シェルを通る行の Node.js** — ステータスラインと Codex の hook はシェル（Git Bash か PowerShell など）を通る。両方のシェルが同じに読む引用の形は無いため、パスは引用せず、ASCII の英数字と `/ : . _ - ~` だけの語（先頭に `~` を置かない）で書く。そのまま書けないパス（空白・`(`・ASCII 外の文字を含む）は Windows の短い名前（8.3 形式、`C:/PROGRA~1/…`）に直して書く。短い名前も無ければ、ステータスラインは載せずに起動し（[ステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md) R-3）、Codex の hook は登録を断って起動を止める。
-- **R-7 既にある webhook のブリッジの登録を移す** — `mcp-servers.json` のうち、アプリ自身のブリッジ（Node.js で `sidecar/src/webhook-bridge.mjs` か `sidecar/webhook-bridge.mjs` を一つだけ走らせるもの）は、名前の `node` で走るのにこの実行が自分の Node.js を持つとき、または指すファイルが無くなったとき、この実行の Node.js とブリッジに書き換える。`env` と他の欄、他のエントリはそのまま残す。動いていて自分の Node.js を名指すエントリは書き換えない。
+- **R-7 既にある webhook のブリッジの登録を移す** — `mcp-servers.json` のうち、アプリ自身のブリッジ（Node.js で `sidecar/src/webhook-bridge.mjs` か `sidecar/webhook-bridge.mjs` を一つだけ走らせるもの）は、名前の `node` で走るのにこの実行が自分の Node.js を持つとき、指すファイルが無くなったとき、またはパスが Windows の verbatim の接頭辞（`\\?\`）を持つとき（R-10）、この実行の Node.js とブリッジに書き換える。`env` と他の欄、他のエントリはそのまま残す。動いていて自分の Node.js を名指すエントリは書き換えない。
 - **R-8 開発の流れは変えない** — 同梱物の設定は別のファイル（`src-tauri/tauri.bundle.conf.json`）に置き、`npm run tauri:build`（`tauri build --config src-tauri/tauri.bundle.conf.json`）だけが読む。`tauri dev` と `tauri.conf.json` だけのビルドは `node.exe` もまとめた束も要らず、開発用のフォルダーの `sidecar/src` を tsx で走らせる。
 - **R-9 ライセンス** — 同梱する Node.js のライセンスと、束に入ったパッケージの表記を `THIRD-PARTY-NOTICES.txt` に載せる（[第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md) R-7）。
+- **R-10 外へ渡すパスは verbatim にしない** — Tauri が渡すリソースのディレクトリは Windows の verbatim の形（`\\?\C:\…`）で来る（`canonicalize` を通るため）。Node.js はこの形の入口をドライブからの相対と読んで止まる（`EISDIR: illegal operation on a directory, lstat 'C:'`）。アプリが他のプロセスへ渡すパス——`.mcp.json`、ステータスライン、Codex の部屋のサーバの表と hook、`mcp-servers.json`、子プロセスの起動——は、接頭辞を外した形（`C:\…`、UNC は `\\server\share\…`）で書く（#699、実機で不合格だった 918ef70 の原因）。
 
 ## 適用範囲
 
@@ -29,8 +30,9 @@
 - **R-3** — 同梱の `node.exe` で `sidecar/webhook-bridge.mjs` を起動すると、モジュールが見つからずに落ちることなく、標準入力の終わりで終わる。webhook のブリッジのテストが、まとめた束と同梱の Node.js で通る。
 - **R-5** — インストール版の Claude Code の席の `.mcp.json` は、`command` に同梱の Node.js、`args` に `index.mjs` だけを持つ。Codex の部屋のサーバの表も同じ Node.js とランナーの無い引数を持つ。
 - **R-6** — 空白を含む Node.js のパスは、ステータスラインにも hook にもそのままは載らない。8.3 形式の語は載る。
-- **R-7** — 開発用のフォルダーが書いた `node` のブリッジのエントリは、インストール版を起動すると同梱の Node.js に移り、`env` は残る。
+- **R-7** — 開発用のフォルダーが書いた `node` のブリッジのエントリは、インストール版を起動すると同梱の Node.js に移り、`env` は残る。verbatim のパスを持つエントリは接頭辞の無いパスに移る。
 - **R-8** — `node.exe` を置いていない開発用のフォルダーで `tauri dev` が起動する。
+- **R-10** — verbatim のリソースのディレクトリから作った `.mcp.json`・ステータスライン・Codex の表と hook・`mcp-servers.json` に `\\?\` が出ない。
 - 完了条件（PR だけでは満たせない）：Node.js が PATH に無い実機に NSIS と MSI を入れ、Claude Code の席・Codex CLI の席・Codex の app-server の席が起動して投稿でき、webhook のブリッジがつながること。
 
 ## 確認方法
@@ -39,7 +41,8 @@
 - **R-2**・**R-3**・**R-5** — CI の `check` ジョブの「Test the bundled sidecar on the Node.js the installer ships」（`PULLCEPT_TEST_NODE`・`PULLCEPT_TEST_SIDECAR_DIR` で `sidecar/test/round-trip.test.mjs` と `sidecar/test/webhook-bridge.test.mjs` を束に向ける）。`scripts/check-bundle.mjs` が MSI から展開した `node.exe` で `index.mjs` の `initialize` と `webhook-bridge.mjs` の起動を確かめる。R-3 の束の検査は `scripts/build-sidecar.mjs` の `checkBundle`。
 - **R-5** — `mcp-config` の `an_installed_app_registers_its_own_node_and_the_bundled_entry`、`an_installed_app_runs_the_room_server_on_its_own_node_with_no_runner`。`sidecar/test/shared-seat.test.mjs`「seat bootstrap runs a bundled entry alone, with it as argv[1] (#699)」。
 - **R-6** — `mcp-config` の `the_status_line_runs_on_the_node_the_app_ships_written_as_a_line_word`、`a_line_word_takes_a_tilde_inside_a_path_and_nothing_else_more`、`the_session_hook_runs_on_the_node_it_is_given_as_a_line_word`。8.3 形式への変換そのもの（`session::line_path`）は未。
-- **R-7** — `mcp-servers` の `an_installed_app_moves_the_bridge_a_development_tree_wrote_onto_its_own_node`、`a_bridge_on_a_node_it_names_is_left_unless_its_files_are_gone`、`the_own_bridge_is_recognised_by_shape_only`。
+- **R-7** — `mcp-servers` の `an_installed_app_moves_the_bridge_a_development_tree_wrote_onto_its_own_node`、`a_verbatim_bridge_entry_is_moved_onto_a_plain_path`、`a_bridge_on_a_node_it_names_is_left_unless_its_files_are_gone`、`the_own_bridge_is_recognised_by_shape_only`。
+- **R-10** — `mcp-config` の `a_verbatim_path_is_written_without_its_prefix`、`no_generated_launch_carries_a_verbatim_prefix`、`no_codex_launch_or_hook_carries_a_verbatim_prefix`、`the_shared_room_server_carries_no_verbatim_prefix`。`mcp-servers` の `a_verbatim_bridge_entry_is_moved_onto_a_plain_path`。
 - **R-4**・**R-8** — 未（手元で `tauri dev` の起動を見た）。
 
 ## 実現

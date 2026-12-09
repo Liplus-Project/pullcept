@@ -35,8 +35,12 @@ mod requirements_tests;
 static RESOURCE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// Record the app's resource directory for `resolve_sidecar` (#699).
+///
+/// Tauri hands it over through `canonicalize`, which on Windows writes the
+/// verbatim prefix (`\\?\C:\…`); it is kept in its plain form
+/// (`mcp_config::plain_path`), the one every process the app starts can use.
 pub(crate) fn set_resource_dir(dir: PathBuf) {
-    let _ = RESOURCE_DIR.set(dir);
+    let _ = RESOURCE_DIR.set(mcp_config::plain_path(&dir));
 }
 
 /// The Node.js executable's file name.
@@ -63,7 +67,15 @@ const NODE_EXE: &str = if cfg!(windows) { "node.exe" } else { "node" };
 ///    config is `tauri.bundle.conf.json`), so a tree always takes this one.
 ///
 /// `PULLCEPT_SIDECAR_NODE` names the Node.js in any layout.
+///
+/// Every path comes back in its plain form (`Sidecar::plain`): each one is
+/// handed to another process, and none of them can start from a verbatim path
+/// (#699).
 pub(crate) fn resolve_sidecar() -> Result<Sidecar, String> {
+    find_sidecar().map(Sidecar::plain)
+}
+
+fn find_sidecar() -> Result<Sidecar, String> {
     fn from_env(key: &str) -> Result<Option<PathBuf>, String> {
         match std::env::var(key) {
             Err(_) => Ok(None),
@@ -140,10 +152,11 @@ pub(crate) fn resolve_sidecar() -> Result<Sidecar, String> {
 /// `None`, and the caller leaves off what needed the word. A name without a
 /// directory (`node` in a development tree) is passed as it is.
 pub(crate) fn line_path(path: &Path) -> Option<PathBuf> {
-    if mcp_config::line_word(path).is_some() {
-        return Some(path.to_path_buf());
+    let path = mcp_config::plain_path(path);
+    if mcp_config::line_word(&path).is_some() {
+        return Some(path);
     }
-    short_path(path).filter(|short| mcp_config::line_word(short).is_some())
+    short_path(&path).map(|short| mcp_config::plain_path(&short)).filter(|short| mcp_config::line_word(short).is_some())
 }
 
 #[cfg(windows)]

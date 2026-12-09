@@ -213,21 +213,56 @@ pub struct Sidecar {
 }
 
 impl Sidecar {
+    /// The same sidecar with every path in its `plain_path` form: what the app
+    /// resolves is handed to other processes as this.
+    pub fn plain(self) -> Self {
+        Sidecar {
+            node: plain_path(&self.node),
+            runner: self.runner.as_deref().map(plain_path),
+            entry: plain_path(&self.entry),
+        }
+    }
+
     /// What follows `node` on the line that runs the sidecar.
     pub fn args(&self) -> Vec<String> {
         self.runner
             .iter()
             .chain(std::iter::once(&self.entry))
-            .map(|path| path.to_string_lossy().to_string())
+            .map(|path| plain_path(path).to_string_lossy().to_string())
             .collect()
     }
 
     /// A script the distribution ships beside the entry point
     /// (`status.mjs`, `codex-session.mjs`, …).
     pub fn beside(&self, name: &str) -> PathBuf {
-        self.entry
+        plain_path(&self.entry)
             .parent()
             .map_or_else(|| PathBuf::from(name), |dir| dir.join(name))
+    }
+}
+
+/// `path` without the Windows verbatim prefix (#699): `\\?\C:\…` as
+/// `C:\…`, `\\?\UNC\server\share\…` as `\\server\share\…`. Any other
+/// path is returned as it is.
+///
+/// Tauri's resource directory comes through `canonicalize`, which on Windows
+/// writes the prefix (tauri-utils 2.9.3, `platform::starting_binary`). Node.js
+/// takes a verbatim entry point for a path relative to the drive and stops
+/// (`EISDIR: illegal operation on a directory, lstat 'C:'`, measured with the
+/// bundled 22.24.0), and the prefix's `?` is no word a shell line carries
+/// (`line_word`). Every path the app writes for another process — `.mcp.json`,
+/// the status line, Codex's config and hook, `mcp-servers.json`, a spawn — is
+/// written in this form.
+pub fn plain_path(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.as_bytes()[0].is_ascii_alphabetic() => {
+            PathBuf::from(rest)
+        }
+        _ => path.to_path_buf(),
     }
 }
 
@@ -1211,7 +1246,7 @@ pub fn line_safe_word(text: &str) -> bool {
 /// alike by both, and by `cmd.exe` on the way. Neither acts on a `~` inside a
 /// word: Bash expands it at the start of a word only, `cmd.exe` not at all.
 pub fn line_word(path: &Path) -> Option<String> {
-    let word = path.to_string_lossy().replace('\\', "/");
+    let word = plain_path(path).to_string_lossy().replace('\\', "/");
     let safe = !word.is_empty()
         && !word.starts_with('~')
         && word.chars().all(|ch| ch == '~' || line_safe_char(ch));
@@ -1570,7 +1605,7 @@ pub fn split_launch_options(text: &str) -> Vec<String> {
 /// or `node` by name in a development tree. `.mcp.json` is read by the CLI and
 /// spawned without a shell, so a path holding a space is carried as it is.
 fn spawn_form(sidecar: &Sidecar) -> (String, Vec<String>) {
-    (sidecar.node.to_string_lossy().to_string(), sidecar.args())
+    (plain_path(&sidecar.node).to_string_lossy().to_string(), sidecar.args())
 }
 
 /// The `.mcp.json` at `dir`, parsed, or an empty object when there is none.
@@ -1854,6 +1889,66 @@ mod tests {
         assert_eq!(
             sidecar.beside("status.mjs"),
             PathBuf::from(r"C:\Program Files\pullcept\sidecar\status.mjs")
+        );
+    }
+
+    /// The installed layout as Tauri hands it over: its resource directory
+    /// comes through `canonicalize` and carries the verbatim prefix (#699).
+    fn verbatim_sidecar() -> Sidecar {
+        Sidecar {
+            node: PathBuf::from(r"\\?\C:\Users\smile\AppData\Local\pullcept\node.exe"),
+            runner: None,
+            entry: PathBuf::from(r"\\?\C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"),
+        }
+    }
+
+    #[test]
+    fn a_verbatim_path_is_written_without_its_prefix() {
+        // Node.js reads a verbatim entry as relative to the drive and stops
+        // (`EISDIR … lstat 'C:'`, measured on the installed app, #699).
+        for (given, plain) in [
+            (r"\\?\C:\a\index.mjs", r"C:\a\index.mjs"),
+            (r"\\?\d:\x", r"d:\x"),
+            (r"\\?\UNC\host\share\index.mjs", r"\\host\share\index.mjs"),
+            (r"C:\a\index.mjs", r"C:\a\index.mjs"),
+            ("node", "node"),
+            // Not a drive and not UNC: there is no plain form to write.
+            (r"\\?\Volume{0}\a", r"\\?\Volume{0}\a"),
+        ] {
+            assert_eq!(plain_path(Path::new(given)), PathBuf::from(plain), "{given}");
+        }
+        assert_eq!(verbatim_sidecar().plain(), Sidecar {
+            node: PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\node.exe"),
+            runner: None,
+            entry: PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"),
+        });
+    }
+
+    #[test]
+    fn no_generated_launch_carries_a_verbatim_prefix() {
+        // `.mcp.json`, the status line and a script beside the entry, each fed
+        // the verbatim layout (#699).
+        let scratch = Scratch::new();
+        let sidecar = verbatim_sidecar();
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let written = std::fs::read_to_string(&path).expect("read");
+        assert!(!written.contains(r"\\\\?"), "{written}");
+        let server = &read(&path)["mcpServers"][server_name_for(LIN, ROOM)];
+        assert_eq!(server["command"], r"C:\Users\smile\AppData\Local\pullcept\node.exe");
+        assert_eq!(server["args"], json!([r"C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"]));
+        let status = sidecar.beside("status.mjs");
+        assert_eq!(status, PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\sidecar\status.mjs"));
+        let url = status_hook_url(1234, ROOM, LIN);
+        assert_eq!(
+            status_line_command(&sidecar.node, &status, &url),
+            Some(format!(
+                "C:/Users/smile/AppData/Local/pullcept/node.exe \
+                 C:/Users/smile/AppData/Local/pullcept/sidecar/status.mjs {url}"
+            ))
+        );
+        assert_eq!(
+            line_word(Path::new(r"\\?\C:\a\node.exe")).as_deref(),
+            Some("C:/a/node.exe")
         );
     }
 
