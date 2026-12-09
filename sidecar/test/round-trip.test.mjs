@@ -23,6 +23,14 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = join(HERE, "..", "src", "index.ts");
 const REPO = join(HERE, "..", "..");
 
+// The sidecar as the CLI is handed it: the development tree's `node <tsx>
+// <index.ts>`, or — with PULLCEPT_TEST_NODE and PULLCEPT_TEST_SIDECAR_DIR set —
+// the installer's Node.js running the bundled index.mjs (#699, CI's
+// "bundled sidecar" step). The same assertions hold for both.
+const SIDECAR = process.env.PULLCEPT_TEST_SIDECAR_DIR
+  ? [process.env.PULLCEPT_TEST_NODE ?? process.execPath, join(process.env.PULLCEPT_TEST_SIDECAR_DIR, "index.mjs")]
+  : [process.execPath, join(REPO, "node_modules", "tsx", "dist", "cli.mjs"), ENTRY];
+
 const TIMEOUT = 20_000;
 
 /**
@@ -447,8 +455,8 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
 
   // ── sidecar, spawned the way the CLI would ─────────────────────────────────
   const child = spawn(
-    process.execPath,
-    [join(REPO, "node_modules", "tsx", "dist", "cli.mjs"), ENTRY],
+    SIDECAR[0],
+    SIDECAR.slice(1),
     {
       cwd: REPO,
       env: {
@@ -1220,8 +1228,8 @@ test("a session launched without a hue or an account says so by omission", async
   });
 
   const child = spawn(
-    process.execPath,
-    [join(REPO, "node_modules", "tsx", "dist", "cli.mjs"), ENTRY],
+    SIDECAR[0],
+    SIDECAR.slice(1),
     {
       cwd: REPO,
       env: {
@@ -1273,8 +1281,8 @@ test("a session seated in a topic that already holds posts is told so", async (t
   // over stdio whether or not a room is attached — and what is under test is
   // what the launch put in the env, not anything on the wire.
   const child = spawn(
-    process.execPath,
-    [join(REPO, "node_modules", "tsx", "dist", "cli.mjs"), ENTRY],
+    SIDECAR[0],
+    SIDECAR.slice(1),
     {
       cwd: REPO,
       env: {
@@ -1383,8 +1391,8 @@ for (const [label, launchedAs, launchedRoom] of [
     });
 
     const child = spawn(
-      process.execPath,
-      [join(REPO, "node_modules", "tsx", "dist", "cli.mjs"), ENTRY],
+      SIDECAR[0],
+      SIDECAR.slice(1),
       {
         cwd: REPO,
         env: {

@@ -40,6 +40,8 @@ jobs:
 
       - run: npm ci
 
+      # The installer config adds the pinned Node.js and the bundled sidecar
+      # (#699); its beforeBuildCommand bundles and fetches them.
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -47,3 +49,7 @@ jobs:
           tagName: ${{ github.event.release.tag_name }}
           releaseName: ${{ github.event.release.name }}
           releaseId: ${{ github.event.release.id }}
+          args: --config src-tauri/tauri.bundle.conf.json
+
+      - name: Check the installers carry Node.js and the sidecar, and that it starts
+        run: node scripts/check-bundle.mjs
