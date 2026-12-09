@@ -451,13 +451,30 @@ pub fn register_hook(dir: &Path, node: &Path, script: &Path) -> Result<(), Strin
         .ok_or("SessionStart must be an array")?;
     let command = format!("{node} \"{}\"", script.to_string_lossy().replace('\\', "/"));
     let handler = json!({"hooks":[{"type":"command","command":command,"timeout":10}]});
-    // Idempotent without touching other commands or their trust state.
+    // Idempotent without touching other commands or their trust state. A
+    // handler an earlier registration left with another Node.js or script
+    // location (dev build, installed, moved install) is replaced, not kept
+    // beside this one (#701).
+    handlers.retain(|h| h == &handler || !is_session_hook(h));
     if !handlers.iter().any(|h| h == &handler) {
         handlers.push(handler);
     }
     std::fs::create_dir_all(dir.join(".codex")).map_err(|e| e.to_string())?;
     check_write_path(dir, "hooks.json")?;
     std::fs::write(path, serde_json::to_string_pretty(&root).unwrap()).map_err(|e| e.to_string())
+}
+
+/// A `SessionStart` handler `register_hook` wrote: one command hook that runs
+/// the sidecar's `codex-session.mjs`, whatever Node.js or folder it names.
+fn is_session_hook(handler: &Value) -> bool {
+    let Some([hook]) = handler.get("hooks").and_then(Value::as_array).map(Vec::as_slice) else {
+        return false;
+    };
+    hook.get("type").and_then(Value::as_str) == Some("command")
+        && hook
+            .get("command")
+            .and_then(Value::as_str)
+            .is_some_and(|command| command.ends_with("/codex-session.mjs\""))
 }
 
 pub fn hook_dir_from_layers(cwd: &Path, layers: &[Value]) -> Result<PathBuf, String> {
@@ -852,6 +869,34 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         );
         assert!(doc["hooks"]["Stop"].is_array());
         assert_eq!(doc["other"], "keep");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn hook_registration_replaces_an_earlier_pullcept_handler_only() {
+        let dir = scratch();
+        let path = dir.join(".codex/hooks.json");
+        // A dev build's handler (another Node.js, sidecar/src), a user's hook
+        // and one that only mentions the name stay apart.
+        std::fs::write(&path, r#"{"hooks":{"SessionStart":[
+            {"hooks":[{"type":"command","command":"user-hook"}]},
+            {"hooks":[{"type":"command","command":"C:/dev/node.exe \"D:/dev/pullcept/sidecar/src/codex-session.mjs\"","timeout":10}]},
+            {"hooks":[{"type":"command","command":"echo codex-session.mjs"}]}
+        ]}}"#).unwrap();
+        let installed = dir.join("app/sidecar/codex-session.mjs");
+        register_hook(&dir, Path::new(r"C:\app\node.exe"), &installed).unwrap();
+        register_hook(&dir, Path::new(r"C:\app\node.exe"), &installed).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let commands: Vec<&str> = doc["hooks"]["SessionStart"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| h["hooks"][0]["command"].as_str().unwrap())
+            .collect();
+        assert_eq!(commands.len(), 3, "{commands:?}");
+        assert_eq!(commands[0], "user-hook");
+        assert_eq!(commands[1], "echo codex-session.mjs");
+        assert!(commands[2].starts_with("C:/app/node.exe \""), "{commands:?}");
+        assert!(commands.iter().all(|c| !c.contains("D:/dev")), "{commands:?}");
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]

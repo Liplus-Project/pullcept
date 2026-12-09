@@ -217,6 +217,12 @@ jobs:
 
       - run: npm ci
 
+      # A bundle/ restored from an older version's cache would leave two MSIs
+      # beside each other, and check-bundle.mjs requires exactly one (#701).
+      - name: Drop installers restored from the cache
+        shell: bash
+        run: rm -rf src-tauri/target/release/bundle
+
       - name: Build the installers with the bundled Node.js and sidecar
         run: npm run tauri:build
 
@@ -224,8 +230,8 @@ jobs:
         run: node scripts/check-bundle.mjs
 
       # Keep the checked msvc installers for the pre-release real-device check.
-      # check-bundle.mjs has already required exactly one of each, so a stale
-      # installer restored from the cache cannot ride along.
+      # bundle/ is cleared before the build and check-bundle.mjs has required
+      # exactly one of each, so a stale installer cannot ride along.
       - name: Keep the installers as a workflow artifact
         uses: actions/upload-artifact@v7
         with:

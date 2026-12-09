@@ -40,16 +40,26 @@ jobs:
 
       - run: npm ci
 
+      # A bundle/ restored from an older version's cache would leave two MSIs
+      # beside each other, and check-bundle.mjs requires exactly one (#701).
+      - name: Drop installers restored from the cache
+        shell: bash
+        run: rm -rf src-tauri/target/release/bundle
+
       # The installer config adds the pinned Node.js and the bundled sidecar
       # (#699); its beforeBuildCommand bundles and fetches them.
-      - uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.event.release.tag_name }}
-          releaseName: ${{ github.event.release.name }}
-          releaseId: ${{ github.event.release.id }}
-          args: --config src-tauri/tauri.bundle.conf.json
+      - name: Build the installers with the bundled Node.js and sidecar
+        run: npm run tauri:build
 
+      # Checked before anything is attached: an installer that fails the check
+      # never reaches the release (#701).
       - name: Check the installers carry Node.js and the sidecar, and that it starts
         run: node scripts/check-bundle.mjs
+
+      - name: Attach the checked installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" --clobber             src-tauri/target/release/bundle/nsis/*-setup.exe             src-tauri/target/release/bundle/msi/*.msi
