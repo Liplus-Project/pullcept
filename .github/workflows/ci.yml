@@ -223,6 +223,19 @@ jobs:
       - name: Check the installers carry Node.js and the sidecar, and that it starts
         run: node scripts/check-bundle.mjs
 
+      # Keep the checked msvc installers for the pre-release real-device check.
+      # check-bundle.mjs has already required exactly one of each, so a stale
+      # installer restored from the cache cannot ride along.
+      - name: Keep the installers as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pullcept-installers-${{ github.sha }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          retention-days: 7
+          if-no-files-found: error
+
   # Gate job: single Required status check for branch protection.
   # Add new jobs to `needs` when CI grows. No Settings change needed.
   CI:
