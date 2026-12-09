@@ -78,6 +78,7 @@ if (sevenZip.error) {
   for (const file of ["node.exe", "sidecar/index.mjs", "sidecar/webhook-bridge.mjs"]) {
     if (!listing.includes(file)) fail(`the NSIS setup holds no ${file}`);
   }
+  console.log("NSIS setup holds node.exe and the sidecar");
 }
 
 const version = execFileSync(node, ["--version"], { encoding: "utf8" }).trim();

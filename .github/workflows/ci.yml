@@ -81,7 +81,7 @@ jobs:
       - name: Test the bundled sidecar on the Node.js the installer ships
         run: |
           $env:PULLCEPT_TEST_SIDECAR_DIR = (Resolve-Path sidecar/dist).Path
-          $env:PULLCEPT_TEST_NODE = (Get-Item src-tauri/binaries/node-*.exe).FullName
+          $env:PULLCEPT_TEST_NODE = (Get-Item src-tauri/binaries/node-*.exe | Select-Object -First 1).FullName
           & $env:PULLCEPT_TEST_NODE --version
           node --test sidecar/test/round-trip.test.mjs sidecar/test/webhook-bridge.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
