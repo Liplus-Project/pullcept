@@ -295,8 +295,8 @@ pub fn left_log_line(thread: &str, turn: Option<&str>, turn_ended: Option<bool>,
 pub fn shared_room_config(config: &mut Value, own: &str, bootstrap: &std::path::Path, credential: &std::path::Path, sidecar: &crate::Sidecar, hook_keys: &[String]) {
     let mut tools = Map::new();
     for name in ["say_to_room","read_room_history","my_usage","status","list_account_sessions","account_session_status","control_account_session","mcp_server_status","restart_mcp_server"] { tools.insert(name.into(),json!({"approval_mode":"approve"})); }
-    let args: Vec<String> = [bootstrap, credential].into_iter().map(|p| p.to_string_lossy().to_string()).chain(sidecar.args()).collect();
-    config[format!("mcp_servers.{own}")] = json!({"command":sidecar.node, "args":args, "env_vars":[], "enabled":true, "tools":tools});
+    let args: Vec<String> = [bootstrap, credential].into_iter().map(|p| crate::plain_path(p).to_string_lossy().to_string()).chain(sidecar.args()).collect();
+    config[format!("mcp_servers.{own}")] = json!({"command":crate::plain_path(&sidecar.node), "args":args, "env_vars":[], "enabled":true, "tools":tools});
     if !hook_keys.is_empty() {
         if !config["hooks.state"].is_object() { config["hooks.state"] = json!({}); }
         for key in hook_keys { config["hooks.state"][key]["enabled"] = json!(false); }
@@ -502,6 +502,29 @@ pub fn check_hooks(result: &Value, disabled: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shared_room_server_carries_no_verbatim_prefix() {
+        // The installed layout as Tauri hands it over (#699).
+        let sidecar = crate::Sidecar {
+            node: r"\\?\C:\p\node.exe".into(),
+            runner: None,
+            entry: r"\\?\C:\p\sidecar\index.mjs".into(),
+        };
+        let mut config = json!({});
+        shared_room_config(
+            &mut config,
+            "own",
+            std::path::Path::new(r"\\?\C:\p\sidecar\shared-seat.mjs"),
+            std::path::Path::new(r"C:\data\seat.json"),
+            &sidecar,
+            &[],
+        );
+        let server = &config["mcp_servers.own"];
+        assert_eq!(server["command"], r"C:\p\node.exe");
+        assert_eq!(server["args"], json!([r"C:\p\sidecar\shared-seat.mjs", r"C:\data\seat.json", r"C:\p\sidecar\index.mjs"]));
+        assert!(!config.to_string().contains('?'), "{config}");
+    }
 
     #[test]
     fn held_message_tells_a_running_turn_from_an_open_client_and_names_no_single_cause() {
