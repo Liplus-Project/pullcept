@@ -10,8 +10,8 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 - **R-2 webhook のブリッジを Node 24 でも確かめる** — 同じ契機で、Node 24 の上で webhook のブリッジのテスト（`sidecar/test/webhook-bridge.test.mjs`）を別のジョブとして走らせる。
 - **R-3 一つの関門** — ブランチ保護が求める状態は `CI` の一つだけである。`CI` は R-1・R-2・R-6 のジョブの結果を待ち、どれかが成功でなければ失敗する。ジョブを足したら `CI` の待つ先に足し、ブランチ保護の設定は変えない。
 - **R-4 Rust の版を固定する** — CI と配布のビルドは同じ Rust の版（`RUST_TOOLCHAIN`）で走る。版を上げるときは、その版で tauri のビルドが通ることと一緒に上げる。Rust のキャッシュの鍵は版を含み、別の版で作ったものを戻さない。
-- **R-5 リリースの公開でインストーラーを作る** — GitHub のリリースが公開されたら、Windows の上で依存を `npm ci` で入れ、tauri-action でアプリをビルドし（`--config src-tauri/tauri.bundle.conf.json`。同梱の Node.js とまとめたサイドカーを入れる）、`scripts/check-bundle.mjs` で中身を確かめ、できたインストーラーをそのリリース（同じタグ・名前・id）に付ける。
-- **R-6 インストーラーを PR でも作る** — R-1 と同じ契機で、Windows の上で `npm run tauri:build` を別のジョブ（`installer`）として走らせ、`scripts/check-bundle.mjs` で、MSI と NSIS が `pullcept.exe` の隣の `node.exe` と `sidecar/index.mjs` などを持つこと、MSI から展開した `node.exe` で `sidecar/index.mjs` が `initialize` に答え、`sidecar/webhook-bridge.mjs` が起動して終わることを確かめる。確かめた NSIS（`*-setup.exe`）と MSI は、リリース前の実機確認に配るものと同じ msvc ビルドを使えるよう、ワークフローの artifact（`pullcept-installers-<コミットの SHA>`）として 7 日間残す。
+- **R-5 リリースの公開でインストーラーを作る** — GitHub のリリースが公開されたら、Windows の上で依存を `npm ci` で入れ、キャッシュから戻った古いインストーラー（`src-tauri/target/release/bundle`）を消してから `npm run tauri:build` でアプリをビルドし（`--config src-tauri/tauri.bundle.conf.json`。同梱の Node.js とまとめたサイドカーを入れる）、`scripts/check-bundle.mjs` で中身を確かめ、検査に通ったときだけ、NSIS（`*-setup.exe`）と MSI をそのリリース（同じタグ）に付ける。
+- **R-6 インストーラーを PR でも作る** — R-1 と同じ契機で、Windows の上で、キャッシュから戻った `src-tauri/target/release/bundle` を消してから `npm run tauri:build` を別のジョブ（`installer`）として走らせ、`scripts/check-bundle.mjs` で、MSI と NSIS が `pullcept.exe` の隣の `node.exe` と `sidecar/index.mjs` などを持つこと、MSI から展開した `node.exe` で `sidecar/index.mjs` が `initialize` に答え、`sidecar/webhook-bridge.mjs` が起動して終わることを確かめる。確かめた NSIS（`*-setup.exe`）と MSI は、リリース前の実機確認に配るものと同じ msvc ビルドを使えるよう、ワークフローの artifact（`pullcept-installers-<コミットの SHA>`）として 7 日間残す。
 
 ## 適用範囲
 
@@ -22,7 +22,7 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 
 - **R-1** — main へ向けた pull request で、R-1 の各段が走り、どれかが失敗すれば `CI` が失敗する。
 - **R-3** — `check`・`bridge-node24`・`installer` のどれかが失敗・取消のとき、`CI` が失敗する。
-- **R-5** — リリースを公開すると、そのリリースにインストーラーが付く。
+- **R-5** — リリースを公開すると、そのリリースにインストーラーが付く。`scripts/check-bundle.mjs` に落ちたインストーラーは付かない。
 - **R-6** — 同梱物が欠けたインストーラーでは `installer` が失敗する。成功した `installer` の run には、NSIS と MSI を一つずつ持つ artifact が残る。
 
 ## 確認方法
@@ -34,4 +34,4 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 
 - [.github/workflows/ci.yml](https://github.com/Liplus-Project/pullcept/blob/main/.github/workflows/ci.yml) — `check`・`bridge-node24`・`installer`・関門の `CI`、Rust の版の固定
 - [scripts/check-bundle.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/check-bundle.mjs) — インストーラーの中身と起動の検査
-- [.github/workflows/cd.yml](https://github.com/Liplus-Project/pullcept/blob/main/.github/workflows/cd.yml) — リリースの公開でのビルドと添付
+- [.github/workflows/cd.yml](https://github.com/Liplus-Project/pullcept/blob/main/.github/workflows/cd.yml) — リリースの公開でのビルド、検査、添付
