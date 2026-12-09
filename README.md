@@ -18,7 +18,7 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 
 ## 始め方
 
-[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラー（`*-setup.exe` または `.msi`）をダウンロードしてインストールします。配布版は main より古いことがあります。利用するバージョンと機能は Releases で確認してください。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
+[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラー（`*-setup.exe` または `.msi`）をダウンロードしてインストールします。配布版は main より古いことがあります。利用するバージョンと機能は Releases で確認してください。部屋のサーバを動かす Node.js はインストーラーに入っているため、別に入れる必要はありません（#699）。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
 
 ソースから動かす場合は、[Windows での開発](#windows-での開発) を参照してください。
 
@@ -99,11 +99,13 @@ cargo check --target x86_64-pc-windows-gnu
 Pop-Location
 ```
 
-デスクトップアプリの配布用バンドルを作成します。
+デスクトップアプリの配布用バンドル（インストーラー）を作成します。
 
 ```powershell
-npm run tauri build
+npm run tauri:build
 ```
+
+`tauri:build` は `src-tauri/tauri.bundle.conf.json` を足してビルドし、版と SHA-256 を固定した Node.js 22 の `node.exe` と、esbuild で JavaScript にまとめたサイドカーをインストーラーに入れます（`scripts/build-sidecar.mjs`。`node.exe` は初回に nodejs.org から取得し、`src-tauri/binaries/` に置きます）。`npm run tauri dev` と素の `npm run tauri build` はこれらを使わず、開発用のフォルダーの `sidecar/src` を tsx で動かします。詳しくは [インストール版のサイドカー](docs/requirements/installed-sidecar.md) を参照してください。
 
 MinGW のツールが、空白を含むビルド出力パスを扱えない場合があります。その場合は [`src-tauri/.cargo/config.toml.example`](src-tauri/.cargo/config.toml.example) を `src-tauri/.cargo/config.toml` にコピーし、`target-dir` を空白のないローカルパスへ変更してください。この設定ファイルは Git の追跡対象外です。
 
@@ -125,7 +127,7 @@ crates/post-link/       投稿内の URL とパスについて、開いてよい
 crates/terminal-input/  部屋の投稿を席のターミナルへ打ち込む文面、宛先、保留の判定（tauri 非依存、テスト対象）
 crates/webhook-bridge/  アプリが起動する github-webhook-mcp との通信と、通知の読み取り・届け先の判定（tauri 非依存、テスト対象）
 portable-pty-patch/     Windows 対応を含む portable-pty のローカルパッチ
-scripts/                インストール時に @xterm/addon-webgl へ当てるパッチ（#278）、開発版の再起動（#408）、ライセンス表記の生成、Codex 共有接続のテスト、notify-stop hook の移行、ウィンドウアイコンの検査
+scripts/                インストール時に @xterm/addon-webgl へ当てるパッチ（#278）、開発版の再起動（#408）、サイドカーのまとめと同梱する Node.js の取得・インストーラーの検査（#699）、ライセンス表記の生成、Codex 共有接続のテスト、notify-stop hook の移行、ウィンドウアイコンの検査
 .github/workflows/      Windows CI とリリース用 CD
 ```
 

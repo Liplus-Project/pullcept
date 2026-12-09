@@ -8,7 +8,7 @@
 
 - **R-1 登録の鍵** — 登録の鍵は `pullcept-room-<slug>-<hash>` であり、アカウント id と部屋（トピック）の id だけから決まる。slug はアカウント id を ASCII の小文字英数字と `-` に落としたもの（24 文字まで）で、読みやすさのためだけにある。hash は二つの id の組から作る 8 桁の 16 進で、一意性を担う。slug が空なら `pullcept-room-<hash>` とする。名前は鍵に使わない。
 - **R-2 鍵は起動ごとに増えない** — 同じトピックで同じアカウントを立て直したときは同じエントリを書き直す。一つのアカウントが二つのトピックに居れば、エントリは二つ並び、互いを書き換えない。改名しても鍵は動かない。
-- **R-3 エントリの中身** — エントリはサイドカーを絶対パスで起動する形（`command` は `node`、`args` は tsx の起動口とサイドカーの入口）を持ち、`env` に `PULLCEPT_ROOM_URL`・`PULLCEPT_ROOM_TOKEN`・`PULLCEPT_AGENT_NAME`・`PULLCEPT_ACCOUNT_ID`・`PULLCEPT_ROOM_ID` を置く。色相（`PULLCEPT_AGENT_HUE`）は宣言したときだけ、`PULLCEPT_UNSEEN_HISTORY` はその席が読んでいない過去を持つときだけ置く。どのアカウント・どの部屋のエントリかは、鍵ではなくこの `env` から読む。
+- **R-3 エントリの中身** — エントリはサイドカーを絶対パスで起動する形（インストール版は `command` が同梱の Node.js、`args` がまとめたサイドカーの入口だけ。開発用のフォルダーは `command` が `node`、`args` が tsx の起動口とサイドカーの入口。[インストール版のサイドカー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/installed-sidecar.md) R-4・R-5）を持ち、`env` に `PULLCEPT_ROOM_URL`・`PULLCEPT_ROOM_TOKEN`・`PULLCEPT_AGENT_NAME`・`PULLCEPT_ACCOUNT_ID`・`PULLCEPT_ROOM_ID` を置く。色相（`PULLCEPT_AGENT_HUE`）は宣言したときだけ、`PULLCEPT_UNSEEN_HISTORY` はその席が読んでいない過去を持つときだけ置く。どのアカウント・どの部屋のエントリかは、鍵ではなくこの `env` から読む。
 - **R-4 他は触らない** — 書き換えるのは自分の一本だけであり、他のサーバの登録と `.mcp.json` の他の最上位の鍵はそのまま残す。JSON として読めない `.mcp.json`、`mcpServers` がオブジェクトでない `.mcp.json` は書き換えずに、理由を示して起動を拒む。
 - **R-5 前回の実行の残りを消す** — 登録のたびに、鍵が `pullcept-room` で始まり、`env` の `PULLCEPT_ROOM_URL` が今の部屋のアドレスと異なるエントリを消す。今のアドレスを持つエントリ（同じ実行の別の席）は残す。`PULLCEPT_ROOM_URL` を持たないエントリは、名前が前方一致しても消さない。
 - **R-6 自分の一本を承認する** — 起動の行の `--settings` に `enabledMcpjsonServers` を載せ、この起動自身の一本（このアカウントのこの部屋のエントリ）を承認する。新規の行にも再開の行にも載る。承認は `--dangerously-skip-permissions` の有無に依らない。
@@ -34,7 +34,7 @@
 
 - **R-1** — `mcp-config` の `a_server_name_is_a_function_of_the_account_and_the_room`。
 - **R-2** — `mcp-config` の `re_registering_the_same_account_replaces_its_own_entry`、`one_account_in_two_rooms_keeps_both_entries`、`two_accounts_in_one_directory_keep_separate_entries`、`renaming_an_account_leaves_its_registration_where_it_was`。
-- **R-3** — `mcp-config` の `registers_the_room_server_when_no_config_exists`、`the_unseen_history_flag_is_written_only_for_a_seat_that_has_one`。
+- **R-3** — `mcp-config` の `registers_the_room_server_when_no_config_exists`、`an_installed_app_registers_its_own_node_and_the_bundled_entry`、`the_unseen_history_flag_is_written_only_for_a_seat_that_has_one`。
 - **R-4** — `mcp-config` の `leaves_everything_else_in_the_config_alone`、`refuses_to_overwrite_a_config_it_cannot_parse`。
 - **R-5** — `mcp-config` の `entries_from_a_previous_run_go_and_foreign_ones_stay`。
 - **R-6** — `mcp-config` の `the_launch_approves_its_own_room_server`、`the_launch_approves_the_server_the_config_registers`。

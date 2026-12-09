@@ -83,11 +83,13 @@ Pullcept (Tauri app)  =  部屋の壁
 
 ## サイドカーの起動形
 
-MCP の登録に書く起動コマンドは絶対パスだけで組み、名前による解決を含めない（`command` = `node`、`args` = [`<pullcept>/node_modules/tsx/dist/cli.mjs`, `<sidecar entry>`]）。サイドカーを起動するのは CLI であり、その作業ディレクトリはユーザーのプロジェクトであるため、名前で引くものはそこで引かれてしまう。
+MCP の登録に書く起動コマンドは絶対パスだけで組み、名前による解決を含めない。サイドカーを起動するのは CLI であり、その作業ディレクトリはユーザーのプロジェクトであるため、名前で引くものはそこで引かれてしまう。
+
+インストール版は同梱の Node.js でまとめた束を走らせる（`command` = `<pullcept>/node.exe`、`args` = [`<pullcept>/sidecar/index.mjs`]）。開発用のフォルダーは tsx で TypeScript を走らせる（`command` = `node`、`args` = [`<pullcept>/node_modules/tsx/dist/cli.mjs`, `<pullcept>/sidecar/src/index.ts`]）。どちらを使うかと見つける順は [インストール版のサイドカー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/installed-sidecar.md) が持つ（#699）。
 
 ## MCP サーバの実装方式
 
-サイドカーは Node のプロセスとして同梱する。Rust へ移してアプリに内蔵する形より、実証済みの参照実装をそのまま使え、MCP の仕様への追随が軽い。代わりにプロセスが一つ増える。
+サイドカーは Node のプロセスとして同梱する。Rust へ移してアプリに内蔵する形より、実証済みの参照実装をそのまま使え、MCP の仕様への追随が軽い。代わりにプロセスが一つ増える。Node.js そのものもインストーラーに同梱し（#699、マスター判断 2026-12-09）、使う人が Node.js を入れなくても席が動くようにする。
 
 ## 再利用の範囲
 
