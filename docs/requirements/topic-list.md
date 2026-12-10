@@ -37,7 +37,11 @@
 
 ## 確認方法
 
-- **R-1**〜**R-13** — 未。
+- **R-1**・**R-10** — `tests/topic-list.browser.test.mjs`「topic-list R-1 and R-10: …」（行を選ぶと部屋がそのトピックへ移って発言を描くこと、読み戻した行は名前の色で `own` が立たないこと、最後の行が `last_seen` になり拒否が返した描画済みの行を二重に描かないこと）。過去の印を付けないことは未（読み戻した行の見出しは `.past` で薄く描かれ、これを印と読むかは判断が要る）。
+- **R-2**〜**R-5**・**R-13** — `tests/topic-list.browser.test.mjs`「topic-list R-2 to R-5 and R-13: …」（新しい順、名前と短い日付・時刻のツールチップ、一行の省略、今のトピックを行にせず「新規」を `--selected` で塗ること、「新規」のツールチップと形、幅と右の枠）。R-13 の地色の一致は未（ライトで揃っていない。#712）。
+- **R-6** — `tests/topic-list.browser.test.mjs`「topic-list R-6: …」。
+- **R-7**〜**R-9** — `tests/topic-list.browser.test.mjs`「topic-list R-7 to R-9: …」（`✕` の出し方と色、ダイアログの文言・焦点・Escape、走っている印と起動途中の席、「新規」の角の印）。
+- **R-11**・**R-12** — `tests/topic-list.browser.test.mjs`「topic-list R-11 and R-12: …」（再読み込みの後に開いているトピックを描くこと、「トピックなし」）。読み出しが失敗したときの理由の行は「topic-list R-12: a failed read of the index is said with its reason」を todo として置いた（起動の後で「トピックなし」に描き替わる。#713）。
 
 ## 実現
 

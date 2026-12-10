@@ -1821,4 +1821,19 @@ mod tests {
             .collect();
         assert_eq!(files, ["long.sqlite"], "one file per topic, never rotated");
     }
+
+    /// room-attachments R-6 (#673): a file of 32 MiB is handed to the screen,
+    /// and one byte more is refused so the screen draws the chip instead.
+    #[test]
+    fn an_attachment_over_32_mib_is_not_handed_to_the_screen() {
+        let scratch = Scratch::new();
+        let topic = Uuid::new_v4().to_string();
+        let at_bound = save_attachment(scratch.path(), &topic, "at.png", &mut &b""[..]).expect("save");
+        let over = save_attachment(scratch.path(), &topic, "over.png", &mut &b""[..]).expect("save");
+        assert_eq!(ATTACHMENT_VIEW_MAX_BYTES, 32 * 1024 * 1024);
+        std::fs::OpenOptions::new().write(true).open(&at_bound).unwrap().set_len(ATTACHMENT_VIEW_MAX_BYTES).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&over).unwrap().set_len(ATTACHMENT_VIEW_MAX_BYTES + 1).unwrap();
+        assert_eq!(read_attachment(scratch.path(), &at_bound).expect("at the bound").len() as u64, ATTACHMENT_VIEW_MAX_BYTES);
+        assert!(read_attachment(scratch.path(), &over).is_err());
+    }
 }

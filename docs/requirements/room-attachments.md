@@ -30,12 +30,12 @@
 
 ## 確認方法
 
-- **R-1** — 未。
+- **R-1** — `tests/composer-send.browser.test.mjs`「room-attachments R-1 and R-3: …」（本文・空行・`添付:`・パスの並び、本文の無い発言は塊だけ）。画面・ログ・端末で同じ文字であることは配送の一本の経路（[部屋の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) R-1）による。
 - **R-2** — `topic-index` の `an_attachment_name_keeps_what_reads_and_drops_what_would_break_the_path`、`a_long_attachment_name_is_cut_with_its_extension_kept`、`a_second_attachment_of_one_name_is_numbered_and_the_first_is_kept`、`an_attachment_to_a_topic_id_with_a_separator_is_refused`、`a_saved_attachment_reads_back`。
-- **R-3** — `sidecar/test/composer-drop.test.mjs`「the composer's file drop is heard on the webview while tauri is unstable」（ドロップの受け取りだけ）。保存の順序と失敗時の戻しは未。
+- **R-3** — `sidecar/test/composer-drop.test.mjs`「the composer's file drop is heard on the webview while tauri is unstable」（ドロップの受け取り）、`tests/composer-send.browser.test.mjs`「room-attachments R-1 and R-3: …」（送る前に順に保存すること、保存の失敗で送らず本文と添付を戻すこと、拒否の後に同じトピックへ送り直して二度保存しないこと、パスのファイルは写しを取ること）。
 - **R-4** — `topic-index` の `deleting_a_topic_takes_its_attachments_and_only_its_own`、`deleting_a_topic_with_no_attachments_succeeds`、`attachments_are_not_adopted_as_topics`。
-- **R-5** — 未。
-- **R-6** — `topic-index` の `a_path_outside_the_attachments_is_refused`、`a_file_deeper_than_a_topic_folder_is_refused`、`a_junction_out_of_the_attachments_is_refused`、`a_symlink_out_of_the_attachments_is_refused`。32 MiB の扱いは未。
+- **R-5** — `tests/composer-send.browser.test.mjs`「room-attachments R-5: …」。
+- **R-6** — `topic-index` の `a_path_outside_the_attachments_is_refused`、`a_file_deeper_than_a_topic_folder_is_refused`、`a_junction_out_of_the_attachments_is_refused`、`a_symlink_out_of_the_attachments_is_refused`、`an_attachment_over_32_mib_is_not_handed_to_the_screen`。
 
 ## 実現
 

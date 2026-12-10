@@ -42,7 +42,7 @@
 - **R-4** — `room-floor` の `an_unresolvable_watermark_is_read_as_having_seen_nothing`、`a_watermark_dropped_from_the_window_falls_back_to_the_whole_floor`。
 - **R-5** — `room-floor` の `a_participant_is_not_shown_what_predates_their_seat`、`what_arrives_after_a_seat_is_taken_still_refuses`、`live_edit_clear_and_reconnect_keep_account_and_floor_position`。
 - **R-6** — `room-floor` の `what_is_said_does_not_decide_and_last_seen_is_taken_at_its_word`。
-- **R-7** — 未。運用では webview の再読み込み後に送信して観測できる。
+- **R-7** — `tests/topic-list.browser.test.mjs`「topic-list R-1 and R-10: …」（起動・再読み込みの後に描いた最新の行を `last_seen` にし、拒否が返した発言のうち描いていないものだけを描き、次の `last_seen` を返ってきた最新にすること）。
 - **R-8** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（配達・拒否・答えない部屋・別の発言への答え）。
 - **R-9** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（下書きの説明文）。下書きの保持と送り直しの動作は未。
 - **R-10** — `src-tauri` の `room::notice_requirements_tests::a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused`（MCP の通知）、`src-tauri` の `room::floor_log_requirements_tests::every_kind_of_speaker_goes_through_the_one_delivery`（アプリの知らせが先の発言の後でも受理されること）。
