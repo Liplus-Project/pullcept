@@ -45,9 +45,9 @@
 
 - **R-1** — `mcp-servers` の `the_default_file_is_the_bridge_run_as_before`、`the_file_is_read_in_claude_desktops_shape`、`a_file_with_no_servers_lists_none`、`an_entry_that_is_not_a_server_is_named`。
 - **R-2** — `mcp-servers` の `a_listed_server_with_no_account_is_given_one`、`a_server_that_has_its_account_is_not_given_a_second`、`an_account_whose_entry_has_gone_stays`、`an_id_already_in_use_is_not_given_twice`、`the_older_name_of_the_list_is_read_and_a_missing_list_is_made`、`a_config_that_is_not_an_object_is_left_alone`。
-- **R-3** — `mcp-servers` の `a_new_entry_is_named_after_its_account`、`a_new_entry_does_not_take_a_name_in_use`。書く順序は未（アカウントの窓が保存してから起動する画面の流れで、GUI の操作でしか確かめられない）。
+- **R-3** — `mcp-servers` の `a_new_entry_is_named_after_its_account`、`a_new_entry_does_not_take_a_name_in_use`。書く順序と起動に失敗してもアカウントが残ることは `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
 - **R-4** — `mcp-servers` の `a_removal_takes_that_entry_and_nothing_else`、`a_removal_from_a_file_that_cannot_hold_it_is_refused`。
-- **R-5** — `mcp-servers` の `a_save_touches_only_the_three_fields_it_was_handed`、`a_save_into_a_file_that_cannot_hold_it_is_refused`。保存が走っているサーバを止めないこと・再起動がファイルを読み直すこと・ファイルから消えたサーバの停止は `src-tauri` の `app_mcp::requirements_tests::status_reads_every_field_and_a_restart_reads_the_file_again`。保存していない変更での再起動の案内とボタンの表示は未（GUI）。
+- **R-5** — `mcp-servers` の `a_save_touches_only_the_three_fields_it_was_handed`、`a_save_into_a_file_that_cannot_hold_it_is_refused`。保存が走っているサーバを止めないこと・再起動がファイルを読み直すこと・ファイルから消えたサーバの停止は `src-tauri` の `app_mcp::requirements_tests::status_reads_every_field_and_a_restart_reads_the_file_again`。保存していない変更での再起動の案内と「停止」のボタンは `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
 - **R-6** — `mcp-servers` の `one_line_is_one_argument_spaces_and_all`、`the_environment_field_reads_name_equals_value`、`a_quote_on_one_side_only_is_kept`、`a_line_whose_meaning_would_be_guessed_is_refused`、`a_server_needs_a_command`。
 - **R-7** — `src-tauri` の `app_mcp::requirements_tests::listed_servers_start_without_a_shell_and_an_ended_one_stays_ended`。起動中・実行中・停止は `app_mcp::requirements_tests::status_reads_every_field_and_a_restart_reads_the_file_again`。
 - **R-8** — `mcp-servers` の `the_log_keeps_the_last_lines_and_skips_blank_ones`。
