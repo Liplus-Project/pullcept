@@ -40,7 +40,7 @@
 - **R-3** — `room-floor` の `a_post_of_nothing_but_mentions_is_not_taken_and_is_left_as_it_was`。入力欄への戻しは `tests/composer-send.browser.test.mjs`「room-addressing R-3 and R-8: …」。
 - **R-4** — `room-floor` の `a_notice_passes_through_with_its_text_as_it_arrived_and_no_addressee`。
 - **R-5** — `room-floor` の `nickname_only_mentions_and_duplicate_fanout`、`terminal-input` の `full_name_is_metadata_and_nickname_is_address`、`sidecar/test/nickname-ui.test.mjs`「conversation headers show the posting nickname in history and new messages」「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」。
-- **R-6** — 床の拒否が宛先で絞られないことは `room-floor` の `an_addressee_does_not_narrow_the_refusal`。端末への配送が宛先で絞られないことは未。
+- **R-6** — 床の拒否が宛先で絞られないことは `room-floor` の `an_addressee_does_not_narrow_the_refusal`。端末への配送が宛先で絞られないことは未（配る先を選ぶ `terminal_input::targets` は宛先を受け取らないが、端末へ打つことを CI で観測できない）。
 - **R-7** — `tests/composer-send.browser.test.mjs`「room-addressing R-7: …」。IME 変換中のキーを取らないことは未（ヘッドレスの Edge で IME の変換を起こせない）。
 - **R-8** — `tests/composer-send.browser.test.mjs`「room-addressing R-3 and R-8: …」（宛先だけの拒否・床の拒否・コマンドの失敗）。
 - **R-9** — `tests/composer-send.browser.test.mjs`「room-addressing R-9: …」。
