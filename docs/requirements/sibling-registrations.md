@@ -35,12 +35,12 @@
 ## 確認方法
 
 - **R-1** — `mcp-config` の `a_sibling_registration_is_named_as_one_this_launch_does_not_start`、`one_line_starts_this_account_and_stops_the_others`、`a_directory_with_no_registrations_names_nothing`。
-- **R-2** — 未（CLI の挙動の実測による）。
+- **R-2** — 未。`enabledMcpjsonServers` が他を止めないことは CLI の挙動であり、実測でしか確かめられない。
 - **R-3**・**R-4** — `mcp-config` の `the_siblings_are_read_from_the_file_as_the_registration_leaves_it`、`a_config_that_is_not_json_is_refused_before_anything_is_written`。
-- **R-5** — `mcp-config` の `a_sibling_registration_puts_settings_on_a_line_with_no_character`、`settings_written_by_hand_is_visible_to_the_caller`。拒否の文面は未。
-- **R-6** — 未。
+- **R-5** — `mcp-config` の `a_sibling_registration_puts_settings_on_a_line_with_no_character`、`settings_written_by_hand_is_visible_to_the_caller`。拒否の文面は `src-tauri` の `session::sibling_requirements_tests::a_launch_with_its_own_settings_is_refused_for_the_reason_that_needs_the_flag`。
+- **R-6** — `src-tauri` の `session::sibling_requirements_tests::the_shown_line_names_the_siblings_of_the_directory_in_the_form`。
 - **R-7**・**R-8**・**R-9** — `sidecar/test/round-trip.test.mjs`「a registration started by another account's CLI stays out of the room」「a registration started by a CLI the app did not launch stays out of the room」「a registration started by the same account in another topic stays out of the room」。
-- **R-10** — 未。
+- **R-10** — `mcp-config` の `a_live_sibling_is_still_named_though_its_sidecar_would_refuse_the_launch`。
 
 ## 実現
 

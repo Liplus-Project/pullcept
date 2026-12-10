@@ -33,12 +33,12 @@
 ## 確認方法
 
 - **R-1** — `mcp-config` の `caller_authority_is_live_launch_and_current_socket_bound`、`hello_cannot_change_capability_scope_and_early_connection_survives_hold`。`sidecar/test/admission.test.mjs` の各テスト（起動の照合）。
-- **R-2** — 未。
+- **R-2** — `src-tauri` の `session_control::requirements_tests::a_person_an_mcp_server_an_unknown_account_or_a_closed_topic_is_not_a_target`（CI の「Test the native Codex seat requirements」が `requirements_tests::` として走らせる）。呼び出しごとに人の確認を挟まないことと、画面からの起動・停止が今までどおり使えることは未。
 - **R-3** — `mcp-config` の `modes_are_explicit_and_restart_cannot_request_fresh`。
 - **R-4** — `mcp-config` の `wrong_target_missing_resume_and_launch_failure_are_observable`。
 - **R-5** — `mcp-config` の `concurrent_identical_requests_are_accepted_once`、`retries_and_requester_identity`、`failed_journal_write_does_not_accept_or_schedule_an_operation`、`stale_target_does_not_stop_a_new_launch`、`worker_survives_caller_disconnect_and_preserves_resume`。
 - **R-6** — `mcp-config` の `self_restart_record_outlives_caller_and_survives_restart_without_replay`。
-- **R-7** — 未。
+- **R-7** — `sidecar/test/room-requirements.test.mjs`「session-control R-7: a request the room does not answer within 15 seconds is unconfirmed, not stopped」。接続が切れたときは `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。
 - **R-8** — `mcp-config` の `notice_names_who_did_what`。
 
 ## 実現

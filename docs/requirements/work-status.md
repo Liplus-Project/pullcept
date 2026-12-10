@@ -39,11 +39,11 @@
 
 ## 確認方法
 
-- **R-1** — `topic-index` の `topic_delete_takes_only_its_work_journal`。書き込みの置き換えと壊れた記録の扱いは未。
+- **R-1** — `topic-index` の `topic_delete_takes_only_its_work_journal`、`a_save_replaces_the_journal_whole_or_not_at_all`。`src-tauri` の `work_status::requirements_tests::a_journal_realizes_its_topic_and_a_broken_one_is_never_overwritten`。書き込みの途中でプロセスが落ちることそのものは CI で起こさず、未。
 - **R-2** — `mcp-config` の `human_target_ownership_filter_and_payload_identity`、`durable_retry_revision_and_ownership`。
 - **R-3** — `mcp-config` の `durable_retry_revision_and_ownership`、`direct_answer_retry_binds_text_but_not_generated_timestamp`。
 - **R-4** — `mcp-config` の `decision_answers_require_host_evidence_and_owner`、`topic-index` の `unknown_cross_topic_duplicate_and_malformed_evidence_fail`。
-- **R-5** — 未。
+- **R-5** — `src-tauri` の `room::log_requirements_tests::a_logged_post_keeps_its_delivery_role_and_an_old_line_stays_unknown`。
 - **R-6** — `mcp-config` の `plan_is_bounded_and_allowlisted`、`parent_thread_turn_and_successful_parent_hook_only`。
 - **R-7** — `mcp-config` の `ordinary_status_excludes_completed_answers_and_large_plan_bodies`。
 - **R-8** — `mcp-config` の `unsafe_old_servers_and_secrets_are_excluded`、`bounded_poll_ignores_late_replies_and_never_overlaps`。`sidecar/test/webhook-bridge.test.mjs`「the published observer advertises raw snapshots without opening a channel」「observer EOF cancels a pending HTTP snapshot and closes its connection」「unexpected bridge worker errors and nonzero exits remain failures」。

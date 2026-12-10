@@ -747,3 +747,140 @@ pub fn open_mcp_servers_file(app: AppHandle) -> Result<(), String> {
         .open_path(path.to_string_lossy().to_string(), None::<&str>)
         .map_err(|e| format!("{FILE_NAME} を開けませんでした: {e}"))
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::{wait_for, Scratch, TestApp};
+
+    fn state_of(app: &AppHandle, name: &str) -> (String, u64) {
+        let status = room_status(app).unwrap();
+        let server = status["servers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["server"] == name)
+            .unwrap()
+            .clone();
+        (server["state"].as_str().unwrap().to_string(), server["generation"].as_u64().unwrap())
+    }
+
+    /// local-mcp-servers R-7 and webhook-notification R-9: every listed server
+    /// starts with the app, run with no shell between and its `env` added to
+    /// the app's; a server not started yet reads `not_started`; and a run that
+    /// ended is not started again by the app.
+    #[test]
+    fn listed_servers_start_without_a_shell_and_an_ended_one_stays_ended() {
+        let scratch = Scratch::new();
+        let app = TestApp::new();
+        let app = app.handle();
+        app.manage(McpServers::new());
+        let out = scratch.path().join("seen.json");
+        // Says what it was started with, then ends without answering
+        // `initialize`.
+        let script = "require('fs').writeFileSync(process.argv[1], JSON.stringify({\
+            env: process.env.PULLCEPT_TEST_MCP_ENV, path: !!(process.env.PATH || process.env.Path), \
+            args: process.argv.slice(2)}))";
+        let root = serde_json::json!({"mcpServers": {"probe": {
+            "command": "node",
+            "args": ["-e", script, out.to_string_lossy(), "a & b", "%PATH%"],
+            "env": {"PULLCEPT_TEST_MCP_ENV": "set"},
+        }}});
+        let path = file_path(app).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, root.to_string()).unwrap();
+
+        assert_eq!(state_of(app, "probe"), ("not_started".to_string(), 0));
+        start_all(app);
+        let generation = wait_for("the probe to end", || {
+            let (state, generation) = state_of(app, "probe");
+            (state == "failed" || state == "ended").then_some(generation)
+        });
+        assert!(generation > 0);
+        let seen: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        assert_eq!(seen["env"], "set", "the entry's env reaches the server");
+        assert_eq!(seen["path"], true, "added to the app's environment, not in place of it");
+        assert_eq!(seen["args"], serde_json::json!(["a & b", "%PATH%"]), "no shell read the arguments");
+
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let (state, after) = state_of(app, "probe");
+        assert!(state == "failed" || state == "ended", "{state}");
+        assert_eq!(after, generation, "an ended server is not started again");
+    }
+
+    fn server(app: &AppHandle, name: &str) -> serde_json::Value {
+        room_status(app).unwrap()["servers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["server"] == name)
+            .unwrap()
+            .clone()
+    }
+
+    /// local-mcp-servers R-9 and R-5: what `mcp_server_status` answers, read
+    /// without posting anything; and a save that leaves the running server
+    /// alone, a restart that reads the file again, and a restart of a name the
+    /// file no longer lists that stops it.
+    #[test]
+    fn status_reads_every_field_and_a_restart_reads_the_file_again() {
+        let app = TestApp::new();
+        let app = app.handle();
+        app.manage(McpServers::new());
+        let room = app.state::<RoomState>();
+        let topic = room.topic().topic_id;
+        assert!(room.seat_for_test(&topic, "lin-socket", "Lin", "lin"));
+        // Runs until it is ended, and never answers `initialize`.
+        let waits = serde_json::json!({"command": "node", "args": ["-e", "setInterval(() => {}, 1000)"], "env": {}});
+        let path = file_path(app).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, serde_json::json!({"mcpServers": {"probe": waits}}).to_string()).unwrap();
+        start_all(app);
+
+        let status = room_status(app).unwrap();
+        assert!(status["notice_recipients_scope"].as_str().is_some_and(|s| !s.is_empty()));
+        let probe = server(app, "probe");
+        let mut keys: Vec<&str> = probe.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort();
+        assert_eq!(keys, ["account_id", "detail", "generation", "listed", "name", "notice_recipients", "server", "stale", "state"]);
+        assert_eq!(probe["state"], "starting");
+        assert_eq!(probe["listed"], true);
+        assert_eq!(probe["account_id"], "mcp-probe");
+        assert_eq!(
+            probe["notice_recipients"],
+            serde_json::json!([{"topic_id": topic, "account_id": "lin", "name": "Lin"}]),
+        );
+        assert!(crate::room_log::topic_posts(app, &topic).unwrap().is_empty(), "reading posts nothing");
+
+        // A save rewrites the file and leaves the run as it was.
+        let generation = probe["generation"].as_u64().unwrap();
+        // The saved server answers `initialize`, and nothing else.
+        let answers = "require('readline').createInterface({input: process.stdin}).on('line', (l) => { \
+            const m = JSON.parse(l); if (m.method === 'initialize') console.log(JSON.stringify({jsonrpc: '2.0', id: m.id, \
+            result: {protocolVersion: m.params.protocolVersion, capabilities: {}, serverInfo: {name: 'probe', version: '0'}}})); })";
+        save_mcp_server(app.clone(), "probe".into(), "node".into(),
+            format!("-e\n{answers}"), String::new()).unwrap();
+        let saved = server(app, "probe");
+        assert_eq!(saved["generation"].as_u64().unwrap(), generation);
+        assert_eq!(saved["state"], "starting");
+        assert_eq!(saved["stale"], true, "the file has moved on from the run");
+
+        // A restart reads the file again.
+        restart_mcp_server(app.clone(), app.state::<McpServers>(), "probe".into()).unwrap();
+        let restarted = server(app, "probe");
+        assert!(restarted["generation"].as_u64().unwrap() > generation);
+        assert_eq!(restarted["stale"], false);
+        wait_for("the restarted server to answer initialize", || {
+            (server(app, "probe")["state"] == "running").then_some(())
+        });
+
+        // Taken out of the file, the same restart stops it.
+        std::fs::write(&path, serde_json::json!({"mcpServers": {}}).to_string()).unwrap();
+        restart_mcp_server(app.clone(), app.state::<McpServers>(), "probe".into()).unwrap();
+        let stopped = server(app, "probe");
+        assert_eq!(stopped["state"], "stopped");
+        assert_eq!(stopped["listed"], false);
+        assert_eq!(stopped["notice_recipients"], serde_json::json!([]), "a stopped server has no recipients");
+    }
+}

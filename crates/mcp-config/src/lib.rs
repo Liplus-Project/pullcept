@@ -2574,6 +2574,28 @@ mod tests {
     }
 
     #[test]
+    fn a_live_sibling_is_still_named_though_its_sidecar_would_refuse_the_launch() {
+        // sibling-registrations R-10: the sidecar's own check of who launched
+        // it (R-7) does not replace the naming. A sibling registered in this
+        // run, at this room's address, is still named on both kinds that read
+        // `.mcp.json`, so the CLI does not start its sidecar at all.
+        let scratch = Scratch::new();
+        let sidecar = dev_sidecar();
+        let lay = RoomRegistration { account_id: LAY, agent_name: "Lay", ..registration(&sidecar) };
+        register_sidecar(scratch.path(), &lay).expect("register Lay");
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register Lin");
+        let siblings = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own())
+            .expect("siblings");
+        assert_eq!(siblings, vec![server_name_for(LAY, ROOM)]);
+        for cli in [None, Some(Cli::ClaudeCode)] {
+            let line = launch_args(&[], cli, &own(), None, &siblings, None);
+            let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+            let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
+            assert_eq!(settled["disabledMcpjsonServers"], json!(siblings), "{cli:?}");
+        }
+    }
+
+    #[test]
     fn a_reset_time_is_read_as_unix_seconds() {
         // The status line's own example (Claude Code docs, `statusline`, 2026-10-07).
         let line = json!({
@@ -2992,6 +3014,61 @@ mod tests {
         assert_eq!(args[..2], ["--verbose".to_string(), SETTINGS_FLAG.to_string()]);
         let settled: Value = serde_json::from_str(&args[2]).expect("valid JSON");
         assert_eq!(settled["enabledMcpjsonServers"], json!([registered]));
+    }
+
+    #[test]
+    fn the_approval_rides_the_line_and_no_settings_file_is_written() {
+        // room-registration R-7: the approval is an inline value for this one
+        // launch, and the working directory's `settings.local.json` is not
+        // written — neither by the registration nor by composing the line.
+        let scratch = Scratch::new();
+        let sidecar = dev_sidecar();
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        for cli in [None, Some(Cli::ClaudeCode)] {
+            let line = launch_args(&[], cli, &own(), None, &[], None);
+            let at = line
+                .iter()
+                .position(|arg| arg == SETTINGS_FLAG)
+                .expect("the line carries settings");
+            // The value is the settings themselves, not a path to a file.
+            let settled: Value = serde_json::from_str(&line[at + 1]).expect("inline JSON");
+            assert_eq!(settled["enabledMcpjsonServers"], json!([own()]));
+        }
+        assert!(!scratch.path().join(".claude").exists());
+        let entries: Vec<_> = std::fs::read_dir(scratch.path())
+            .expect("dir")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from(".mcp.json")]);
+    }
+
+    #[test]
+    fn a_rejection_the_person_wrote_is_left_in_their_file() {
+        // room-registration R-8: a name the person refused sits in
+        // `disabledMcpjsonServers` of `settings.local.json`. Registering and
+        // composing the line leave that file as it was; that the CLI then lets
+        // the refusal win over the inline approval is the CLI's behavior.
+        let scratch = Scratch::new();
+        let claude = scratch.path().join(".claude");
+        std::fs::create_dir_all(&claude).expect("dir");
+        let local = claude.join("settings.local.json");
+        let written = format!(
+            "{{\n  \"disabledMcpjsonServers\": [\"{}\"],\n  \"x\": 1\n}}\n",
+            own()
+        );
+        std::fs::write(&local, &written).expect("write");
+        let sidecar = dev_sidecar();
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let disabled = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own())
+            .expect("siblings");
+        let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &disabled, None);
+        assert!(line.iter().any(|arg| arg == SETTINGS_FLAG));
+        assert_eq!(std::fs::read_to_string(&local).expect("read"), written);
+        let names: Vec<_> = std::fs::read_dir(&claude)
+            .expect("dir")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("settings.local.json")]);
     }
 
     #[test]

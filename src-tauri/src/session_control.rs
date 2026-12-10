@@ -543,3 +543,67 @@ impl mcp_config::session_control::Driver for AppDriver<'_> {
         Ok(started.pty_id)
     }
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    fn request(topic: &str, account: &str) -> Request {
+        Request {
+            operation_id: "op".into(),
+            action: Action::Start,
+            topic_id: topic.into(),
+            account_id: account.into(),
+            expected_pty_id: None,
+            mode: Some(Mode::Fresh),
+        }
+    }
+
+    /// session-control R-2: the target is a configured account and an open
+    /// topic, and a person (`admin`) or a local MCP server account is never one.
+    /// Each refusal comes before anything is launched.
+    #[test]
+    fn a_person_an_mcp_server_an_unknown_account_or_a_closed_topic_is_not_a_target() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let open = app.state::<RoomState>().topic().topic_id;
+        let dir = app.path().app_data_dir().unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        let account = |id: &str, kind: &str| {
+            json!({"id": id, "name": id, "command": "unused-fixture-cli", "args": [], "kind": kind, "cwd": dir})
+        };
+        let config = json!({"accounts": [
+            account("person", "admin"), account("server", "mcp"), account("seat", "cli"),
+        ]});
+        std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
+        let control = SessionControl::default();
+        for target in ["person", "server"] {
+            let error = control.run(app, &request(&open, target)).unwrap_err();
+            assert_eq!(error, "Target account is not a launchable session", "{target}");
+        }
+        assert_eq!(
+            control.run(app, &request(&open, "nobody")).unwrap_err(),
+            "Unknown configured account"
+        );
+        assert_eq!(
+            control.run(app, &request("not-an-open-topic", "seat")).unwrap_err(),
+            "Target topic is not open"
+        );
+        assert!(app.state::<RoomSeats>().seated(&app.state::<PtyState>()).is_empty());
+        // The list says which accounts can be a target.
+        let listed = control.list(app).unwrap();
+        let launchable = |id: &str| {
+            listed["accounts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|a| a["account_id"] == id)
+                .unwrap()["launchable"]
+                .clone()
+        };
+        assert_eq!(launchable("person"), json!(false));
+        assert_eq!(launchable("server"), json!(false));
+        assert_eq!(launchable("seat"), json!(true));
+    }
+}

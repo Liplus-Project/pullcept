@@ -650,6 +650,13 @@ impl RoomState {
         }
     }
 
+    /// [`Self::seat`], for tests outside this module that need an AI seat in a
+    /// room without a sidecar connecting.
+    #[cfg(test)]
+    pub(crate) fn seat_for_test(&self, room_id: &str, origin: &str, name: &str, account: &str) -> bool {
+        self.seat(room_id, origin, name, None, Some(account))
+    }
+
     /// Update every live connection by account id without resetting its floor.
     pub(crate) fn refresh_accounts(&self, app: &AppHandle, accounts: &[config::Account]) {
         let (ids, identities) = self.update_accounts(accounts);
@@ -2706,4 +2713,174 @@ pub fn room_post(
         },
         last_seen.as_deref(),
     )
+}
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+
+    fn posts(count: usize) -> Vec<room_log::LoggedPost> {
+        (0..count)
+            .map(|n| room_log::LoggedPost {
+                role: None,
+                message_id: format!("m-{n}"),
+                speaker: "Master".into(),
+                full_name: None,
+                account: None,
+                from_app: false,
+                content: format!("post {n}"),
+                to: Vec::new(),
+                ts: format!("{n}"),
+            })
+            .collect()
+    }
+
+    fn ids(answer: &serde_json::Value) -> Vec<String> {
+        answer["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|post| post["message_id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    /// topics R-7: a pull answers oldest first, 50 posts when no number is
+    /// named, never more than 200, and `before` reads the page in front of it.
+    #[test]
+    fn a_pull_pages_fifty_by_default_and_two_hundred_at_most() {
+        let all = posts(300);
+        let default = history_answer("r", all.clone(), None, None);
+        assert_eq!(default["type"], "history_result");
+        assert_eq!(default["request_id"], "r");
+        assert_eq!(ids(&default), (250..300).map(|n| format!("m-{n}")).collect::<Vec<_>>());
+        assert_eq!(default["has_more"], true);
+
+        let capped = history_answer("r", all.clone(), None, Some(1000));
+        assert_eq!(ids(&capped).len(), 200);
+        assert_eq!(ids(&capped)[0], "m-100");
+
+        let before = history_answer("r", all.clone(), Some("m-30"), Some(10));
+        assert_eq!(ids(&before), (20..30).map(|n| format!("m-{n}")).collect::<Vec<_>>());
+        let start = history_answer("r", all.clone(), Some("m-5"), None);
+        assert_eq!(ids(&start).len(), 5);
+        assert_eq!(start["has_more"], false);
+
+        let empty = history_answer("r", Vec::new(), None, None);
+        assert!(ids(&empty).is_empty());
+        assert_eq!(empty["has_more"], false);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod log_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    /// work-status R-5 (room-log R-2): a new line keeps the role it was
+    /// delivered under, the value the label is written with; an old line
+    /// without one stays unknown.
+    #[test]
+    fn a_logged_post_keeps_its_delivery_role_and_an_old_line_stays_unknown() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        let outcome = room_post(
+            app.clone(), app.state::<RoomState>(), topic.clone(), "Master".into(),
+            "決めました".into(), None,
+        )
+        .unwrap();
+        assert!(outcome.delivered);
+        let logged = room_log::topic_posts(app, &topic).unwrap();
+        assert_eq!(logged.len(), 1);
+        let role = role_of(app, &state, &state.local_origin, None);
+        assert_eq!(role, "admin");
+        assert_eq!(logged[0].role.as_deref(), Some(role.as_str()));
+        let post = Post {
+            message_id: logged[0].message_id.clone(),
+            speaker: logged[0].speaker.clone(),
+            full_name: None,
+            hue: None,
+            account: None,
+            from_app: false,
+            content: logged[0].content.clone(),
+            to: Vec::new(),
+            ts: logged[0].ts.clone(),
+        };
+        let label = terminal_text(&post, logged[0].role.as_deref().unwrap());
+        assert!(label.lines().next().unwrap().contains(r#""role":"admin""#), "{label}");
+
+        // A line written before the role was kept, carried in from the old log.
+        let old = uuid::Uuid::new_v4().to_string();
+        let dir = room_log::room_dir(app).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            topic_index::legacy_topic_path(&dir, &old),
+            "{\"message_id\":\"m\",\"speaker\":\"Lin\",\"account\":\"admin-account\",\"content\":\"前\",\"ts\":\"t\"}\n",
+        )
+        .unwrap();
+        let read = room_log::topic_posts(app, &old).unwrap();
+        assert_eq!(read.len(), 1);
+        assert_eq!(read[0].role, None);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod notice_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    /// webhook-notification R-2 and R-3: a notice goes into every room an AI
+    /// seat is in, once per room under a message id of its own, and into no
+    /// other; it is said as the server's `mcp` account, addressed to no one,
+    /// and the floor does not refuse it however much was said before it.
+    #[test]
+    fn a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let a = state.topic().topic_id;
+        let b = TopicRef::new(now_iso());
+        let c = TopicRef::new(now_iso());
+        state.enter_topic(b.clone());
+        state.enter_topic(c.clone());
+        let b = b.topic_id;
+        let c = c.topic_id;
+        assert!(state.seat(&a, "lin-socket", "Lin", None, Some("lin")));
+        assert!(state.seat(&b, "lay-socket", "Lay", None, Some("lay")));
+        // Room C holds the screen's person only.
+        state.declare_local("Master", None, None);
+        // Something was said in A that no notice was composed against.
+        let said = deliver(app, &state, &a, "lin-socket", Post {
+            message_id: "before".into(), speaker: "Lin".into(), full_name: None, hue: None,
+            account: None, from_app: false, content: "先に".into(), to: Vec::new(), ts: now_iso(),
+        }, None).unwrap();
+        assert!(said.delivered);
+
+        let speaker = crate::config::McpSpeaker {
+            full_name: None, account_id: "mcp-github-webhook-mcp".into(),
+            name: "github-webhook-mcp".into(), hue: None,
+        };
+        assert_eq!(post_notice(app, &state, &speaker, "push @Lin"), 2);
+
+        let notice = |room: &str| {
+            let posts = room_log::topic_posts(app, room).unwrap();
+            posts.into_iter().filter(|p| p.message_id != "before").collect::<Vec<_>>()
+        };
+        let (in_a, in_b) = (notice(&a), notice(&b));
+        assert_eq!((in_a.len(), in_b.len()), (1, 1));
+        assert!(room_log::topic_posts(app, &c).unwrap().is_empty());
+        assert_ne!(in_a[0].message_id, in_b[0].message_id);
+        for post in [&in_a[0], &in_b[0]] {
+            assert_eq!(post.role.as_deref(), Some("mcp"));
+            assert_eq!(post.account.as_deref(), Some("mcp-github-webhook-mcp"));
+            assert_eq!(post.speaker, "github-webhook-mcp");
+            assert!(post.to.is_empty(), "a notice is addressed to no one");
+            assert_eq!(post.content, "push @Lin", "a notice passes as it arrived");
+        }
+        // The server takes no seat.
+        for room in [&a, &b, &c] {
+            assert!(state.participants(room).iter().all(|p| p.name != "github-webhook-mcp"));
+        }
+    }
 }
