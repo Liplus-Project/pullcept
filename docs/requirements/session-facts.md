@@ -35,7 +35,7 @@
 
 - **R-1**・**R-2**・**R-4**・**R-5** — `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」（選んだ AI の値だけが出ること、使用率の棒の幅、リセットの文言、人間と MCP で隠れること）。
 - **R-3** — `tests/participant-details.browser.test.mjs`（同上）。
-- **R-6**〜**R-9** — 未。
+- **R-6**〜**R-9** — `tests/session-facts.browser.test.mjs`「session-facts R-6 to R-9: …」「session-facts R-6: …」（端末が無いときに開いているトピックの記録を読むこと、記録が無ければ「なし」でコピーが無いこと、記録が外れると表示が消えること、コピーが画面の値を写すこと、選んだ行のアカウントを読むこと）。選んだ行の値は読むが「詳細」が R-2 で隠れる（#714）。端末を選んでいるときの記録の読み出し、起動の応答前の「—」、起動して端末の値へ切り替わることは未（CI で CLI の席を起動しない）。
 
 ## 実現
 
