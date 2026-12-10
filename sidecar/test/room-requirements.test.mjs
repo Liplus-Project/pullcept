@@ -219,6 +219,46 @@ test("session-control R-7: a request the room does not answer within 15 seconds 
   assert.doesNotMatch(text, /stopped|failed|cancel/i, "unconfirmed is not a claim that the run stopped");
 });
 
+test("room-floor R-9: leaving content out sends the held draft, to the addressees passed when there are any", async (t) => {
+  const posts = [];
+  let refuse = true;
+  const { request } = await seat(t, {
+    name: "Lin",
+    fullName: "Claude Lin",
+    onFrame: (frame, socket) => {
+      if (frame.type !== "post") return;
+      posts.push(frame);
+      socket.send(JSON.stringify({
+        type: "post_result",
+        message_id: frame.message_id,
+        delivered: !refuse,
+        missed: refuse
+          ? [{ message_id: "m-2", speaker: "Lay", content: "先に", ts: "2026-12-10T00:00:00Z", to: [], hue: null, account: null }]
+          : [],
+      }));
+    },
+  });
+  const say = (args) => request("tools/call", { name: "say_to_room", arguments: args });
+
+  const refused = await say({ content: "答えます", to: "Master", last_seen: "m-1" });
+  assert.match(refused.result.content.map((one) => one.text).join(" "), /draft is held/);
+  refuse = false;
+  const resent = await say({ to: "Lay", last_seen: "m-2" });
+  assert.ok(!resent.result.isError, JSON.stringify(resent.result));
+  assert.equal(posts.length, 2);
+  assert.equal(posts[1].content, "答えます", "the held body, unchanged");
+  assert.deepEqual(posts[1].to, ["Lay"], "the addressees passed with the call, not the held ones");
+  assert.equal(posts[1].last_seen, "m-2", "judged on the watermark this call declares");
+  assert.notEqual(posts[1].message_id, posts[0].message_id, "a new post");
+
+  // Not sending the draft is valid: the next post with content goes out as it is.
+  refuse = true;
+  await say({ content: "下書きになる", last_seen: "m-1" });
+  refuse = false;
+  await say({ content: "別のこと", last_seen: "m-2" });
+  assert.equal(posts.at(-1).content, "別のこと");
+});
+
 test("webhook-notification R-4: no app source marks an event processed", async () => {
   // The app reads the bridge (`get_event`, the observer's `get_pending_status`)
   // and never calls `mark_processed`: the seat that handled an event marks it.

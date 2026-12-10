@@ -44,7 +44,7 @@
 - **R-6** — `room-floor` の `what_is_said_does_not_decide_and_last_seen_is_taken_at_its_word`。
 - **R-7** — `tests/topic-list.browser.test.mjs`「topic-list R-1 and R-10: …」（起動・再読み込みの後に描いた最新の行を `last_seen` にし、拒否が返した発言のうち描いていないものだけを描き、次の `last_seen` を返ってきた最新にすること）。
 - **R-8** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（配達・拒否・答えない部屋・別の発言への答え）。
-- **R-9** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（下書きの説明文）。下書きの保持と送り直しの動作は未。
+- **R-9** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（下書きの説明文、`content` を省いた送り直し、新しい拒否での置き換え、配達で消えること、下書きが無いときの理由）、`sidecar/test/room-requirements.test.mjs`「room-floor R-9: leaving content out sends the held draft, to the addressees passed when there are any」（`to` を渡したときの宛先、下書きを送らないこと）。
 - **R-10** — `src-tauri` の `room::notice_requirements_tests::a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused`（MCP の通知）、`src-tauri` の `room::floor_log_requirements_tests::every_kind_of_speaker_goes_through_the_one_delivery`（アプリの知らせが先の発言の後でも受理されること）。
 
 ## 実現
