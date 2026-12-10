@@ -41,15 +41,15 @@
 
 CI テストは `crates/*` を `cargo test`、`sidecar/test/` を `node --test` で実行する（`.github/workflows/ci.yml`）。
 
-- **R-1** — 未（配送処理 `deliver()` は `src-tauri` にあり、CI はコンパイルの確認だけを行う）。
-- **R-2** — `terminal-input` の `the_screen_has_no_terminal_and_every_session_gets_its_post`、`a_session_is_never_typed_its_own_post`、`a_notice_reaches_every_session`、`a_seat_with_no_running_terminal_is_not_a_target`、`one_terminal_is_typed_into_once`。端末へ実際に打たれることは未。
+- **R-1** — `src-tauri` の `room::floor_log_requirements_tests::every_kind_of_speaker_goes_through_the_one_delivery`（四種の発言が同じ床・ログ・画面へのイベントに同じ順で載ること）。端末への入力が同じであることは未（CI に走るセッションの端末が無い）。
+- **R-2** — `terminal-input` の `the_screen_has_no_terminal_and_every_session_gets_its_post`、`a_session_is_never_typed_its_own_post`、`a_notice_reaches_every_session`、`a_seat_with_no_running_terminal_is_not_a_target`、`one_terminal_is_typed_into_once`。端末へ実際に打たれることは未（CI に走るセッションの端末が無い）。
 - **R-3** — `terminal-input` の `the_label_reads_role_from_message_id_at_to_in_that_order`、`several_addressees_are_one_list_in_the_order_they_were_named`、`an_unaddressed_post_has_no_to_key`、`recipient_identity_is_only_added_to_addressed_terminal_posts`、`at_is_the_local_minute_with_its_offset`、`seconds_are_dropped_not_rounded`、`a_post_whose_time_could_not_be_read_has_no_at_key`、`a_name_cannot_write_a_key_of_its_own`、`an_addressee_cannot_close_the_list_and_write_a_key_of_its_own`、`full_name_is_metadata_and_nickname_is_address`。札の綴りとサイドカーの作法の一致は `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。
 - **R-4** — `terminal-input` の `admin_comes_from_the_screen_alone`、`a_session_carries_the_kind_it_was_launched_as`、`a_notice_is_said_as_an_mcp_account`、`the_app_speaks_as_app_and_the_socket_cannot`。
 - **R-5** — `terminal-input` の `the_body_follows_the_label_as_it_was_said`、`nothing_typed_is_the_submit_key`、`a_label_written_in_the_body_is_body`、`a_control_character_is_not_typed_but_a_tab_is`。
 - **R-6** — 未。200ms の値は計測していない。運用では実機の端末で一つの入力にまとまることで観測する。
-- **R-7** — `terminal-input` の `a_box_nobody_typed_in_is_empty`、`typed_and_not_sent_is_waiting`、`enter_sends_it`、`a_paste_is_text_even_with_line_endings_in_it`、`erasing_every_character_empties_it`、`ctrl_c_and_ctrl_u_empty_it`、`ctrl_w_takes_one_word`、`esc_twice_empties_it_and_once_does_not`、`an_arrow_or_a_lone_control_key_changes_nothing`、`a_submit_the_room_typed_takes_the_box_with_it`。保留と再開の列は未。
+- **R-7** — `terminal-input` の `a_box_nobody_typed_in_is_empty`、`typed_and_not_sent_is_waiting`、`enter_sends_it`、`a_paste_is_text_even_with_line_endings_in_it`、`erasing_every_character_empties_it`、`ctrl_c_and_ctrl_u_empty_it`、`ctrl_w_takes_one_word`、`esc_twice_empties_it_and_once_does_not`、`an_arrow_or_a_lone_control_key_changes_nothing`、`a_submit_the_room_typed_takes_the_box_with_it`。保留と再開の列は `src-tauri` の `pty::hold_requirements_tests::posts_wait_behind_unsent_text_and_come_out_in_order`。
 - **R-8** — `mcp-config` の `prompt_hold` のテスト（`a_free_seat_is_typed_into_at_once`、`a_waiting_seat_keeps_posts_and_gets_each_once_in_order_after_the_wait`、`a_post_after_the_wait_does_not_overtake_what_was_kept`、`one_hand_over_at_a_time`、`a_refused_item_goes_back_to_the_front_and_nothing_is_lost`）。
-- **R-9** — 未。
+- **R-9** — 未（読まないことは振る舞いとして観測できず、コードの読みでしか確かめられない）。
 
 ## 実現
 

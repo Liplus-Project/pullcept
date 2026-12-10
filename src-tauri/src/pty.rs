@@ -568,3 +568,49 @@ pub fn kill_all_ptys(app: AppHandle, state: tauri::State<PtyState>) {
     state.kill_all();
     crate::codex_app_server::stop_all(&app);
 }
+
+#[cfg(test)]
+mod hold_requirements_tests {
+    use super::*;
+
+    fn boxes() -> InputMap {
+        let boxes: InputMap = Default::default();
+        boxes.lock().insert("pty".into(), InputBox::default());
+        boxes
+    }
+
+    fn feed(boxes: &InputMap, data: &str) {
+        boxes.lock().get_mut("pty").unwrap().unsent.feed(data);
+    }
+
+    /// room-delivery R-7 (#673): while the person has unsent text in a
+    /// terminal's box, posts for it are held rather than typed over it, and
+    /// once the box is sent or emptied they come out in the order they arrived.
+    #[test]
+    fn posts_wait_behind_unsent_text_and_come_out_in_order() {
+        let boxes = boxes();
+        // An empty box with nothing held takes a post at once.
+        assert!(!hold(&boxes, "pty", "now".into()));
+
+        feed(&boxes, "途中");
+        assert!(hold(&boxes, "pty", "p1".into()));
+        assert!(hold(&boxes, "pty", "p2".into()));
+        assert_eq!(next_held(&boxes, "pty"), None, "nothing is typed over unsent text");
+
+        // Sent by the person: the oldest comes out.
+        feed(&boxes, "\r");
+        assert_eq!(next_held(&boxes, "pty").as_deref(), Some("p1"));
+        // The person starts again between two held posts: the rest wait.
+        feed(&boxes, "x");
+        assert_eq!(next_held(&boxes, "pty"), None);
+        // A post arriving now goes behind what is held, even once the box is empty.
+        assert!(hold(&boxes, "pty", "p3".into()));
+        feed(&boxes, "\u{7f}");
+        assert_eq!(next_held(&boxes, "pty").as_deref(), Some("p2"));
+        assert!(hold(&boxes, "pty", "p4".into()), "behind p3, though the box is empty");
+        assert_eq!(next_held(&boxes, "pty").as_deref(), Some("p3"));
+        assert_eq!(next_held(&boxes, "pty").as_deref(), Some("p4"));
+        assert_eq!(next_held(&boxes, "pty"), None);
+        assert!(!hold(&boxes, "pty", "later".into()));
+    }
+}

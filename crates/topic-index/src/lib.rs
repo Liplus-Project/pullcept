@@ -1786,4 +1786,54 @@ mod tests {
         delete(scratch.path(), &mut index, &topic).expect("delete");
         assert!(index.find(&topic).is_none());
     }
+
+    /// room-log R-8 (#673): a topic's log keeps everything said in it. No
+    /// count rolls it over into a second file or drops its oldest rows.
+    #[test]
+    fn a_long_topic_keeps_every_post_in_one_file() {
+        let scratch = Scratch::new();
+        // More than the floor's 512-post window, which the log does not share.
+        const POSTS: usize = 600;
+        for n in 0..POSTS {
+            let post = LoggedPost {
+                role: None,
+                message_id: format!("m-{n}"),
+                speaker: "Lin".to_string(),
+                full_name: None,
+                account: None,
+                from_app: false,
+                content: format!("post {n}"),
+                to: Vec::new(),
+                ts: NOW.to_string(),
+            };
+            append(scratch.path(), "long", &post).expect("append");
+        }
+        let (posts, skipped) = read_posts(scratch.path(), "long").expect("read");
+        assert_eq!(skipped, 0);
+        assert_eq!(posts.len(), POSTS);
+        assert_eq!(posts.first().unwrap().message_id, "m-0");
+        assert_eq!(posts.last().unwrap().message_id, format!("m-{}", POSTS - 1));
+
+        let files: Vec<String> = std::fs::read_dir(scratch.path())
+            .expect("read dir")
+            .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
+            .filter(|name| !name.ends_with("-wal") && !name.ends_with("-shm") && !name.ends_with("-journal"))
+            .collect();
+        assert_eq!(files, ["long.sqlite"], "one file per topic, never rotated");
+    }
+
+    /// room-attachments R-6 (#673): a file of 32 MiB is handed to the screen,
+    /// and one byte more is refused so the screen draws the chip instead.
+    #[test]
+    fn an_attachment_over_32_mib_is_not_handed_to_the_screen() {
+        let scratch = Scratch::new();
+        let topic = Uuid::new_v4().to_string();
+        let at_bound = save_attachment(scratch.path(), &topic, "at.png", &mut &b""[..]).expect("save");
+        let over = save_attachment(scratch.path(), &topic, "over.png", &mut &b""[..]).expect("save");
+        assert_eq!(ATTACHMENT_VIEW_MAX_BYTES, 32 * 1024 * 1024);
+        std::fs::OpenOptions::new().write(true).open(&at_bound).unwrap().set_len(ATTACHMENT_VIEW_MAX_BYTES).unwrap();
+        std::fs::OpenOptions::new().write(true).open(&over).unwrap().set_len(ATTACHMENT_VIEW_MAX_BYTES + 1).unwrap();
+        assert_eq!(read_attachment(scratch.path(), &at_bound).expect("at the bound").len() as u64, ATTACHMENT_VIEW_MAX_BYTES);
+        assert!(read_attachment(scratch.path(), &over).is_err());
+    }
 }

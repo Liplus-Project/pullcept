@@ -778,3 +778,36 @@ pub async fn room_attachment(
     .await
     .map_err(|e| format!("Failed to read the attachment: {e}"))?
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    /// room-log R-10 (#673): the single log kept before topics is moved, not
+    /// copied, into the room's directory on the next read of the index, and is
+    /// one topic there with every line it had.
+    #[test]
+    fn the_log_from_before_topics_becomes_one_topic_with_every_line() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let legacy = legacy_path(app).unwrap();
+        std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        let lines = [
+            r#"{"message_id":"old-1","speaker":"Master","content":"最初","ts":"2026-01-01T00:00:00+09:00"}"#,
+            r#"{"message_id":"old-2","speaker":"Lin","content":"次","ts":"2026-01-01T00:01:00+09:00","to":"Master"}"#,
+        ];
+        std::fs::write(&legacy, format!("{}\n", lines.join("\n"))).unwrap();
+
+        let topics = room_topics(app.clone()).unwrap();
+        assert!(!legacy.exists(), "moved, not copied");
+        assert_eq!(topics.len(), 1);
+        let posts = topic_posts(app, &topics[0].topic_id).unwrap();
+        let ids: Vec<_> = posts.iter().map(|post| post.message_id.as_str()).collect();
+        assert_eq!(ids, ["old-1", "old-2"]);
+        assert_eq!(posts[1].to, ["Master"]);
+
+        // Read again, it is still one topic.
+        assert_eq!(room_topics(app.clone()).unwrap().len(), 1);
+    }
+}

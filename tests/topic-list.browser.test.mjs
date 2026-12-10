@@ -1,0 +1,342 @@
+// topic-list (#673): the topic list as the app draws it at startup, in real
+// Edge against the real screen modules and the app's own startup, with Tauri
+// stubbed. What the stub answers stands in for the room and the index.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { test } from "node:test";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+
+const edge = process.env.PREVIEW_BROWSER ?? [
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+  "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome",
+].find(existsSync);
+if (!edge) throw new Error("Install Chromium/Edge or set PREVIEW_BROWSER to its executable");
+
+const now = new Date();
+const iso = (date) => date.toISOString();
+const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 5);
+const thisYear = new Date(now.getFullYear(), now.getMonth() === 0 ? 0 : now.getMonth() - 1, 2, 10, 0);
+const lastYear = new Date(now.getFullYear() - 1, 8, 28, 10, 0);
+
+const accounts = [
+  { id: "human", name: "マスター", kind: "admin", command: "", args: [], cwd: null, hue: null },
+  { id: "lin", name: "Claude Lin", kind: "claude_code", command: "claude", args: [], cwd: null, hue: 200 },
+  { id: "lay", name: "Claude Lay", kind: "claude_code", command: "claude", args: [], cwd: null, hue: 30 },
+];
+
+/** The index, oldest first, as the app hands it over. */
+const index = [
+  { topic_id: "old", title: "去年の話", created_at: iso(lastYear), sessions: {} },
+  { topic_id: "untitled", title: "", created_at: iso(thisYear), sessions: {} },
+  { topic_id: "long", title: "とても長い題が一覧の幅を超えて続いていくときにどう見えるかを確かめるための題です。".repeat(2), created_at: iso(today), sessions: {} },
+];
+
+async function openApp(t, stub) {
+  const server = await createServer({
+    server: { host: "127.0.0.1", port: 0 },
+    logLevel: "error",
+    plugins: [{
+      name: "topic-list-test-entry",
+      enforce: "pre",
+      transform(code, id) {
+        if (id.endsWith("/src/main.ts")) {
+          return code.replace(
+            "void main();",
+            "window.topicTest = { refreshSeats: () => refreshSeats() };\nvoid main().then(() => { window.started = true; });",
+          );
+        }
+      },
+    }],
+  });
+  await server.listen();
+  let browser;
+  t.after(async () => {
+    await browser?.close();
+    await server.close();
+  });
+  browser = await chromium.launch({ executablePath: edge, headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  t.after(() => assert.deepEqual(errors, []));
+  await page.addInitScript((stub) => {
+    window.calls = [];
+    window.stub = stub;
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+      transformCallback: () => 1,
+      unregisterCallback() {},
+      async invoke(cmd, args) {
+        window.calls.push({ cmd, args });
+        const s = window.stub;
+        switch (cmd) {
+          case "plugin:event|listen": return 1;
+          case "load_config": return { accounts: s.accounts, panels: { history: true, participants: true } };
+          case "room_topics": if (s.topicsError) throw s.topicsError; return s.topics;
+          case "room_current_topic": return s.current;
+          case "room_topic_log": return s.logs?.[args.topicId] ?? [];
+          case "seated_accounts": return s.seats ?? [];
+          case "home_dir": return "C:/Users/test";
+          case "room_attachments_dir": return "C:/Users/test/attachments";
+          case "permission_requests": return [];
+          case "room_participants": return [];
+          case "room_post": return s.post ?? { delivered: true, message_id: `sent-${window.calls.length}`, missed: [] };
+          case "mcp_servers": return [];
+          default: return null;
+        }
+      },
+    };
+  }, stub);
+  await page.goto(server.resolvedUrls.local[0]);
+  await page.waitForFunction(() => window.started);
+  return page;
+}
+
+const seat = (account_id, topic_id, running) => ({
+  account_id, topic_id,
+  session: running ? { pty_id: `pty-${account_id}`, started_at: "now", command: "claude", cwd: "", topic_id, resumed_from: null } : null,
+});
+
+const rows = (page) => page.evaluate(() => [...document.querySelectorAll("#topic-list > li")].map((row) => ({
+  id: row.classList.contains("empty") ? null : row.dataset.topic ?? null,
+  name: row.querySelector(".name")?.textContent ?? row.textContent,
+  when: row.querySelector(".when")?.textContent ?? null,
+  tip: row.querySelector(".when")?.title ?? null,
+  running: row.querySelector(".running-mark")?.textContent ?? null,
+  current: row.classList.contains("current"),
+})));
+
+test("topic-list R-2 to R-5 and R-13: newest first, named and dated, the open topic not drawn as a row, 新規 beside the heading", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, {
+    accounts, topics: index, current: { topic_id: "fresh", created_at: iso(now) },
+  });
+  const drawn = await rows(page);
+  assert.deepEqual(drawn.map(({ name }) => name.slice(0, 6)), ["とても長い題", "未記入", "去年の話"]);
+  assert.equal(drawn[0].when, "今日");
+  assert.equal(drawn[2].when, `${lastYear.getFullYear()}年9月28日`);
+  if (thisYear.toDateString() !== today.toDateString()) {
+    assert.equal(drawn[1].when, `${thisYear.getMonth() + 1}月${thisYear.getDate()}日`);
+  }
+  for (const row of drawn) assert.match(row.tip, /\d{1,2}:\d{2}/, "the time is on the tooltip");
+
+  const look = await page.evaluate(() => {
+    const list = document.querySelector("#history");
+    const roster = document.querySelector("#participants");
+    const name = document.querySelector("#topic-list .name");
+    const fresh = document.querySelector("#topic-new");
+    const add = document.querySelector("#participants button[title*='追加'], #participants .add, #participants header button");
+    const css = (el) => getComputedStyle(el);
+    const probe = document.createElement("div");
+    probe.style.background = "var(--selected)";
+    document.body.appendChild(probe);
+    const selected = css(probe).backgroundColor;
+    probe.remove();
+    return {
+      overflow: [css(name).whiteSpace, css(name).textOverflow, css(name).overflow],
+      clipped: name.scrollWidth > name.clientWidth,
+      newTitle: fresh.title || fresh.getAttribute("aria-label"),
+      newCurrent: fresh.classList.contains("current"),
+      newGround: css(fresh).backgroundColor,
+      selected,
+      newShape: add ? [css(fresh).width, css(fresh).height, css(fresh).borderRadius] : null,
+      addShape: add ? [css(add).width, css(add).height, css(add).borderRadius] : null,
+      width: list.getBoundingClientRect().width,
+      rem: parseFloat(css(document.documentElement).fontSize),
+      ground: [css(list).backgroundColor, css(roster).backgroundColor],
+      border: [css(list).borderRightStyle, css(list).borderLeftStyle],
+    };
+  });
+  // R-3: one line, cut with an ellipsis.
+  assert.deepEqual(look.overflow, ["nowrap", "ellipsis", "hidden"]);
+  assert.ok(look.clipped);
+  // R-4: the open topic is not a row; 新規 is painted as picked.
+  assert.ok(drawn.every((row) => !row.current));
+  assert.ok(look.newCurrent);
+  assert.equal(look.newGround, look.selected);
+  // R-5
+  assert.equal(look.newTitle, "新しいトピックを始める");
+  if (look.addShape) assert.deepEqual(look.newShape, look.addShape);
+  // R-13
+  assert.ok(Math.abs(look.width - 16.5 * look.rem) < 1, `width ${look.width}`);
+  // The ground is not compared: in light the two differ (#712).
+  assert.deepEqual(look.border, ["solid", "none"]);
+});
+
+test("topic-list R-6: a row is renamed in place by double-click or the menu; Enter commits, Escape and blur cancel, and an untitled row opens empty", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, { accounts, topics: index, current: { topic_id: "fresh", created_at: iso(now) } });
+  const row = (name) => page.locator("#topic-list > li.topic", { hasText: name });
+
+  await row("未記入").locator(".pick").dblclick();
+  const field = page.locator("#topic-list input.rename");
+  assert.equal(await field.inputValue(), "", "an untitled row opens on an empty field");
+  await field.fill("捨てる名前");
+  await page.keyboard.press("Escape");
+  assert.equal(await field.count(), 0);
+
+  await row("去年の話").locator(".pick").dblclick();
+  await field.fill("ぼかして捨てる");
+  await page.locator("#room").click({ force: true });
+  assert.equal(await field.count(), 0);
+
+  await row("去年の話").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "名前を変更" }).click();
+  assert.equal(await field.inputValue(), "去年の話");
+  await field.fill("付け直した");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.calls.some(({ cmd }) => cmd === "room_rename_topic"));
+  const renames = await page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_rename_topic").map(({ args }) => args));
+  assert.deepEqual(renames, [{ topicId: "old", title: "付け直した" }], "only Enter renamed");
+});
+
+test("topic-list R-7 to R-9: ✕ on every row only while pointed at, a confirmation in its own dialog naming the sessions that stop, and the running mark", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, {
+    accounts, topics: index, current: { topic_id: "fresh", created_at: iso(now) },
+    // Lin runs in the long topic, Lay is still starting in the untitled one,
+    // and Lin is starting in the open topic that has no row yet.
+    seats: [seat("lin", "long", true), seat("lay", "untitled", false), seat("lin", "fresh", false)],
+  });
+  await page.evaluate(() => window.topicTest.refreshSeats());
+  const drawn = await rows(page);
+  assert.deepEqual(drawn.map(({ running }) => running), ["●", "●", null]);
+  const marks = await page.evaluate(() => {
+    const css = (el) => getComputedStyle(el);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--accent)";
+    document.body.appendChild(probe);
+    const accent = css(probe).color;
+    probe.style.color = "var(--danger)";
+    const danger = css(probe).color;
+    probe.remove();
+    const long = document.querySelector("#topic-list .topic");
+    const fresh = document.querySelector("#topic-new");
+    return {
+      accent, danger,
+      mark: css(long.querySelector(".running-mark")).color,
+      freshRunning: fresh.classList.contains("running"),
+      freshDot: getComputedStyle(fresh, "::after").backgroundColor,
+      deleteColour: css(long.querySelector(".delete")).color,
+      deleteRight: long.querySelector(".delete").getBoundingClientRect().right,
+      rowRight: long.getBoundingClientRect().right,
+      deletes: document.querySelectorAll("#topic-list .topic .delete").length,
+    };
+  });
+  // R-9
+  assert.equal(marks.mark, marks.accent);
+  assert.ok(marks.freshRunning);
+  assert.equal(marks.freshDot, marks.accent);
+  // R-7: on every row, the untitled one included, in the danger colour, not pushed out by a long title.
+  assert.equal(marks.deletes, 3);
+  assert.equal(marks.deleteColour, marks.danger);
+  assert.ok(marks.deleteRight <= marks.rowRight + 0.5);
+
+  const opacity = (name) => page.locator("#topic-list > li.topic", { hasText: name }).locator(".delete").evaluate((el) => getComputedStyle(el).opacity);
+  await page.mouse.move(640, 450);
+  assert.equal(await opacity("去年の話"), "0");
+  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).hover();
+  assert.equal(await opacity("去年の話"), "1");
+  await page.locator("#room").hover({ force: true });
+  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).locator(".pick").focus();
+  assert.equal(await opacity("去年の話"), "1", "the keyboard's row shows it too");
+
+  // R-8: a row with a running session.
+  await page.locator("#topic-list > li.topic").first().hover();
+  await page.locator("#topic-list > li.topic").first().locator(".delete").click();
+  const dialog = page.locator("#topic-delete-dialog");
+  await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  const asked = await page.evaluate(() => ({
+    message: document.querySelector("#topic-delete-message").textContent,
+    sessions: document.querySelector("#topic-delete-sessions").textContent,
+    sessionsShown: !document.querySelector("#topic-delete-sessions").hidden,
+    focused: document.activeElement.id,
+    separate: !document.querySelector("#end-dialog").open && !document.querySelector("#quit-dialog").open,
+    radius: [getComputedStyle(document.querySelector("#topic-delete-dialog")).borderRadius, getComputedStyle(document.querySelector("#end-dialog")).borderRadius],
+  }));
+  assert.match(asked.message, /^トピック「とても長い題/);
+  assert.match(asked.message, /発言の記録と、セッションへの戻り道が消えます/);
+  assert.ok(asked.sessionsShown);
+  assert.equal(asked.sessions, "Claude Lin のセッションも終了します。", "only the session already running in this topic");
+  assert.equal(asked.focused, "topic-delete-cancel");
+  assert.ok(asked.separate);
+  assert.equal(asked.radius[0], asked.radius[1]);
+  await page.keyboard.press("Escape");
+  assert.equal(await dialog.evaluate((el) => el.open), false);
+
+  // R-8 and R-3: an untitled row with nothing running is asked about as 未記入, with no second line.
+  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).hover();
+  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).locator(".delete").click();
+  await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  assert.equal(await page.locator("#topic-delete-sessions").isHidden(), true);
+  await page.locator("#topic-delete-cancel").click();
+  await page.locator("#topic-list > li.topic", { hasText: "未記入" }).hover();
+  await page.locator("#topic-list > li.topic", { hasText: "未記入" }).locator(".delete").click();
+  await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  assert.match(await page.locator("#topic-delete-message").textContent(), /^トピック「未記入」を削除します。/);
+  await page.locator("#topic-delete-commit").click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("「未記入」を削除しました"));
+  const deletes = await page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_delete_topic").map(({ args }) => args.topicId));
+  assert.deepEqual(deletes, ["untitled"], "Escape and 取消 deleted nothing");
+});
+
+test("topic-list R-11 and R-12: after a reload the open topic's posts are drawn, and an empty index says トピックなし", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, {
+    accounts, topics: [], current: { topic_id: "open", created_at: iso(now) },
+    logs: { open: [{ message_id: "m-1", speaker: "Claude Lin", content: "再読み込みの前の発言", ts: iso(now), to: [] }] },
+  });
+  assert.deepEqual((await rows(page)).map(({ name }) => name), ["トピックなし"]);
+  assert.equal(await page.locator("#topic-new").isVisible(), true, "新規 is there with an empty index");
+  assert.match(await page.locator("#room").textContent(), /再読み込みの前の発言/);
+});
+
+test("topic-list R-12: a failed read of the index is said with its reason", { timeout: 60000, todo: "#713: refreshSeats redraws the failed list as empty" }, async (t) => {
+  const failed = await openApp(t, { accounts, topicsError: "索引が読めない", current: { topic_id: "open", created_at: iso(now) } });
+  assert.deepEqual((await rows(failed)).map(({ name }) => name), ["トピックを読めませんでした: 索引が読めない"]);
+});
+
+test("topic-list R-1 and R-10: picking a row puts its posts in the room, drawn as room lines, with the last one as the watermark and none drawn twice", { timeout: 60000 }, async (t) => {
+  const post = (n, speaker) => ({ message_id: `old-${n}`, speaker, content: `前の発言 ${n}`, ts: iso(lastYear), to: [] });
+  const page = await openApp(t, {
+    accounts, topics: index, current: { topic_id: "fresh", created_at: iso(now) },
+    logs: { old: [post(1, "Claude Lin"), post(2, "Claude Lay")] },
+  });
+  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).locator(".pick").click();
+  await page.waitForFunction(() => document.querySelectorAll("#room .message").length === 2);
+  const opened = await page.evaluate(() => ({
+    order: window.calls.filter(({ cmd }) => cmd === "room_select_topic" || cmd === "room_topic_log").map(({ cmd, args }) => `${cmd}:${args.topicId}`),
+    current: [...document.querySelectorAll("#topic-list > li.current .name")].map((el) => el.textContent),
+    lines: [...document.querySelectorAll("#room .message")].map((el) => ({
+      speaker: el.querySelector(".speaker")?.textContent,
+      mine: el.classList.contains("mine"),
+      colour: el.style.getPropertyValue("--speaker"),
+    })),
+  }));
+  assert.deepEqual(opened.order.slice(-2), ["room_select_topic:old", "room_topic_log:old"]);
+  assert.deepEqual(opened.current, ["去年の話"]);
+  assert.deepEqual(opened.lines.map(({ speaker, mine }) => ({ speaker, mine })), [
+    { speaker: "Claude Lin", mine: false },
+    { speaker: "Claude Lay", mine: false },
+  ]);
+  assert.ok(opened.lines.every(({ colour }) => colour && !colour.includes("mine-speaker")));
+
+  // The next send declares the last line drawn; a refusal handing back the
+  // whole window draws only what was not on the glass.
+  await page.evaluate(() => {
+    window.stub.post = { delivered: false, message_id: null, missed: [
+      { message_id: "old-1", speaker: "Claude Lin", content: "前の発言 1", ts: "2025-09-28T01:00:00Z", to: [], hue: null, account: null },
+      { message_id: "old-2", speaker: "Claude Lay", content: "前の発言 2", ts: "2025-09-28T01:00:00Z", to: [], hue: null, account: null },
+      { message_id: "new-3", speaker: "Claude Lin", content: "新しい発言", ts: "2025-09-28T01:01:00Z", to: [], hue: null, account: null },
+    ] };
+  });
+  await page.locator("#input").click();
+  await page.keyboard.type("送ります");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelectorAll("#room .message").length === 3);
+  const sent = await page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_post").map(({ args }) => args.lastSeen));
+  assert.deepEqual(sent, ["old-2"]);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => window.calls.filter(({ cmd }) => cmd === "room_post").length === 2);
+  const again = await page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_post").map(({ args }) => args.lastSeen));
+  assert.deepEqual(again, ["old-2", "new-3"]);
+  assert.equal(await page.locator("#room .message").count(), 3);
+});

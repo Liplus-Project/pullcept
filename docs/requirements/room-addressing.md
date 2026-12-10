@@ -37,13 +37,13 @@
 
 - **R-1** — `room-floor` の `addressees_are_trimmed_kept_once_and_never_blank`、`a_missed_post_carries_its_addressees_as_a_list`。`terminal-input` の `an_unaddressed_post_has_no_to_key`。
 - **R-2** — `room-floor` の `a_mention_of_someone_in_the_room_moves_from_the_text_to_the_addressees`、`the_longest_name_that_ends_at_a_boundary_is_taken`、`a_name_ends_at_whitespace_punctuation_or_the_end`、`the_match_ignores_case_and_hands_back_the_name_the_room_holds`、`an_at_naming_no_one_in_the_room_stays_as_written`、`several_mentions_are_kept_in_order_each_once`、`the_space_a_mention_leaves_is_closed_up`、`a_participants_post_is_addressed_by_its_mentions_after_the_to_it_gave`。
-- **R-3** — `room-floor` の `a_post_of_nothing_but_mentions_is_not_taken_and_is_left_as_it_was`。入力欄への戻しは未。
+- **R-3** — `room-floor` の `a_post_of_nothing_but_mentions_is_not_taken_and_is_left_as_it_was`。入力欄への戻しは `tests/composer-send.browser.test.mjs`「room-addressing R-3 and R-8: …」。
 - **R-4** — `room-floor` の `a_notice_passes_through_with_its_text_as_it_arrived_and_no_addressee`。
 - **R-5** — `room-floor` の `nickname_only_mentions_and_duplicate_fanout`、`terminal-input` の `full_name_is_metadata_and_nickname_is_address`、`sidecar/test/nickname-ui.test.mjs`「conversation headers show the posting nickname in history and new messages」「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」。
-- **R-6** — 床の拒否が宛先で絞られないことは `room-floor` の `an_addressee_does_not_narrow_the_refusal`。端末への配送が宛先で絞られないことは未。
-- **R-7** — 未。
-- **R-8** — 未。
-- **R-9** — 未。
+- **R-6** — 床の拒否が宛先で絞られないことは `room-floor` の `an_addressee_does_not_narrow_the_refusal`。端末への配送が宛先で絞られないことは未（配る先を選ぶ `terminal_input::targets` は宛先を受け取らないが、端末へ打つことを CI で観測できない）。
+- **R-7** — `tests/composer-send.browser.test.mjs`「room-addressing R-7: …」。IME 変換中のキーを取らないことは未（ヘッドレスの Edge で IME の変換を起こせない）。
+- **R-8** — `tests/composer-send.browser.test.mjs`「room-addressing R-3 and R-8: …」（宛先だけの拒否・床の拒否・コマンドの失敗）。
+- **R-9** — `tests/composer-send.browser.test.mjs`「room-addressing R-9: …」。
 
 ## 実現
 

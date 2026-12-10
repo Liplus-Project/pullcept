@@ -2504,3 +2504,66 @@ mod sibling_requirements_tests {
         }
     }
 }
+
+#[cfg(all(test, windows))]
+mod resume_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::{Scratch, TestApp};
+    use serde_json::json;
+
+    fn codex(home: &Path, cwd: &Path) -> Account {
+        let sealed = account_env::seal(home.to_str().unwrap()).unwrap();
+        serde_json::from_value(json!({
+            "id": "luna", "name": "Luna", "command": "codex", "args": [], "kind": "codex_cli",
+            "cwd": cwd, "env": [{"name": "CODEX_HOME", "sealed": sealed}],
+        }))
+        .unwrap()
+    }
+
+    /// topics R-3 (#673): a recorded session is resumed only when its
+    /// conversation file is where the CLI keeps it. A record whose file is
+    /// missing is taken off at the launch, which starts the usual way; a kind
+    /// that cannot say where its files are keeps the record and resumes.
+    #[test]
+    fn a_launch_resumes_only_a_conversation_that_is_there_and_drops_a_record_that_is_not() {
+        let scratch = Scratch::new();
+        let app = TestApp::new();
+        let app = app.handle();
+        let topic = app.state::<RoomState>().topic();
+        let home = scratch.path().join("codex-home");
+        let cwd = scratch.path();
+        let account = codex(&home, cwd);
+
+        // The file is there: the resume line, and the record stands.
+        let there = uuid::Uuid::new_v4().to_string();
+        let day = home.join("sessions").join("2026").join("12").join("10");
+        std::fs::create_dir_all(&day).unwrap();
+        std::fs::write(day.join(format!("rollout-2026-12-10T00-00-00-{there}.jsonl")), "{}\n").unwrap();
+        room_log::record_session(app, &topic, "luna", &there).unwrap();
+        let line = resolve_launch(app, &account, &topic, cwd, &LaunchPolicy::Ui).unwrap();
+        assert_eq!(line.resumed_from.as_deref(), Some(there.as_str()));
+        assert_eq!(line.dropped_resume, None);
+        assert_eq!(room_log::session_of(app, &topic.topic_id, "luna").as_deref(), Some(there.as_str()));
+
+        // The file is gone: a usual launch, and the record is taken off then.
+        let gone = uuid::Uuid::new_v4().to_string();
+        room_log::record_session(app, &topic, "luna", &gone).unwrap();
+        let line = resolve_launch(app, &account, &topic, cwd, &LaunchPolicy::Ui).unwrap();
+        assert_eq!(line.resumed_from, None);
+        assert_eq!(line.dropped_resume.as_deref(), Some(gone.as_str()));
+        assert_eq!(room_log::session_of(app, &topic.topic_id, "luna"), None);
+
+        // A generic CLI cannot say where its conversations are: kept, and resumed.
+        let generic: Account = serde_json::from_value(json!({
+            "id": "tool", "name": "Tool", "command": "tool", "args": [], "kind": "cli", "cwd": cwd,
+            "resume_command": "tool --resume {session_id}",
+        }))
+        .unwrap();
+        let kept = uuid::Uuid::new_v4().to_string();
+        room_log::record_session(app, &topic, "tool", &kept).unwrap();
+        let line = resolve_launch(app, &generic, &topic, cwd, &LaunchPolicy::Ui).unwrap();
+        assert_eq!(line.resumed_from.as_deref(), Some(kept.as_str()));
+        assert_eq!(line.dropped_resume, None);
+        assert_eq!(room_log::session_of(app, &topic.topic_id, "tool").as_deref(), Some(kept.as_str()));
+    }
+}

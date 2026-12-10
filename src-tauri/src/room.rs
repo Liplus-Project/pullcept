@@ -2884,3 +2884,219 @@ mod notice_requirements_tests {
         }
     }
 }
+
+#[cfg(all(test, windows))]
+mod floor_log_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::{wait_for, TestApp};
+    use tauri::Listener;
+
+    fn said(id: &str, speaker: &str, content: &str) -> Post {
+        Post {
+            message_id: id.into(), speaker: speaker.into(), full_name: None, hue: None,
+            account: None, from_app: false, content: content.into(), to: Vec::new(), ts: now_iso(),
+        }
+    }
+
+    /// The whole floor oldest first, as a refusal hands it to a sender that is
+    /// not seated and names an id the room does not know (room-floor R-4).
+    fn floor_order(app: &AppHandle, state: &RoomState, room_id: &str) -> Vec<String> {
+        let outcome = deliver(app, state, room_id, "reader", said("probe", "Reader", "?"), Some("unknown")).unwrap();
+        assert!(!outcome.delivered);
+        outcome.missed.into_iter().map(|missed| missed.message_id).collect()
+    }
+
+    fn logged_ids(app: &AppHandle, room_id: &str) -> Vec<String> {
+        room_log::topic_posts(app, room_id).unwrap().into_iter().map(|post| post.message_id).collect()
+    }
+
+    /// room-log R-4 and room-floor R-3 (#673): speakers sending at once are
+    /// ordered by the floor, and the log holds exactly what was admitted, in
+    /// the floor's order. A refused post is written nowhere.
+    #[test]
+    fn speakers_at_once_are_written_in_the_order_the_floor_gave_them() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        const SPEAKERS: usize = 4;
+        const EACH: usize = 5;
+        for n in 0..SPEAKERS {
+            assert!(state.seat(&topic, &format!("s{n}"), &format!("S{n}"), None, Some(&format!("a{n}"))));
+        }
+        let start = Arc::new(std::sync::Barrier::new(SPEAKERS));
+        let threads: Vec<_> = (0..SPEAKERS).map(|n| {
+            let (app, topic, start) = (app.clone(), topic.clone(), start.clone());
+            std::thread::spawn(move || {
+                let state = app.state::<RoomState>();
+                let (mut seen, mut admitted, mut refused) = (None::<String>, 0, 0);
+                start.wait();
+                while admitted < EACH {
+                    let id = format!("s{n}-{admitted}-{refused}");
+                    let outcome = deliver(&app, &state, &topic, &format!("s{n}"), said(&id, "x", "同時に"), seen.as_deref()).unwrap();
+                    if outcome.delivered {
+                        admitted += 1;
+                        seen = outcome.message_id;
+                    } else {
+                        refused += 1;
+                        // A refused post is in neither the floor nor the log.
+                        assert!(!logged_ids(&app, &topic).contains(&id));
+                        seen = outcome.missed.last().map(|missed| missed.message_id.clone());
+                    }
+                }
+            })
+        }).collect();
+        for thread in threads { thread.join().unwrap(); }
+
+        let logged = logged_ids(app, &topic);
+        assert_eq!(logged.len(), SPEAKERS * EACH);
+        assert_eq!(logged, floor_order(app, &state, &topic), "the file's order is the floor's order");
+    }
+
+    /// room-log R-5 (#673): a log that cannot be written loses the record,
+    /// not the post. The outcome is a delivery as any other, and the failure
+    /// reaches the screen's status line.
+    #[test]
+    fn a_post_the_log_cannot_take_is_still_delivered_and_the_failure_is_shown() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        // The topic's file is a directory, so no row can go into it.
+        let dir = room_log::room_dir(app).unwrap();
+        std::fs::create_dir_all(topic_index::topic_path(&dir, &topic)).unwrap();
+        let errors = Arc::new(Mutex::new(Vec::<String>::new()));
+        let heard = errors.clone();
+        app.listen("room-log-error", move |event| heard.lock().push(event.payload().to_string()));
+        let shown = Arc::new(Mutex::new(Vec::<String>::new()));
+        let screen = shown.clone();
+        app.listen("room-message", move |event| screen.lock().push(event.payload().to_string()));
+
+        assert!(state.seat(&topic, "lin-socket", "Lin", None, Some("lin")));
+        let outcome = deliver(app, &state, &topic, "lin-socket", said("m-1", "Lin", "届く"), None).unwrap();
+        assert!(outcome.delivered);
+        assert_eq!(outcome.message_id.as_deref(), Some("m-1"));
+        assert!(outcome.missed.is_empty());
+        // The room holds it: the next speaker is refused until they have seen it.
+        assert_eq!(floor_order(app, &state, &topic), ["m-1"]);
+        wait_for("the post on the screen", || (!shown.lock().is_empty()).then_some(()));
+        wait_for("the failure on the status line", || (!errors.lock().is_empty()).then_some(()));
+    }
+
+    /// room-delivery R-1 (#673): the screen's post, a session's post, a local
+    /// MCP server's notice and the app's own notice go through one delivery.
+    /// Each is put on the floor, written to the log, and sent to the screen,
+    /// in the order they were said.
+    #[test]
+    fn every_kind_of_speaker_goes_through_the_one_delivery() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        let shown = Arc::new(Mutex::new(Vec::<serde_json::Value>::new()));
+        let screen = shown.clone();
+        app.listen("room-message", move |event| {
+            screen.lock().push(serde_json::from_str(event.payload()).unwrap());
+        });
+        assert!(state.seat(&topic, "lin-socket", "Lin", None, Some("lin")));
+
+        let screen_post = room_post(app.clone(), app.state::<RoomState>(), topic.clone(), "Master".into(), "画面から".into(), None).unwrap();
+        assert!(screen_post.delivered);
+        let speaker = crate::config::McpSpeaker {
+            full_name: None, account_id: "mcp-github-webhook-mcp".into(), name: "github-webhook-mcp".into(), hue: None,
+        };
+        assert_eq!(post_notice(app, &state, &speaker, "通知"), 1);
+        assert!(post_app_notice(app, &state, &topic, "アプリから", None).is_some());
+        let last = logged_ids(app, &topic).last().cloned();
+        let session = deliver(app, &state, &topic, "lin-socket", said("m-lin", "Lin", "セッションから"), last.as_deref()).unwrap();
+        assert!(session.delivered);
+
+        let logged = room_log::topic_posts(app, &topic).unwrap();
+        let roles: Vec<_> = logged.iter().map(|post| post.role.clone().unwrap()).collect();
+        assert_eq!(roles[..3], ["admin", "mcp", "app"]);
+        assert_eq!(logged.len(), 4);
+        let ids: Vec<_> = logged.iter().map(|post| post.message_id.clone()).collect();
+        assert_eq!(ids, floor_order(app, &state, &topic));
+        let on_screen = wait_for("four lines on the screen", || {
+            let shown = shown.lock();
+            (shown.len() == 4).then(|| shown.iter().map(|one| one["message_id"].as_str().unwrap().to_string()).collect::<Vec<_>>())
+        });
+        assert_eq!(on_screen, ids);
+    }
+
+    /// topics R-1 (#673): an opened topic is not in the list, and has no
+    /// file, until something is said in it. A launch opens a new topic rather
+    /// than the last one.
+    #[test]
+    fn a_topic_is_written_down_by_its_first_post_and_a_launch_opens_a_new_one() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        assert!(room_log::room_topics(app.clone()).unwrap().is_empty());
+        let dir = room_log::room_dir(app).unwrap();
+        assert!(!topic_index::topic_path(&dir, &topic).exists());
+
+        assert!(room_post(app.clone(), app.state::<RoomState>(), topic.clone(), "Master".into(), "始めます".into(), None).unwrap().delivered);
+        let topics = room_log::room_topics(app.clone()).unwrap();
+        assert_eq!(topics.iter().map(|one| one.topic_id.clone()).collect::<Vec<_>>(), [topic.clone()]);
+        assert!(topic_index::topic_path(&dir, &topic).is_file());
+
+        // The room a launch starts with is a topic of its own.
+        assert_ne!(RoomState::new().topic().topic_id, topic);
+    }
+
+    /// topics R-2 (#673): every topic is a room of its own. Opening another
+    /// leaves the first one's floor and seats where they were, and one
+    /// account can sit in both.
+    #[test]
+    fn opening_another_topic_leaves_the_first_room_as_it_was() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let a = state.topic().topic_id;
+        assert!(state.seat(&a, "lin-a", "Lin", None, Some("lin")));
+        assert!(deliver(app, &state, &a, "lin-a", said("in-a", "Lin", "A で"), None).unwrap().delivered);
+
+        let b = TopicRef::new(now_iso());
+        state.enter_topic(b.clone());
+        let b = b.topic_id;
+        assert!(state.seat(&b, "lin-b", "Lin", None, Some("lin")));
+        assert!(deliver(app, &state, &b, "lin-b", said("in-b", "Lin", "B で"), None).unwrap().delivered);
+
+        assert_eq!(floor_order(app, &state, &a), ["in-a"]);
+        assert_eq!(floor_order(app, &state, &b), ["in-b"]);
+        // room-log R-1: each topic's file holds its own posts only.
+        assert_eq!(logged_ids(app, &a), ["in-a"]);
+        assert_eq!(logged_ids(app, &b), ["in-b"]);
+        for room in [&a, &b] {
+            assert!(state.participants(room).iter().any(|one| one.account.as_deref() == Some("lin")));
+        }
+        // Back in A, it is the room it was.
+        state.enter_topic(state.topic_of(&a).unwrap());
+        assert!(deliver(app, &state, &a, "lin-a", said("again", "Lin", "戻った"), Some("in-a")).unwrap().delivered);
+    }
+
+    /// topics R-10 (#673): a topic named by hand before anyone spoke keeps
+    /// that name when the first post arrives.
+    #[test]
+    fn a_name_given_by_hand_is_not_taken_by_the_first_post() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        room_log::room_rename_topic(app.clone(), app.state::<RoomState>(), topic.clone(), "手で付けた名前".into()).unwrap();
+        assert!(room_post(app.clone(), app.state::<RoomState>(), topic.clone(), "Master".into(), "最初の発言".into(), None).unwrap().delivered);
+        let topics = room_log::room_topics(app.clone()).unwrap();
+        assert_eq!(topics.len(), 1);
+        assert_eq!(topics[0].title, "手で付けた名前");
+
+        // A topic the first post named can still be renamed by hand.
+        let other = TopicRef::new(now_iso());
+        state.enter_topic(other.clone());
+        assert!(room_post(app.clone(), app.state::<RoomState>(), other.topic_id.clone(), "Master".into(), "題になる".into(), None).unwrap().delivered);
+        room_log::room_rename_topic(app.clone(), app.state::<RoomState>(), other.topic_id.clone(), "直した".into()).unwrap();
+        let topics = room_log::room_topics(app.clone()).unwrap();
+        assert_eq!(topics.iter().find(|one| one.topic_id == other.topic_id).unwrap().title, "直した");
+    }
+}

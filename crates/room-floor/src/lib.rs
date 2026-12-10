@@ -887,6 +887,42 @@ mod tests {
         // attached to a delivery.
         assert_eq!(floor.lock().unwrap().seq(), 2);
     }
+
+    /// room-floor R-6 (#673): the floor judges by position alone. What the
+    /// missed post says, or what the speaker is about to say, does not enter
+    /// it, and `last_seen` is taken at its word: a false one costs only the
+    /// speaker who declared it.
+    #[test]
+    fn what_is_said_does_not_decide_and_last_seen_is_taken_at_its_word() {
+        let mut floor = Floor::new();
+        floor.admit("master", 0, None, post("m-1", "Master", "天気の話"));
+        floor.admit("lay", 0, Some("m-1"), post("m-2", "Claude Lay", "まったく別の話題"));
+
+        // Whatever the unseen post and the new one say, the unseen one refuses.
+        for (said, saying) in [("m-1", "天気の話の続き"), ("m-1", "まったく別の話題"), ("m-1", "")] {
+            let missed = refusal(&floor.admit("lin", 0, Some(said), post("m-x", "Claude Lin", saying)))
+                .iter()
+                .map(|one| one.message_id.clone())
+                .collect::<Vec<_>>();
+            assert_eq!(missed, ["m-2"], "refused on position, whatever {saying:?} says");
+        }
+        assert_eq!(floor.seq(), 2);
+
+        // A speaker who claims the newest post is admitted: no proof is asked.
+        let admitted = floor.admit("lin", 0, Some("m-2"), post("m-3", "Claude Lin", "読みました"));
+        assert_eq!(admitted_seq(&admitted), 3);
+
+        // A speaker who names an id the room does not know is refused against
+        // the whole floor, and the floor is left as it was for everyone else.
+        let missed = refusal(&floor.admit("liar", 0, Some("forged"), post("m-4", "Someone", "偽り")))
+            .len();
+        assert_eq!(missed, 3);
+        assert_eq!(floor.seq(), 3);
+        assert_eq!(
+            admitted_seq(&floor.admit("master", 0, Some("m-3"), post("m-5", "Master", "続けて"))),
+            4
+        );
+    }
 }
 
 #[cfg(test)]

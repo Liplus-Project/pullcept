@@ -32,12 +32,9 @@
 ## 確認方法
 
 - **R-1** — `tests/room-accessibility.browser.test.mjs`「on a wide window the conversation and the composer share one centred column」「on a narrow window the column is the room」（自分の吹き出しが列の右端で終わること）。
-- **R-2** — 未。
-- **R-3** — 未。
-- **R-4** — 未。
-- **R-5** — 未。
-- **R-6** — 未。
-- **R-7** — 未。
+- **R-2**・**R-3** — `tests/own-posts.browser.test.mjs`「own-posts R-2 and R-3: …」（ライブ・読み戻し・拒否で戻った行を名前で寄せ、通知は畳みに入ること）。
+- **R-4**・**R-5** — `tests/own-posts.browser.test.mjs`「own-posts R-4 and R-5: …」（吹き出しの形、宛先は頭・時刻は足、連なりの時刻は最後だけ）。
+- **R-6**・**R-7** — `tests/own-posts.browser.test.mjs`「own-posts R-6 and R-7: …」（一つの値を指す色、保存の後の `join` で描いた行と次の行が新しい色になり席を宣言し直すこと）。保存から `join` が呼ばれることは `src/account-dialog.ts` の読みによる。
 
 ## 実現
 
