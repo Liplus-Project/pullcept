@@ -43,13 +43,13 @@
 - **R-1** — `topic-index` の `a_post_reads_back_as_it_was_appended`（`.sqlite` へ書き、JSONL を書かないこと）。二つのトピックで話す操作は未。
 - **R-2** — `topic-index` の `a_post_reads_back_as_it_was_appended`、`the_account_is_read_back_when_written_and_absent_when_not`、`the_app_s_own_post_is_read_back_as_the_app_s`。
 - **R-3** — `topic-index` の `a_single_addressee_written_before_the_list_reads_as_a_list_of_one`。
-- **R-4** — 未。
-- **R-5** — 未。
+- **R-4** — `src-tauri` の `room::floor_log_requirements_tests::speakers_at_once_are_written_in_the_order_the_floor_gave_them`（同時に送った発言のファイルの順が床の順と一致し、拒まれた発言は書かれないこと）。索引の書き込みがロックの外であることは未（観測できる差が無く、コードの読みでしか確かめられない）。
+- **R-5** — `src-tauri` の `room::floor_log_requirements_tests::a_post_the_log_cannot_take_is_still_delivered_and_the_failure_is_shown`（トピックのファイルに書けない状態で配達され、状況行へのイベントが出ること）。
 - **R-6** — `topic-index` の `adopts_a_topic_file_the_index_does_not_name`、`attachments_are_not_adopted_as_topics`、`deleting_a_topic_takes_its_mailboxes_and_only_its_own`（印のフォルダを拾わないこと）。
 - **R-7** — `topic-index` の `a_torn_line_is_skipped_and_counted_rather_than_failing_the_read`。
-- **R-8** — 未。
-- **R-9** — 未。
-- **R-10** — 未。
+- **R-8** — `topic-index` の `a_long_topic_keeps_every_post_in_one_file`（床の保持窓より多い発言が一つのファイルにすべて残ること）。
+- **R-9** — 未（画面が読むトピックを名指すことは `room_topic_log` の引数の形であり、テストで確かめる振る舞いが無い）。
+- **R-10** — `src-tauri` の `room_log::requirements_tests::the_log_from_before_topics_becomes_one_topic_with_every_line`。写しへの退避（移せないとき）は未（同じボリュームの中では起こせない）。
 - **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実機の `logs/main/` での取り込みは未。
 - **R-12** — `topic-index` の `deleting_takes_the_sqlite_file_and_every_old_jsonl`。
 

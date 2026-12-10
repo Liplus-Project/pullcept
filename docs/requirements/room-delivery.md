@@ -41,7 +41,7 @@
 
 CI テストは `crates/*` を `cargo test`、`sidecar/test/` を `node --test` で実行する（`.github/workflows/ci.yml`）。
 
-- **R-1** — 未（配送処理 `deliver()` は `src-tauri` にあり、CI はコンパイルの確認だけを行う）。
+- **R-1** — `src-tauri` の `room::floor_log_requirements_tests::every_kind_of_speaker_goes_through_the_one_delivery`（四種の発言が同じ床・ログ・画面へのイベントに同じ順で載ること）。端末への入力が同じであることは未（CI に走るセッションの端末が無い）。
 - **R-2** — `terminal-input` の `the_screen_has_no_terminal_and_every_session_gets_its_post`、`a_session_is_never_typed_its_own_post`、`a_notice_reaches_every_session`、`a_seat_with_no_running_terminal_is_not_a_target`、`one_terminal_is_typed_into_once`。端末へ実際に打たれることは未。
 - **R-3** — `terminal-input` の `the_label_reads_role_from_message_id_at_to_in_that_order`、`several_addressees_are_one_list_in_the_order_they_were_named`、`an_unaddressed_post_has_no_to_key`、`recipient_identity_is_only_added_to_addressed_terminal_posts`、`at_is_the_local_minute_with_its_offset`、`seconds_are_dropped_not_rounded`、`a_post_whose_time_could_not_be_read_has_no_at_key`、`a_name_cannot_write_a_key_of_its_own`、`an_addressee_cannot_close_the_list_and_write_a_key_of_its_own`、`full_name_is_metadata_and_nickname_is_address`。札の綴りとサイドカーの作法の一致は `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。
 - **R-4** — `terminal-input` の `admin_comes_from_the_screen_alone`、`a_session_carries_the_kind_it_was_launched_as`、`a_notice_is_said_as_an_mcp_account`、`the_app_speaks_as_app_and_the_socket_cannot`。

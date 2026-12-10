@@ -38,14 +38,14 @@
 
 - **R-1** — `room-floor` の `an_empty_floor_admits_the_first_speaker`、`a_speaker_who_has_seen_the_floor_is_admitted`、`an_unseen_post_refuses_the_speaker_and_is_handed_back`、`a_speakers_own_posts_are_not_held_against_them`。
 - **R-2** — `room-floor` の `the_refusal_carries_every_missed_post_oldest_first`、`the_refusal_hands_a_post_back_in_the_colour_it_was_said_in`、`the_refusal_hands_a_post_back_with_the_account_it_was_said_as`、`the_refusal_hands_a_post_back_as_the_app_s_own_when_it_was`、`a_refused_post_carries_from_app_on_the_wire_only_when_it_is_true`、`refused_post_keeps_original_name_snapshot`、`an_addressee_does_not_narrow_the_refusal`。
-- **R-3** — `room-floor` の `two_speakers_at_once_get_an_order`。ログへの追記がロックの中であることは未。
+- **R-3** — `room-floor` の `two_speakers_at_once_get_an_order`。ログの順が床の順と一致することは `src-tauri` の `room::floor_log_requirements_tests::speakers_at_once_are_written_in_the_order_the_floor_gave_them`。
 - **R-4** — `room-floor` の `an_unresolvable_watermark_is_read_as_having_seen_nothing`、`a_watermark_dropped_from_the_window_falls_back_to_the_whole_floor`。
 - **R-5** — `room-floor` の `a_participant_is_not_shown_what_predates_their_seat`、`what_arrives_after_a_seat_is_taken_still_refuses`、`live_edit_clear_and_reconnect_keep_account_and_floor_position`。
-- **R-6** — 未（判定しないことの確認）。
+- **R-6** — `room-floor` の `what_is_said_does_not_decide_and_last_seen_is_taken_at_its_word`。
 - **R-7** — 未。運用では webview の再読み込み後に送信して観測できる。
 - **R-8** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（配達・拒否・答えない部屋・別の発言への答え）。
 - **R-9** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（下書きの説明文）。下書きの保持と送り直しの動作は未。
-- **R-10** — 未。
+- **R-10** — `src-tauri` の `room::notice_requirements_tests::a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused`（MCP の通知）、`src-tauri` の `room::floor_log_requirements_tests::every_kind_of_speaker_goes_through_the_one_delivery`（アプリの知らせが先の発言の後でも受理されること）。
 
 ## 実現
 

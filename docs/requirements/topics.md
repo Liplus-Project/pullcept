@@ -40,8 +40,8 @@
 
 ## 確認方法
 
-- **R-1** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`（題の作り方）。遅延生成は未。
-- **R-2** — 未。
+- **R-1** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`（題の作り方）。最初の発言までファイルも行も無いこと、起動が新しいトピックを開くことは `src-tauri` の `room::floor_log_requirements_tests::a_topic_is_written_down_by_its_first_post_and_a_launch_opens_a_new_one`。席の起動で索引ができることは未（CI で CLI の席を起動しない）。
+- **R-2** — `src-tauri` の `room::floor_log_requirements_tests::opening_another_topic_leaves_the_first_room_as_it_was`。起動先が押した時点のトピックであることと、削除で部屋を捨てることは未（画面と席の起動を通す操作で、CI では走らない）。
 - **R-3** — `mcp-config` の `the_transcript_of_a_session_sits_under_the_slug_of_its_directory`、`a_directory_too_long_to_spell_out_names_no_transcript`、`the_transcript_a_kind_names_is_the_layout_of_the_cli_it_names`、`the_resume_line_of_a_kind_names_where_the_id_goes`、`explicit_native_resume_and_missing_transcript`。起動時に記録を外す動作は未。
 - **R-4** — `mcp-config` の `the_claude_code_kind_hands_over_the_session_id_itself`、`a_session_id_is_substituted_wherever_the_account_wrote_it`、`options_with_no_placeholder_declare_no_session_id`、`options_naming_the_placeholder_declare_a_session_id`。
 - **R-5** — `topic-index` の `forgetting_a_session_leaves_the_topic_and_the_other_accounts`、`forgetting_takes_only_the_id_it_was_told_about`。終了の観測から外すまでは未。
@@ -49,7 +49,7 @@
 - **R-7** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（読み出しの往復と `request_id` による対応）。件数の既定と上限は `src-tauri` の `room::requirements_tests::a_pull_pages_fifty_by_default_and_two_hundred_at_most`。
 - **R-8** — `sidecar/test/round-trip.test.mjs`「a session seated in a topic that already holds posts is told so」、`mcp-config` の `the_unseen_history_flag_is_written_only_for_a_seat_that_has_one`、`topic-index` の `a_topic_with_posts_is_told_from_one_without_them`。
 - **R-9** — `topic-index` の `deleting_takes_the_file_and_the_entry_together`、`removing_only_the_entry_lets_the_next_read_resurrect_the_topic`、`deleting_one_topic_leaves_the_others_where_they_were`、`deleting_an_entry_whose_file_is_missing_is_not_a_failure`、`deleting_a_topic_takes_its_attachments_and_only_its_own`、`deleting_a_topic_takes_its_mailboxes_and_only_its_own`、`topic_delete_takes_only_its_work_journal`、`deleting_takes_the_sqlite_file_and_every_old_jsonl`。確認ダイアログと席の停止は未。
-- **R-10** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`。手で付けた名前を守ることは未。
+- **R-10** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`、`src-tauri` の `room::floor_log_requirements_tests::a_name_given_by_hand_is_not_taken_by_the_first_post`。
 
 ## 実現
 
