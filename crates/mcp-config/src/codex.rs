@@ -464,6 +464,23 @@ pub fn register_hook(dir: &Path, node: &Path, script: &Path) -> Result<(), Strin
     std::fs::write(path, serde_json::to_string_pretty(&root).unwrap()).map_err(|e| e.to_string())
 }
 
+/// The Codex CLI seat's session-id hook, or nothing when its Node.js cannot be
+/// written onto the hook's line (#701).
+///
+/// `Ok(false)` when `node` is not a `line_word` — a path holding a space or a
+/// name outside ASCII on a volume that keeps no 8.3 name for it — and nothing is
+/// written. The seat launches without the hook, as the status line does without
+/// its command (`session::status_command_beside`): the first conversation id is
+/// then not delivered, and the caller says so. No quoting is tried instead, for
+/// the reason `register_hook` gives. Every other refusal `register_hook` makes
+/// still stops the launch.
+pub fn register_session_hook(dir: &Path, node: &Path, script: &Path) -> Result<bool, String> {
+    if line_word(node).is_none() {
+        return Ok(false);
+    }
+    register_hook(dir, node, script).map(|()| true)
+}
+
 /// A `SessionStart` handler `register_hook` wrote: one command hook that runs
 /// the sidecar's `codex-session.mjs`, whatever Node.js or folder it names.
 fn is_session_hook(handler: &Value) -> bool {
@@ -1326,6 +1343,25 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         // Unquoted, the program path cannot hold a space: no quoting is read
         // alike by every shell a hook may go through.
         assert!(register_hook(&dir, Path::new(r"C:\Program Files\pullcept\node.exe"), &script).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_session_hook_whose_node_has_no_line_word_is_skipped_and_writes_nothing() {
+        let dir = scratch();
+        let script = dir.join("codex-session.mjs");
+        // No 8.3 name to fall back on (#701): the seat launches without the
+        // hook rather than being refused.
+        for node in [r"C:\Program Files\pullcept\node.exe", r"C:\ユーザー\pullcept\node.exe"] {
+            assert_eq!(register_session_hook(&dir, Path::new(node), &script), Ok(false), "{node}");
+            assert!(!dir.join(".codex/hooks.json").exists(), "{node}");
+        }
+        assert_eq!(register_session_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), &script), Ok(true));
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap()).unwrap();
+        let command = doc["hooks"]["SessionStart"][0]["hooks"][0]["command"].as_str().unwrap();
+        assert!(command.starts_with("C:/PROGRA~1/pullcept/node.exe \""), "{command}");
+        // Refusals other than the Node.js word still stop the launch.
+        assert!(register_session_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), Path::new("a&b/codex-session.mjs")).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

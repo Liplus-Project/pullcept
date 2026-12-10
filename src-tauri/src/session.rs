@@ -2049,22 +2049,35 @@ fn launch(
             false,
         )?;
         // The hook's command goes through a shell: its Node.js as a line word.
+        // With no line word for it (a space or a name outside ASCII, and no 8.3
+        // name on the volume) the seat still launches, without the hook (#701),
+        // the way `status_command_beside` leaves the status line off.
         let hook_node = line_path(&sidecar.node).unwrap_or_else(|| sidecar.node.clone());
-        mcp_config::codex::register_hook(
+        let hooked = mcp_config::codex::register_session_hook(
             &hook_dir,
             &hook_node,
             &sidecar.beside("codex-session.mjs"),
         )?;
         let path = hook_dir.join(".codex/hooks.json");
-        codex_hook_dir(
-            &app,
-            &account.command,
-            &account.args,
-            cwd,
-            account_env,
-            &sidecar,
-            true,
-        )?;
+        if hooked {
+            codex_hook_dir(
+                &app,
+                &account.command,
+                &account.args,
+                cwd,
+                account_env,
+                &sidecar,
+                true,
+            )?;
+        } else {
+            room_log::report(
+                &app,
+                format!(
+                    "Codex の会話 id を知らせる hook を登録できませんでした。Node.js のパス（{}）に空白か ASCII 外の文字があり、8.3 形式の短い名前もありません。席は起動しますが、この席の会話 id は記録されず、続きから再開できません。",
+                    mcp_config::plain_path(&sidecar.node).display()
+                ),
+            );
+        }
         path
     } else {
         register_sidecar(cwd, &registration)?
