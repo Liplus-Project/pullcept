@@ -650,6 +650,13 @@ impl RoomState {
         }
     }
 
+    /// [`Self::seat`], for tests outside this module that need an AI seat in a
+    /// room without a sidecar connecting.
+    #[cfg(test)]
+    pub(crate) fn seat_for_test(&self, room_id: &str, origin: &str, name: &str, account: &str) -> bool {
+        self.seat(room_id, origin, name, None, Some(account))
+    }
+
     /// Update every live connection by account id without resetting its floor.
     pub(crate) fn refresh_accounts(&self, app: &AppHandle, accounts: &[config::Account]) {
         let (ids, identities) = self.update_accounts(accounts);
@@ -2815,5 +2822,65 @@ mod log_requirements_tests {
         let read = room_log::topic_posts(app, &old).unwrap();
         assert_eq!(read.len(), 1);
         assert_eq!(read[0].role, None);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod notice_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    /// webhook-notification R-2 and R-3: a notice goes into every room an AI
+    /// seat is in, once per room under a message id of its own, and into no
+    /// other; it is said as the server's `mcp` account, addressed to no one,
+    /// and the floor does not refuse it however much was said before it.
+    #[test]
+    fn a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let a = state.topic().topic_id;
+        let b = TopicRef::new(now_iso());
+        let c = TopicRef::new(now_iso());
+        state.enter_topic(b.clone());
+        state.enter_topic(c.clone());
+        let b = b.topic_id;
+        let c = c.topic_id;
+        assert!(state.seat(&a, "lin-socket", "Lin", None, Some("lin")));
+        assert!(state.seat(&b, "lay-socket", "Lay", None, Some("lay")));
+        // Room C holds the screen's person only.
+        state.declare_local("Master", None, None);
+        // Something was said in A that no notice was composed against.
+        let said = deliver(app, &state, &a, "lin-socket", Post {
+            message_id: "before".into(), speaker: "Lin".into(), full_name: None, hue: None,
+            account: None, from_app: false, content: "先に".into(), to: Vec::new(), ts: now_iso(),
+        }, None).unwrap();
+        assert!(said.delivered);
+
+        let speaker = crate::config::McpSpeaker {
+            full_name: None, account_id: "mcp-github-webhook-mcp".into(),
+            name: "github-webhook-mcp".into(), hue: None,
+        };
+        assert_eq!(post_notice(app, &state, &speaker, "push @Lin"), 2);
+
+        let notice = |room: &str| {
+            let posts = room_log::topic_posts(app, room).unwrap();
+            posts.into_iter().filter(|p| p.message_id != "before").collect::<Vec<_>>()
+        };
+        let (in_a, in_b) = (notice(&a), notice(&b));
+        assert_eq!((in_a.len(), in_b.len()), (1, 1));
+        assert!(room_log::topic_posts(app, &c).unwrap().is_empty());
+        assert_ne!(in_a[0].message_id, in_b[0].message_id);
+        for post in [&in_a[0], &in_b[0]] {
+            assert_eq!(post.role.as_deref(), Some("mcp"));
+            assert_eq!(post.account.as_deref(), Some("mcp-github-webhook-mcp"));
+            assert_eq!(post.speaker, "github-webhook-mcp");
+            assert!(post.to.is_empty(), "a notice is addressed to no one");
+            assert_eq!(post.content, "push @Lin", "a notice passes as it arrived");
+        }
+        // The server takes no seat.
+        for room in [&a, &b, &c] {
+            assert!(state.participants(room).iter().all(|p| p.name != "github-webhook-mcp"));
+        }
     }
 }

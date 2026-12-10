@@ -43,15 +43,15 @@ GitHub の webhook イベントをアプリ本体が受け、AI の席が居る�
 CI テストは `crates/webhook-bridge` を `cargo test`、`sidecar/test/webhook-bridge.test.mjs` を `node --test`（Node 24 の別ジョブでも）で実行する。
 
 - **R-1** — `webhook-bridge` の `initialize_is_the_request_its_answer_is_matched_against`、`a_published_bridge_push_is_an_event`、`a_push_carrying_only_event_id_is_still_an_event`、`a_push_without_an_id_or_content_is_not_an_event`。`sidecar/test/webhook-bridge.test.mjs`「the bridge declares claude/channel to a client that is not a CLI」「an event on the socket comes out as a channel push carrying its id」。
-- **R-2** — `webhook-bridge` の `a_room_with_only_the_screen_in_it_holds_no_session`、`a_room_with_a_session_seated_holds_one`。部屋ごとの投稿は未。
-- **R-3** — `terminal-input` の `a_notice_is_said_as_an_mcp_account`、`a_notice_reaches_every_session`。`room-floor` の `a_notice_passes_through_with_its_text_as_it_arrived_and_no_addressee`。床で拒否されないことは未。
-- **R-4** — 未（`mark_processed` を呼ばないことの確認）。
+- **R-2** — `webhook-bridge` の `a_room_with_only_the_screen_in_it_holds_no_session`、`a_room_with_a_session_seated_holds_one`。部屋ごとの投稿は `src-tauri` の `room::notice_requirements_tests::a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused`。
+- **R-3** — `terminal-input` の `a_notice_is_said_as_an_mcp_account`、`a_notice_reaches_every_session`。`room-floor` の `a_notice_passes_through_with_its_text_as_it_arrived_and_no_addressee`。床で拒否されないこと・`mcp` の役・席を取らないことは `src-tauri` の `room::notice_requirements_tests::a_notice_is_one_post_in_each_room_with_a_seat_and_is_never_refused`。
+- **R-4** — `sidecar/test/room-requirements.test.mjs`「webhook-notification R-4: no app source marks an event processed」（アプリのソースが `mark_processed` を呼ばず、ブリッジへ呼ぶ道具が `get_event` だけであること）。
 - **R-5** — `webhook-bridge` の `the_mark_line_goes_just_before_the_url`、`without_a_url_the_mark_line_goes_at_the_end`、`every_notice_carries_the_mark_line_once_with_its_own_id`、`a_signed_notice_still_opens_with_the_signature`。
 - **R-6** — `webhook-bridge` の `the_signature_is_the_last_line_with_anything_on_it`、`anything_but_the_one_form_on_the_last_line_is_unsigned`、`only_a_freshly_written_body_is_read`、`the_signer_is_read_from_where_each_kind_keeps_its_body`、`no_signer_is_read_where_none_can_be`、`a_signed_notice_opens_with_the_name`、`get_event_is_a_tool_call_on_one_line`、`a_signed_body_marks_its_notice`。
 - **R-7** — `webhook-bridge` の `a_failed_slow_or_unsigned_read_posts_the_notice_as_it_was`、`what_is_held_when_the_bridge_ends_goes_out_unsigned`、`a_notice_with_no_body_to_read_goes_out_at_once`。
 - **R-8** — `webhook-bridge` の `notices_go_out_in_the_order_they_were_pushed`、`an_answer_to_no_request_changes_nothing`。
-- **R-9** — `sidecar/test/webhook-bridge.test.mjs`「the receiver ends when its stdin does, with its socket open」。自動で起動し直さないことは未。
-- **R-10** — 未。
+- **R-9** — `sidecar/test/webhook-bridge.test.mjs`「the receiver ends when its stdin does, with its socket open」。自動で起動し直さないことは `src-tauri` の `app_mcp::requirements_tests::listed_servers_start_without_a_shell_and_an_ended_one_stays_ended`。
+- **R-10** — `tests/room-notices.browser.test.mjs`「webhook-notification R-10: notices fold per run of one server, headed by the account as it is now」。
 
 ## 実現
 

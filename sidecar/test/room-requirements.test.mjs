@@ -218,3 +218,34 @@ test("session-control R-7: a request the room does not answer within 15 seconds 
   );
   assert.doesNotMatch(text, /stopped|failed|cancel/i, "unconfirmed is not a claim that the run stopped");
 });
+
+test("webhook-notification R-4: no app source marks an event processed", async () => {
+  // The app reads the bridge (`get_event`, the observer's `get_pending_status`)
+  // and never calls `mark_processed`: the seat that handled an event marks it.
+  // Comments may name the tool; code may not.
+  const { readdirSync, statSync } = await import("node:fs");
+  const roots = ["src-tauri/src", "crates", "sidecar/src", "src"];
+  const files = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      if (name === "target" || name === "node_modules") continue;
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(rs|ts|mjs|js)$/.test(name)) files.push(path);
+    }
+  };
+  for (const root of roots) walk(join(REPO, root));
+  assert.ok(files.some((f) => f.endsWith(join("webhook-bridge", "src", "lib.rs"))), "the bridge client is among the sources read");
+  const offending = [];
+  for (const file of files) {
+    readFileSync(file, "utf8").split(/\r?\n/).forEach((line, n) => {
+      const code = line.trim();
+      if (/^(\/\/|\*|\/\*)/.test(code)) return;
+      if (code.includes("mark_processed")) offending.push(`${file}:${n + 1}: ${code}`);
+    });
+  }
+  assert.deepEqual(offending, []);
+  const bridge = readFileSync(join(REPO, "crates", "webhook-bridge", "src", "lib.rs"), "utf8");
+  const called = [...bridge.matchAll(/"method": "tools\/call",\s*"params": \{ "name": "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(called)], ["get_event"], "the one tool the app calls on the bridge's events");
+});
