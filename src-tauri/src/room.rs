@@ -2707,3 +2707,59 @@ pub fn room_post(
         last_seen.as_deref(),
     )
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+
+    fn posts(count: usize) -> Vec<room_log::LoggedPost> {
+        (0..count)
+            .map(|n| room_log::LoggedPost {
+                role: None,
+                message_id: format!("m-{n}"),
+                speaker: "Master".into(),
+                full_name: None,
+                account: None,
+                from_app: false,
+                content: format!("post {n}"),
+                to: Vec::new(),
+                ts: format!("{n}"),
+            })
+            .collect()
+    }
+
+    fn ids(answer: &serde_json::Value) -> Vec<String> {
+        answer["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|post| post["message_id"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    /// topics R-7: a pull answers oldest first, 50 posts when no number is
+    /// named, never more than 200, and `before` reads the page in front of it.
+    #[test]
+    fn a_pull_pages_fifty_by_default_and_two_hundred_at_most() {
+        let all = posts(300);
+        let default = history_answer("r", all.clone(), None, None);
+        assert_eq!(default["type"], "history_result");
+        assert_eq!(default["request_id"], "r");
+        assert_eq!(ids(&default), (250..300).map(|n| format!("m-{n}")).collect::<Vec<_>>());
+        assert_eq!(default["has_more"], true);
+
+        let capped = history_answer("r", all.clone(), None, Some(1000));
+        assert_eq!(ids(&capped).len(), 200);
+        assert_eq!(ids(&capped)[0], "m-100");
+
+        let before = history_answer("r", all.clone(), Some("m-30"), Some(10));
+        assert_eq!(ids(&before), (20..30).map(|n| format!("m-{n}")).collect::<Vec<_>>());
+        let start = history_answer("r", all.clone(), Some("m-5"), None);
+        assert_eq!(ids(&start).len(), 5);
+        assert_eq!(start["has_more"], false);
+
+        let empty = history_answer("r", Vec::new(), None, None);
+        assert!(ids(&empty).is_empty());
+        assert_eq!(empty["has_more"], false);
+    }
+}

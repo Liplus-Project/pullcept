@@ -2995,6 +2995,61 @@ mod tests {
     }
 
     #[test]
+    fn the_approval_rides_the_line_and_no_settings_file_is_written() {
+        // room-registration R-7: the approval is an inline value for this one
+        // launch, and the working directory's `settings.local.json` is not
+        // written — neither by the registration nor by composing the line.
+        let scratch = Scratch::new();
+        let sidecar = dev_sidecar();
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        for cli in [None, Some(Cli::ClaudeCode)] {
+            let line = launch_args(&[], cli, &own(), None, &[], None);
+            let at = line
+                .iter()
+                .position(|arg| arg == SETTINGS_FLAG)
+                .expect("the line carries settings");
+            // The value is the settings themselves, not a path to a file.
+            let settled: Value = serde_json::from_str(&line[at + 1]).expect("inline JSON");
+            assert_eq!(settled["enabledMcpjsonServers"], json!([own()]));
+        }
+        assert!(!scratch.path().join(".claude").exists());
+        let entries: Vec<_> = std::fs::read_dir(scratch.path())
+            .expect("dir")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
+        assert_eq!(entries, vec![std::ffi::OsString::from(".mcp.json")]);
+    }
+
+    #[test]
+    fn a_rejection_the_person_wrote_is_left_in_their_file() {
+        // room-registration R-8: a name the person refused sits in
+        // `disabledMcpjsonServers` of `settings.local.json`. Registering and
+        // composing the line leave that file as it was; that the CLI then lets
+        // the refusal win over the inline approval is the CLI's behavior.
+        let scratch = Scratch::new();
+        let claude = scratch.path().join(".claude");
+        std::fs::create_dir_all(&claude).expect("dir");
+        let local = claude.join("settings.local.json");
+        let written = format!(
+            "{{\n  \"disabledMcpjsonServers\": [\"{}\"],\n  \"x\": 1\n}}\n",
+            own()
+        );
+        std::fs::write(&local, &written).expect("write");
+        let sidecar = dev_sidecar();
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let disabled = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own())
+            .expect("siblings");
+        let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &disabled, None);
+        assert!(line.iter().any(|arg| arg == SETTINGS_FLAG));
+        assert_eq!(std::fs::read_to_string(&local).expect("read"), written);
+        let names: Vec<_> = std::fs::read_dir(&claude)
+            .expect("dir")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("settings.local.json")]);
+    }
+
+    #[test]
     fn a_session_id_is_substituted_wherever_the_account_wrote_it() {
         let args = split_launch_options("--resume {session_id} --verbose");
         let filled = substitute_session_id(&args, "0f5a-uuid");

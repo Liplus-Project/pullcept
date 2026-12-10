@@ -38,7 +38,8 @@
 - **R-4** — `mcp-config` の `leaves_everything_else_in_the_config_alone`、`refuses_to_overwrite_a_config_it_cannot_parse`。
 - **R-5** — `mcp-config` の `entries_from_a_previous_run_go_and_foreign_ones_stay`。
 - **R-6** — `mcp-config` の `the_launch_approves_its_own_room_server`、`the_launch_approves_the_server_the_config_registers`。
-- **R-7**・**R-8** — 未。
+- **R-7** — `mcp-config` の `the_approval_rides_the_line_and_no_settings_file_is_written`。
+- **R-8** — `mcp-config` の `a_rejection_the_person_wrote_is_left_in_their_file`（アプリがファイルを書き換えないこと）。拒否が承認に勝つことは CLI の挙動であり CI では見ない。
 - **R-9** — `mcp-config` の `a_line_with_its_own_settings_and_nothing_else_to_declare_is_left_alone`。
 
 ## 実現
