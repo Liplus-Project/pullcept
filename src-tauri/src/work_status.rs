@@ -157,3 +157,49 @@ pub fn update_topic_work(
         answer.as_deref(),
     )
 }
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    fn put(id: &str) -> Request {
+        serde_json::from_value(json!({
+            "operation_id": format!("op-{id}"), "id": id, "action": "put",
+            "expected_revision": 0, "kind": "work", "text": "書いている",
+        }))
+        .unwrap()
+    }
+
+    fn seat() -> Actor<'static> {
+        Actor { account: "seat", name: "Seat", human: false }
+    }
+
+    /// work-status R-1: a topic with a journal is entered in the index before
+    /// the journal is written, so it opens after a restart with no post in it;
+    /// and a journal whose syntax or state is broken is an error, never
+    /// overwritten with an empty one.
+    #[test]
+    fn a_journal_realizes_its_topic_and_a_broken_one_is_never_overwritten() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let topic = app.state::<crate::room::RoomState>().topic().topic_id;
+        assert!(!crate::room_log::topic_exists(app, &topic));
+        apply(app, &topic, put("w1"), seat(), None).unwrap();
+        assert!(crate::room_log::topic_exists(app, &topic), "the topic is in the index");
+        assert!(!crate::room_log::topic_has_posts(app, &topic));
+        assert_eq!(snapshot(app, &topic, None).unwrap()["active"].as_array().unwrap().len(), 1);
+
+        let dir = crate::room_log::room_dir(app).unwrap();
+        let journal = topic_index::work_status::path(&dir, &topic).unwrap();
+        for broken in [
+            "{ not json".to_string(),
+            std::fs::read_to_string(&journal).unwrap().replace("\"active\"", "\"lost\""),
+        ] {
+            std::fs::write(&journal, &broken).unwrap();
+            assert!(apply(app, &topic, put("w2"), seat(), None).is_err());
+            assert!(snapshot(app, &topic, None).is_err());
+            assert_eq!(std::fs::read_to_string(&journal).unwrap(), broken);
+        }
+    }
+}

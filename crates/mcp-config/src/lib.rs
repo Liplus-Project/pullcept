@@ -2574,6 +2574,28 @@ mod tests {
     }
 
     #[test]
+    fn a_live_sibling_is_still_named_though_its_sidecar_would_refuse_the_launch() {
+        // sibling-registrations R-10: the sidecar's own check of who launched
+        // it (R-7) does not replace the naming. A sibling registered in this
+        // run, at this room's address, is still named on both kinds that read
+        // `.mcp.json`, so the CLI does not start its sidecar at all.
+        let scratch = Scratch::new();
+        let sidecar = dev_sidecar();
+        let lay = RoomRegistration { account_id: LAY, agent_name: "Lay", ..registration(&sidecar) };
+        register_sidecar(scratch.path(), &lay).expect("register Lay");
+        register_sidecar(scratch.path(), &registration(&sidecar)).expect("register Lin");
+        let siblings = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own())
+            .expect("siblings");
+        assert_eq!(siblings, vec![server_name_for(LAY, ROOM)]);
+        for cli in [None, Some(Cli::ClaudeCode)] {
+            let line = launch_args(&[], cli, &own(), None, &siblings, None);
+            let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+            let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
+            assert_eq!(settled["disabledMcpjsonServers"], json!(siblings), "{cli:?}");
+        }
+    }
+
+    #[test]
     fn a_reset_time_is_read_as_unix_seconds() {
         // The status line's own example (Claude Code docs, `statusline`, 2026-10-07).
         let line = json!({

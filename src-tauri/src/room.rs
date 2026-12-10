@@ -2763,3 +2763,57 @@ mod requirements_tests {
         assert_eq!(empty["has_more"], false);
     }
 }
+
+#[cfg(all(test, windows))]
+mod log_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    /// work-status R-5 (room-log R-2): a new line keeps the role it was
+    /// delivered under, the value the label is written with; an old line
+    /// without one stays unknown.
+    #[test]
+    fn a_logged_post_keeps_its_delivery_role_and_an_old_line_stays_unknown() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let topic = state.topic().topic_id;
+        let outcome = room_post(
+            app.clone(), app.state::<RoomState>(), topic.clone(), "Master".into(),
+            "決めました".into(), None,
+        )
+        .unwrap();
+        assert!(outcome.delivered);
+        let logged = room_log::topic_posts(app, &topic).unwrap();
+        assert_eq!(logged.len(), 1);
+        let role = role_of(app, &state, &state.local_origin, None);
+        assert_eq!(role, "admin");
+        assert_eq!(logged[0].role.as_deref(), Some(role.as_str()));
+        let post = Post {
+            message_id: logged[0].message_id.clone(),
+            speaker: logged[0].speaker.clone(),
+            full_name: None,
+            hue: None,
+            account: None,
+            from_app: false,
+            content: logged[0].content.clone(),
+            to: Vec::new(),
+            ts: logged[0].ts.clone(),
+        };
+        let label = terminal_text(&post, logged[0].role.as_deref().unwrap());
+        assert!(label.lines().next().unwrap().contains(r#""role":"admin""#), "{label}");
+
+        // A line written before the role was kept, carried in from the old log.
+        let old = uuid::Uuid::new_v4().to_string();
+        let dir = room_log::room_dir(app).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            topic_index::legacy_topic_path(&dir, &old),
+            "{\"message_id\":\"m\",\"speaker\":\"Lin\",\"account\":\"admin-account\",\"content\":\"前\",\"ts\":\"t\"}\n",
+        )
+        .unwrap();
+        let read = room_log::topic_posts(app, &old).unwrap();
+        assert_eq!(read.len(), 1);
+        assert_eq!(read[0].role, None);
+    }
+}

@@ -2393,3 +2393,114 @@ fn launch_codex_app_server(
         dropped_resume: line.dropped_resume.clone(),
     })
 }
+
+#[cfg(all(test, windows))]
+mod sibling_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::{Scratch, TestApp};
+    use serde_json::{json, Value};
+
+    /// Another account's room registration, as a shared directory holds it.
+    const SIBLING: &str = "pullcept-room-other-0badc0de";
+
+    fn shared_dir(scratch: &Scratch) -> PathBuf {
+        let dir = scratch.path().join("shared");
+        std::fs::create_dir_all(&dir).unwrap();
+        let config = json!({"mcpServers": {SIBLING: {"command": "node", "args": [], "env": {}}}});
+        std::fs::write(dir.join(".mcp.json"), config.to_string()).unwrap();
+        dir
+    }
+
+    fn account(dir: &Path, args: &[&str], character: Option<&str>) -> Account {
+        serde_json::from_value(json!({
+            "id": "seat", "name": "Seat", "command": "unused-fixture-cli", "args": args,
+            "kind": "claude_code", "cwd": dir, "character": character,
+        }))
+        .unwrap()
+    }
+
+    fn settings(args: &[String]) -> Option<Value> {
+        let at = args.iter().position(|arg| arg == "--settings")?;
+        Some(serde_json::from_str(&args[at + 1]).unwrap())
+    }
+
+    fn started(app: &AppHandle, account: Account, topic: &str) -> Result<StartedSession, String> {
+        start_session_with_policy(
+            app.clone(), app.state::<RoomState>(), app.state::<PtyState>(),
+            app.state::<RoomSeats>(), account, topic.into(), 80, 24, LaunchPolicy::Ui,
+        )
+    }
+
+    /// sibling-registrations R-5: options with their own `--settings` are
+    /// refused, never doubled, when a character or a sibling registration needs
+    /// the flag, and the refusal says which of the two it is.
+    #[test]
+    fn a_launch_with_its_own_settings_is_refused_for_the_reason_that_needs_the_flag() {
+        let scratch = Scratch::new();
+        let app = TestApp::new();
+        let app = app.handle();
+        let room = app.state::<RoomState>().inner().clone();
+        let topic = room.topic().topic_id;
+        tauri::async_runtime::block_on(crate::room::start(app.clone(), room)).unwrap();
+        let dir = shared_dir(&scratch);
+        let written = std::fs::read(dir.join(".mcp.json")).unwrap();
+        let own = ["--settings", r#"{"model":"x"}"#];
+
+        let Err(sibling) = started(app, account(&dir, &own, None), &topic) else {
+            panic!("a sibling registration with --settings must be refused");
+        };
+        assert_eq!(
+            sibling,
+            "Account \"Seat\" passes --settings in its launch options, and its working \
+             directory holds another account's room registration that this session has to \
+             keep from starting. Both name the same setting. Remove the --settings, or give \
+             this account a working directory of its own."
+        );
+        let Err(character) = started(app, account(&dir, &own, Some("style")), &topic) else {
+            panic!("a character with --settings must be refused");
+        };
+        assert_eq!(
+            character,
+            "Account \"Seat\" declares a character and also passes --settings in its \
+             launch options. Both name the same setting. Clear one of them."
+        );
+        assert_eq!(std::fs::read(dir.join(".mcp.json")).unwrap(), written);
+        assert!(app.state::<RoomSeats>().seated(&app.state::<PtyState>()).is_empty());
+    }
+
+    /// sibling-registrations R-6: the line the account form shows names the
+    /// same siblings the launch does, read from the directory the form's
+    /// working directory points at, and names none where no `.mcp.json` reads.
+    #[test]
+    fn the_shown_line_names_the_siblings_of_the_directory_in_the_form() {
+        let scratch = Scratch::new();
+        let app = TestApp::new();
+        let app = app.handle();
+        let room = app.state::<RoomState>().inner().clone();
+        let topic = room.topic().topic_id;
+        tauri::async_runtime::block_on(crate::room::start(app.clone(), room)).unwrap();
+        let shown = |cwd: &Path| {
+            tauri::async_runtime::block_on(preview_launch_args(
+                app.clone(), app.state::<RoomState>(), Vec::new(), "seat".into(),
+                AccountKind::ClaudeCode, Some(topic.clone()), None,
+                Some(cwd.to_string_lossy().into()), None, None, None, None, None,
+            ))
+            .unwrap()
+            .args
+        };
+        let shared = shared_dir(&scratch);
+        let named = settings(&shown(&shared)).expect("the shown line carries settings");
+        assert_eq!(named["disabledMcpjsonServers"], json!([SIBLING]));
+        assert_eq!(named["enabledMcpjsonServers"], json!([server_name_for("seat", &topic)]));
+
+        let empty = scratch.path().join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        let broken = scratch.path().join("broken");
+        std::fs::create_dir_all(&broken).unwrap();
+        std::fs::write(broken.join(".mcp.json"), "{ not json").unwrap();
+        for dir in [empty, broken] {
+            let line = settings(&shown(&dir)).expect("the shown line carries settings");
+            assert!(line.get("disabledMcpjsonServers").is_none(), "{dir:?}: {line}");
+        }
+    }
+}

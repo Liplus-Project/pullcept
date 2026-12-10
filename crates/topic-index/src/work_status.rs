@@ -93,6 +93,32 @@ broken
         assert!(read(&dir, "t").is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
+    /// work-status R-1: a save replaces the journal through a synced temporary
+    /// file renamed over it, and a save that fails returns no success and
+    /// leaves the journal it was replacing as it was.
+    #[test]
+    fn a_save_replaces_the_journal_whole_or_not_at_all() {
+        let dir = std::env::temp_dir().join(format!("work-save-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = serde_json::json!({"records":{},"receipts":{},"n":1});
+        let second = serde_json::json!({"records":{},"receipts":{},"n":2});
+        save(&dir, "t", &first).unwrap();
+        save(&dir, "t", &second).unwrap();
+        assert_eq!(read(&dir, "t").unwrap(), second);
+        let journal = path(&dir, "t").unwrap();
+        let names: Vec<_> = std::fs::read_dir(journal.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("t.json")], "no temporary file is left");
+        // The temporary file cannot be made: the save fails, and the journal
+        // still holds the last version that was saved.
+        let before = std::fs::read(&journal).unwrap();
+        std::fs::create_dir(journal.with_extension("tmp")).unwrap();
+        assert!(save(&dir, "t", &first).is_err());
+        assert_eq!(std::fs::read(&journal).unwrap(), before);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn topic_delete_takes_only_its_work_journal() {
         let dir = std::env::temp_dir().join(format!("work-delete-{}",uuid::Uuid::new_v4()));
