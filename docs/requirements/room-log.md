@@ -40,7 +40,7 @@
 
 ## 確認方法
 
-- **R-1** — `topic-index` の `a_post_reads_back_as_it_was_appended`（`.sqlite` へ書き、JSONL を書かないこと）。二つのトピックで話す操作は未。
+- **R-1** — `topic-index` の `a_post_reads_back_as_it_was_appended`（`.sqlite` へ書き、JSONL を書かないこと）。二つのトピックで話すと各トピックのファイルに自分の発言だけが並ぶことは `src-tauri` の `room::floor_log_requirements_tests::opening_another_topic_leaves_the_first_room_as_it_was`。
 - **R-2** — `topic-index` の `a_post_reads_back_as_it_was_appended`、`the_account_is_read_back_when_written_and_absent_when_not`、`the_app_s_own_post_is_read_back_as_the_app_s`。
 - **R-3** — `topic-index` の `a_single_addressee_written_before_the_list_reads_as_a_list_of_one`。
 - **R-4** — `src-tauri` の `room::floor_log_requirements_tests::speakers_at_once_are_written_in_the_order_the_floor_gave_them`（同時に送った発言のファイルの順が床の順と一致し、拒まれた発言は書かれないこと）。索引の書き込みがロックの外であることは未（観測できる差が無く、コードの読みでしか確かめられない）。
@@ -50,7 +50,7 @@
 - **R-8** — `topic-index` の `a_long_topic_keeps_every_post_in_one_file`（床の保持窓より多い発言が一つのファイルにすべて残ること）。
 - **R-9** — 未（画面が読むトピックを名指すことは `room_topic_log` の引数の形であり、テストで確かめる振る舞いが無い）。
 - **R-10** — `src-tauri` の `room_log::requirements_tests::the_log_from_before_topics_becomes_one_topic_with_every_line`。写しへの退避（移せないとき）は未（同じボリュームの中では起こせない）。
-- **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実機の `logs/main/` での取り込みは未。
+- **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実機の `logs/main/` での取り込みは未（利用者の記録を CI に持ち込めない）。
 - **R-12** — `topic-index` の `deleting_takes_the_sqlite_file_and_every_old_jsonl`。
 
 ## 実現

@@ -3066,6 +3066,9 @@ mod floor_log_requirements_tests {
 
         assert_eq!(floor_order(app, &state, &a), ["in-a"]);
         assert_eq!(floor_order(app, &state, &b), ["in-b"]);
+        // room-log R-1: each topic's file holds its own posts only.
+        assert_eq!(logged_ids(app, &a), ["in-a"]);
+        assert_eq!(logged_ids(app, &b), ["in-b"]);
         for room in [&a, &b] {
             assert!(state.participants(room).iter().any(|one| one.account.as_deref() == Some("lin")));
         }
