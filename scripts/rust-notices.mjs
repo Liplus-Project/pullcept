@@ -70,15 +70,22 @@ function licenceFiles(dir) {
     .join("\n\n");
 }
 
-/** Every third-party crate the app's normal dependency graph reaches, sorted. */
-export function collect() {
-  const meta = JSON.parse(
+/** `cargo metadata` of src-tauri for the Windows target. */
+function metadata() {
+  return JSON.parse(
     execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", TARGET], {
       cwd: join(REPO, "src-tauri"),
       maxBuffer: 1 << 28,
       encoding: "utf8",
     }),
   );
+}
+
+/**
+ * Every third-party crate the app's normal dependency graph reaches, sorted.
+ * `meta` is `cargo metadata`'s output; the test passes its own.
+ */
+export function collect(meta = metadata()) {
   const packages = new Map(meta.packages.map((one) => [one.id, one]));
   const nodes = new Map(meta.resolve.nodes.map((one) => [one.id, one]));
   const found = new Set();

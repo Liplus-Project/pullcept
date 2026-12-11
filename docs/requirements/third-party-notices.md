@@ -31,10 +31,10 @@
 - **R-1** — `sidecar/test/third-party-notices.test.mjs`「THIRD-PARTY-NOTICES.txt is what the script writes from the lock (run it after a bump)」、「every package src/composer.ts imports is a root of the notices and a dependency of the app」、「local QR's browser renderer and browser dependency carry notices」、「the post renderer's libraries are roots of the notices and dependencies of the app (#431)」。
 - **R-2** — `sidecar/test/third-party-notices.test.mjs`「the post renderer's libraries are roots of the notices and dependencies of the app (#431)」（`elkjs` が無いこと）。許すライセンスの判定そのものは、ファイルを作るときに止まることで確かめる。
 - **R-3** — `sidecar/test/third-party-notices.test.mjs`「THIRD-PARTY-NOTICES-RUST.txt lists only crates at the versions Cargo.lock holds, and ships (#360)」。
-- **R-4** — 未。
-- **R-5** — `sidecar/test/third-party-notices.test.mjs`「the installer carries the notices」、「THIRD-PARTY-NOTICES-RUST.txt lists only crates at the versions Cargo.lock holds, and ships (#360)」。`LICENSE` は未。
+- **R-4** — `sidecar/test/third-party-notices.test.mjs`「the Rust notices take only allowed licences and stop on a crate with none (third-party-notices R-4)」（作った `cargo metadata` を渡し、`AND` の各項・`/` の選択・MPL-2.0 の 5 件・ライセンスのファイルの無い crate で止まることを見る）、「THIRD-PARTY-NOTICES-RUST.txt is what the script writes from cargo metadata (run it after a crate bump)」（実際の依存がすべて判定を通ること）。
+- **R-5** — `sidecar/test/third-party-notices.test.mjs`「the installer carries the notices」、「THIRD-PARTY-NOTICES-RUST.txt lists only crates at the versions Cargo.lock holds, and ships (#360)」。「the installer carries Pullcept's own LICENSE beside the notices (third-party-notices R-5)」。できたインストーラーが四つのファイルを持つことは、CI の `installer` ジョブの `scripts/check-bundle.mjs` が MSI と NSIS の両方で確かめる。
 - **R-7** — `sidecar/test/third-party-notices.test.mjs`「the sidecar bundle's packages and the shipped Node.js carry notices, and the installer carries both (#699)」。
-- **R-6** — 画面の側は R-1 の最初のテストが、作り直していない `THIRD-PARTY-NOTICES.txt` で落ちる。Rust の側は、`src-tauri/Cargo.lock` に無い版が残っていれば R-3 のテストが落ちる。足した crate が載っていないことは未。
+- **R-6** — 画面の側は R-1 の最初のテストが、作り直していない `THIRD-PARTY-NOTICES.txt` で落ちる。Rust の側は、`src-tauri/Cargo.lock` に無い版が残っていれば R-3 のテストが、足した crate が載っていなければ「THIRD-PARTY-NOTICES-RUST.txt is what the script writes from cargo metadata (run it after a crate bump)」が落ちる（cargo と crate のソースが要る。CI の `check` ジョブには両方ある）。
 
 ## 実現
 

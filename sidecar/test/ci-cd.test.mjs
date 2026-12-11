@@ -1,0 +1,204 @@
+// The CI and release builds as the workflows write them (#677). Each test names
+// the ci-cd requirement it checks. The workflows themselves are not run here:
+// the test reads .github/workflows/*.yml and checks that the steps the
+// requirement names are there, in order, on the runner and trigger it names.
+//
+// Run: npm run sidecar:test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+
+// LF, whatever the checkout wrote.
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n?/g, "\n");
+const CI = read("../../.github/workflows/ci.yml");
+const CD = read("../../.github/workflows/cd.yml");
+const SCRIPTS = JSON.parse(read("../../package.json")).scripts;
+
+/** A workflow's jobs: id -> { text, steps }, each step its own text with `name`, `run` and `dir` read out. */
+function jobs(workflow) {
+  const lines = workflow.slice(workflow.indexOf("\njobs:\n") + "\njobs:\n".length).split("\n");
+  const found = {};
+  let current;
+  for (const line of lines) {
+    const head = line.match(/^ {2}([\w-]+):\s*$/);
+    if (head) found[(current = head[1])] = [];
+    else if (current) found[current].push(line);
+  }
+  return Object.fromEntries(
+    Object.entries(found).map(([id, body]) => {
+      const text = body.join("\n");
+      const steps = text
+        .split(/^ {6}- /m)
+        .slice(1)
+        .map((step) => {
+          const run = step.match(/^(?: {8})?run: \|\n((?: {10}.*\n?)+)/m)?.[1].replace(/^ {10}/gm, "").trim() ?? step.match(/run: (.+)/)?.[1].trim();
+          return {
+            text: step,
+            name: step.match(/name: (.+)/)?.[1].trim(),
+            uses: step.match(/^uses: (.+)/)?.[1].trim(),
+            run,
+            dir: step.match(/working-directory: (.+)/)?.[1].trim(),
+          };
+        });
+      return [id, { text, steps }];
+    }),
+  );
+}
+
+/** The index of the one step `match` accepts, failing when none or several do. */
+function stepIndex(job, label, match) {
+  const hits = job.steps.flatMap((step, index) => (match(step) ? [index] : []));
+  assert.equal(hits.length, 1, `exactly one step ${label} (found ${hits.length})`);
+  return hits[0];
+}
+
+/** The steps' indexes in the order given, asserting they run in that order. */
+function inOrder(job, matchers) {
+  const at = matchers.map(([label, match]) => [label, stepIndex(job, label, match)]);
+  for (let i = 1; i < at.length; i++) assert.ok(at[i - 1][1] < at[i][1], `${at[i - 1][0]} runs before ${at[i][0]}`);
+  return at.map(([, index]) => index);
+}
+
+const runs = (command) => (step) => step.run === command;
+
+test("ci-cd R-1: CI runs every check the requirement names on Windows, on push to main and on pull requests to main", () => {
+  assert.match(CI, /^on:\n {2}push:\n {4}branches: \[main\]\n {2}pull_request:\n {4}branches: \[main\]\n/m);
+  const { check } = jobs(CI);
+  assert.match(check.text, /^ {4}runs-on: windows-latest$/m);
+
+  // The steps run in the order the requirement lists them.
+  inOrder(check, [
+    ["installs with npm ci", runs("npm ci")],
+    ["type-checks and builds the frontend", runs("npm run build")],
+    ["type-checks the sidecar", runs("npm run sidecar:check")],
+    ["tests the sidecar", runs("npm run sidecar:test")],
+    ["bundles the sidecar", runs("npm run sidecar:bundle")],
+    [
+      "tests the bundled sidecar on the shipped Node.js",
+      (step) => /node --test sidecar\/test\/round-trip\.test\.mjs sidecar\/test\/webhook-bridge\.test\.mjs/.test(step.run ?? ""),
+    ],
+    ["tests the HTML preview in Edge", runs("npm run preview:test")],
+    ["checks src-tauri compiles for x86_64-pc-windows-gnu", (step) => step.dir === "src-tauri" && step.run === "cargo check --target x86_64-pc-windows-gnu"],
+  ]);
+  assert.equal(SCRIPTS.build, "tsc && vite build");
+  assert.equal(SCRIPTS["sidecar:check"], "tsc -p sidecar/tsconfig.json");
+  assert.match(SCRIPTS["preview:test"], /tests\/html-preview\.browser\.test\.mjs/);
+
+  // The bundled run points the tests at sidecar/dist and the pinned node.exe.
+  const bundled = check.steps[stepIndex(check, "tests the bundled sidecar", (step) => /PULLCEPT_TEST_SIDECAR_DIR/.test(step.run ?? ""))].run;
+  assert.match(bundled, /\$env:PULLCEPT_TEST_SIDECAR_DIR = \(Resolve-Path sidecar\/dist\)\.Path/);
+  assert.match(bundled, /\$env:PULLCEPT_TEST_NODE = \(Get-Item src-tauri\/binaries\/node-\*\.exe/);
+  assert.match(bundled, /node --test .*\n\s*if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/);
+
+  // Every crate under crates/ that has tests, none of them tied to tauri, has its own cargo test.
+  const crates = readdirSync(new URL("../../crates/", import.meta.url)).filter((name) => {
+    const src = new URL(`../../crates/${name}/src/`, import.meta.url);
+    const tests = new URL(`../../crates/${name}/tests/`, import.meta.url);
+    const sources = (dir) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).filter((file) => file.endsWith(".rs")).map((file) => readFileSync(new URL(file.replaceAll("\\", "/"), dir), "utf8")) : []);
+    return [...sources(src), ...sources(tests)].some((text) => text.includes("#[test]"));
+  });
+  assert.ok(crates.length >= 10, "the crates were read");
+  for (const name of crates) {
+    assert.doesNotMatch(read(`../../crates/${name}/Cargo.toml`), /^tauri\b/m, `crates/${name} does not depend on tauri`);
+    stepIndex(check, `tests crates/${name}`, (step) =>
+      (step.dir === `crates/${name}` && step.run === "cargo test") || step.run === `cargo test --manifest-path crates/${name}/Cargo.toml`,
+    );
+  }
+
+  // The patched portable-pty's ConPTY exit, the pinned Codex CLI, and the large icon.
+  stepIndex(check, "tests the patched ConPTY exit", (step) => step.dir === "portable-pty-patch" && step.run === "cargo test --test conpty_exit");
+  inOrder(check, [
+    ["installs the Codex CLI at a pinned version", (step) => /^npm install --prefix \.artifacts\/native-cli .*@openai\/codex@\d+\.\d+\.\d+$/.test(step.run ?? "")],
+    ["runs the native Codex seat requirements", runs("node scripts/test-tauri-codex.mjs")],
+    ["runs the shared native threads", runs("node scripts/test-codex-shared.mjs")],
+  ]);
+  assert.match(read("../../scripts/test-tauri-codex.mjs"), /OPENAI_API_KEY\|CODEX_API_KEY/, "the seat requirements run without an API key");
+  stepIndex(check, "checks the large icon", runs("cargo run --locked --manifest-path scripts/window-icon-check/Cargo.toml"));
+
+  // A failing step fails the job: nothing is let through.
+  assert.doesNotMatch(CI, /continue-on-error/);
+  assert.ok(!check.steps.some((step) => /^ {8}if:/m.test(step.text)), "no step of check is conditional");
+});
+
+test("ci-cd R-2: the webhook bridge test runs again as its own job on Node 24", () => {
+  const { "bridge-node24": job } = jobs(CI);
+  assert.ok(job, "the bridge-node24 job exists");
+  assert.match(job.text, /^ {4}runs-on: windows-latest$/m);
+  const node = job.steps[stepIndex(job, "sets up Node.js", (step) => step.uses?.startsWith("actions/setup-node@"))];
+  assert.match(node.text, /node-version: "24"/);
+  inOrder(job, [
+    ["installs with npm ci", runs("npm ci")],
+    ["tests the webhook bridge", runs("node --test sidecar/test/webhook-bridge.test.mjs")],
+  ]);
+  assert.doesNotMatch(job.text, /^ {4}if:/m, "the job runs on every CI trigger");
+});
+
+test("ci-cd R-3: the CI gate waits on every other job and fails unless each succeeded", () => {
+  const all = jobs(CI);
+  const gate = all.CI;
+  assert.ok(gate, "the CI job exists");
+  assert.match(gate.text, /^ {4}if: always\(\)$/m, "the gate runs even when a job it waits on failed");
+  const needs = gate.text.match(/^ {4}needs: \[(.+)\]$/m)?.[1].split(",").map((one) => one.trim());
+  const others = Object.keys(all).filter((id) => id !== "CI");
+  assert.deepEqual([...needs].sort(), [...others].sort(), "the gate waits on every other job");
+  assert.deepEqual([...others].sort(), ["bridge-node24", "check", "installer"]);
+  const script = gate.steps[0].run;
+  for (const id of needs) assert.ok(script.includes(`"\${{ needs.${id}.result }}" != "success"`), `the gate fails unless ${id} succeeded`);
+  assert.match(script, /\bexit 1\b/);
+});
+
+test("ci-cd R-4: CI and the release build pin one Rust version, and the Rust caches are keyed by it", () => {
+  const pin = (workflow) => workflow.match(/^env:\n {2}RUST_TOOLCHAIN: "(\d+\.\d+\.\d+)"$/m)?.[1];
+  assert.ok(pin(CI), "ci.yml pins RUST_TOOLCHAIN");
+  assert.equal(pin(CD), pin(CI), "cd.yml pins the same version");
+  for (const [file, workflow] of [["ci.yml", CI], ["cd.yml", CD]]) {
+    const steps = Object.values(jobs(workflow)).flatMap((job) => job.steps);
+    const toolchains = steps.filter((step) => step.uses?.startsWith("dtolnay/rust-toolchain@"));
+    assert.ok(toolchains.length > 0, `${file} installs Rust`);
+    for (const step of toolchains) assert.match(step.text, /toolchain: \$\{\{ env\.RUST_TOOLCHAIN \}\}/, `${file} installs the pinned Rust`);
+    const caches = steps.filter((step) => step.uses?.startsWith("actions/cache@") && /~\/\.cargo\/registry/.test(step.text));
+    assert.ok(caches.length > 0, `${file} caches Rust`);
+    for (const step of caches) {
+      assert.match(step.text, /key: .*\$\{\{ env\.RUST_TOOLCHAIN \}\}/, `${file}'s Rust cache key carries the version`);
+      assert.match(step.text, /restore-keys: .*\$\{\{ env\.RUST_TOOLCHAIN \}\}/, `${file} restores only caches of the same version`);
+    }
+    assert.doesNotMatch(workflow, /cargo \+/, `${file} runs no other toolchain`);
+  }
+  // The tauri build passes on the pinned version: the installer job builds it with that Rust.
+  const { installer } = jobs(CI);
+  inOrder(installer, [
+    ["installs the pinned Rust", (step) => step.uses?.startsWith("dtolnay/rust-toolchain@") && /\$\{\{ env\.RUST_TOOLCHAIN \}\}/.test(step.text)],
+    ["builds the app with tauri", runs("npm run tauri:build")],
+  ]);
+});
+
+test("ci-cd R-5: publishing a release builds, checks and only then attaches the installers to that release", () => {
+  assert.match(CD, /^on:\n {2}release:\n {4}types: \[published\]\n/m);
+  const all = jobs(CD);
+  assert.deepEqual(Object.keys(all), ["build"]);
+  const { build } = all;
+  assert.match(build.text, /^ {4}runs-on: windows-latest$/m);
+  assert.match(build.text, /^ {6}contents: write$/m);
+  const [, , , , upload] = inOrder(build, [
+    ["installs with npm ci", runs("npm ci")],
+    ["drops installers restored from the cache", runs("rm -rf src-tauri/target/release/bundle")],
+    ["builds the app", runs("npm run tauri:build")],
+    ["checks the installers", runs("node scripts/check-bundle.mjs")],
+    ["attaches the installers", (step) => /gh release upload/.test(step.run ?? "")],
+  ]);
+  assert.equal(SCRIPTS["tauri:build"], "tauri build --config src-tauri/tauri.bundle.conf.json");
+  const bundle = JSON.parse(read("../../src-tauri/tauri.bundle.conf.json")).bundle;
+  assert.deepEqual(bundle.externalBin, ["binaries/node"], "the build puts the pinned Node.js in");
+  assert.equal(bundle.resources["../sidecar/dist/"], "sidecar/", "the build puts the bundled sidecar in");
+
+  // The upload goes to the published release's own tag, NSIS and MSI only.
+  const step = build.steps[upload];
+  assert.match(step.text, /TAG: \$\{\{ github\.event\.release\.tag_name \}\}/);
+  assert.match(step.run, /gh release upload "\$TAG"/);
+  assert.match(step.run, /src-tauri\/target\/release\/bundle\/nsis\/\*-setup\.exe/);
+  assert.match(step.run, /src-tauri\/target\/release\/bundle\/msi\/\*\.msi/);
+
+  // A failed check stops the job before the upload.
+  assert.doesNotMatch(CD, /continue-on-error|if: always\(\)|if: failure\(\)/);
+  assert.match(read("../../scripts/check-bundle.mjs"), /const fail = \(message\) => \{\n\s*console\.error\(.*\);\n\s*process\.exit\(1\);/);
+});

@@ -36,7 +36,7 @@
 | 置き場 | 何を走らせるか |
 |---|---|
 | 各 crate の `cargo test` | 上の表の判断。実際に走らせて結果を見る |
-| `sidecar/test/*.test.mjs`（`npm run sidecar:test`） | サイドカーの往復（偽の部屋ソケットを立てて両面を動かす）、ステータスラインのスクリプト（アプリへ届く body と端末へ出る一行の両方を読む）、インストール済みの webhook のブリッジ（ループバックの偽の Worker と空の home のトークンファイルで動かし、ネットワークと本物のトークンに触れない）、画面のモジュール（`tsx` の `tsImport` で実際のモジュールを読み、端末・イベント・DOM の境界を代役にする。`messages.ts` の factory の中の関数は TypeScript の AST から取り出して走らせる）、アプリのコマンドの権限、第三者のライセンス表記、開発版の再起動スクリプト（偽のクローンへ `-DryRun` で走らせる） |
+| `sidecar/test/*.test.mjs`（`npm run sidecar:test`） | サイドカーの往復（偽の部屋ソケットを立てて両面を動かす）、ステータスラインのスクリプト（アプリへ届く body と端末へ出る一行の両方を読む）、インストール済みの webhook のブリッジ（ループバックの偽の Worker と空の home のトークンファイルで動かし、ネットワークと本物のトークンに触れない）、画面のモジュール（`tsx` の `tsImport` で実際のモジュールを読み、端末・イベント・DOM の境界を代役にする。`messages.ts` の factory の中の関数は TypeScript の AST から取り出して走らせる）、アプリのコマンドの権限、第三者のライセンス表記、開発版の再起動スクリプト（偽のクローンへ `-DryRun` で走らせる）、CI と配布のワークフローの書き方（`.github/workflows/*.yml` を読んで照合する。#677） |
 | `tests/*.browser.test.mjs`（`npm run preview:test` など） | 製品の `index.html` とスタイルを headless の Edge / Chromium と一時プロファイルで開く |
 
 画面のテストは実際の CLI も Tauri も起動しない。キーと描画（Enter で送ること、入力規則、日本語入力など）は実機で見る。
