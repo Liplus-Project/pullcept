@@ -400,6 +400,7 @@ test("room-scrolling R-2: one test, within 40px of the foot, decides both follow
 
 test("room-scrolling R-3: a new line glides the room down only when it was at the foot, keeps following mid-glide, stops for the person's own scroll, and a topic opens at its foot at once", { timeout: 60000 }, async (t) => {
   const page = await app.open(t);
+  await page.evaluate(() => { window.log = []; const r = document.querySelector("#room"); for (const ev of ["scroll","scrollend","wheel"]) r.addEventListener(ev, () => window.log.push([ev, Math.round(performance.now()), Math.round(r.scrollHeight - r.scrollTop - r.clientHeight), window.appTest.run("roomGliding")])); });
   await fill(page);
   assert.ok((await distance(page)) < 2, "opened at the foot");
   assert.equal(await style(page, "#room", "scroll-behavior"), "smooth");
@@ -416,8 +417,10 @@ test("room-scrolling R-3: a new line glides the room down only when it was at th
   // The person's own scroll mid-glide takes over.
   await scrollRoom(page, -1);
   await page.waitForTimeout(100);
-  await run(page, "appendMessage(arg)", post("d", "Lin", "w\n".repeat(80), { hue: 200 }));
-  assert.equal(await run(page, "roomGliding"), true);
+  const pre = [await distance(page), await page.evaluate(() => Math.round(performance.now()))];
+  const inSame = await page.evaluate((arg) => { window.appTest.run("appendMessage(arg)", arg); return [window.appTest.run("roomGliding"), Math.round(performance.now())]; }, post("d", "Lin", "w\n".repeat(80), { hue: 200 }));
+  const g = await run(page, "roomGliding");
+  assert.equal(g, true, `DIAG pre=${JSON.stringify(pre)} same=${JSON.stringify(inSame)} now=${await page.evaluate(() => Math.round(performance.now()))} log=${JSON.stringify(await page.evaluate(() => window.log.slice(-20)))}`);
   await page.mouse.move(600, 300);
   await page.mouse.wheel(0, -600);
   await page.waitForFunction(() => !window.appTest.run("roomGliding"));
