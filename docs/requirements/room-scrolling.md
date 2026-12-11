@@ -27,7 +27,11 @@
 ## 確認方法
 
 - **R-1** — `tests/room-accessibility.browser.test.mjs`「long history and arriving posts scroll inside the room」。
-- **R-2**〜**R-6** — 未。
+- **R-2** — `tests/conversation-view.browser.test.mjs`「room-scrolling R-2: …」。
+- **R-3** — `tests/conversation-view.browser.test.mjs`「room-scrolling R-3: …」。
+- **R-4** — `tests/conversation-view.browser.test.mjs`「room-scrolling R-4: …」（二つ）。
+- **R-5** — `tests/conversation-view.browser.test.mjs`「room-scrolling R-5: …」。
+- **R-6** — `tests/conversation-view.browser.test.mjs`「room-scrolling R-6: …」。
 
 ## 実現
 

@@ -43,13 +43,22 @@
 
 ## 確認方法
 
-- **R-1**〜**R-3** — 未。
-- **R-4** — 未。
-- **R-5** — 未。
-- **R-6** — `sidecar/test/nickname-ui.test.mjs`「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」（呼称で読むこと）。上下段の表示は未。
-- **R-7**〜**R-14** — `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」（製品の行の制御。端末は起動しない）。個々の項目の網羅は未。
+- **R-1** — `tests/account-panel.browser.test.mjs`「account-panel R-1: …」。
+- **R-2** — `tests/account-panel.browser.test.mjs`「account-panel R-2: …」。
+- **R-3** — `tests/account-panel.browser.test.mjs`「account-panel R-3: …」。
+- **R-4** — `tests/account-panel.browser.test.mjs`「account-panel R-4: …」。
+- **R-5** — `tests/account-panel.browser.test.mjs`「account-panel R-5: …」。
+- **R-6** — `sidecar/test/nickname-ui.test.mjs`「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」（呼称で読むこと）。上下段の表示は `tests/account-panel.browser.test.mjs`「account-panel R-6: …」。
+- **R-7** — `tests/account-panel.browser.test.mjs`「account-panel R-7: …」。行の制御全体は `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」も通す（製品の行の制御。端末は起動しない）。
+- **R-8** — `tests/account-panel.browser.test.mjs`「account-panel R-8: …」。
+- **R-9** — `tests/account-panel.browser.test.mjs`「account-panel R-9: …」。
+- **R-10** — `tests/account-panel.browser.test.mjs`「account-panel R-10: …」。
+- **R-11** — `tests/account-panel.browser.test.mjs`「account-panel R-11: …」。
+- **R-12** — `tests/account-panel.browser.test.mjs`「account-panel R-12: …」。
+- **R-13** — `tests/account-panel.browser.test.mjs`「account-panel R-13: …」。
+- **R-14** — `tests/account-panel.browser.test.mjs`「account-panel R-14: …」。
 - **R-15** — `tests/participant-details.browser.test.mjs`（同上。トピックの切り替えで古いバッジが消えること）。
-- **R-16** — 未。
+- **R-16** — `tests/account-panel.browser.test.mjs`「account-panel R-16: …」。
 
 ## 実現
 

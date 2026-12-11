@@ -43,7 +43,7 @@
 - **R-3** — `sidecar/test/code-fence.test.mjs`「a text without a fence is one piece, itself」「a closed fence is cut out as code, the lines around it as prose」「an unclosed fence runs to the end」「backticks inside a sentence or on one line fence nothing」「a fence closes only on at least as many backticks with nothing after them」「several fences, and blank lines kept in the prose between them」「CRLF lines are read as fences too」「fences are found by line index, open ones with a null close」。
 - **R-4** — `sidecar/test/code-fence.test.mjs`「the language is one word after the fence and never part of the code」「words after the fence that are not one language word are the code」「a fence opened by words closes and keeps 添付: as code like any other (#352)」。
 - **R-5** — `sidecar/test/markdown.test.mjs`「code fences go to the screen」。
-- **R-6** — 未。
+- **R-6** — `tests/conversation-view.browser.test.mjs`「post-rendering R-6: …」。
 - **R-7** — `sidecar/test/code-fence.test.mjs`「a 添付: block written inside an unclosed fence stays code」「attachments after a closed fence, or with no fence, are still read as attachments」。
 - **R-8** — `sidecar/test/markdown.test.mjs`「a mermaid fence is held as its code until the diagram is drawn」。
 - **R-9** — `tests/html-preview.browser.test.mjs`「real Chromium preview boundary and lifecycle」。

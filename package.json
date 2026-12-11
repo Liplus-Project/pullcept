@@ -14,7 +14,7 @@
     "sidecar:check": "tsc -p sidecar/tsconfig.json",
     "sidecar:bundle": "node scripts/build-sidecar.mjs",
     "sidecar:test": "node --test \"sidecar/test/*.test.mjs\"",
-    "preview:test": "node --test --test-concurrency=1 tests/html-preview.browser.test.mjs tests/participant-details.browser.test.mjs tests/account-dialog.browser.test.mjs tests/codex-remote.browser.test.mjs tests/room-accessibility.browser.test.mjs tests/room-notices.browser.test.mjs tests/own-posts.browser.test.mjs tests/topic-list.browser.test.mjs tests/composer-send.browser.test.mjs tests/session-facts.browser.test.mjs",
+    "preview:test": "node --test --test-concurrency=1 tests/html-preview.browser.test.mjs tests/participant-details.browser.test.mjs tests/account-dialog.browser.test.mjs tests/codex-remote.browser.test.mjs tests/room-accessibility.browser.test.mjs tests/room-notices.browser.test.mjs tests/own-posts.browser.test.mjs tests/topic-list.browser.test.mjs tests/composer-send.browser.test.mjs tests/session-facts.browser.test.mjs tests/composer-box.browser.test.mjs tests/display-terminal.browser.test.mjs tests/account-panel.browser.test.mjs tests/account-dialog-view.browser.test.mjs tests/conversation-view.browser.test.mjs tests/window-chrome.browser.test.mjs tests/theme-motion.browser.test.mjs tests/html-preview-window.browser.test.mjs",
     "postinstall": "node scripts/patch-xterm-webgl.mjs"
   },
   "dependencies": {

@@ -614,3 +614,90 @@ mod hold_requirements_tests {
         assert!(!hold(&boxes, "pty", "later".into()));
     }
 }
+
+#[cfg(test)]
+mod quit_requirements_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// A child that counts its kills and its drop, and fails the kill when told to.
+    #[derive(Debug)]
+    struct Child {
+        fails: bool,
+        kills: Arc<AtomicUsize>,
+        drops: Arc<AtomicUsize>,
+    }
+
+    impl portable_pty::ChildKiller for Child {
+        fn kill(&mut self) -> std::io::Result<()> {
+            self.kills.fetch_add(1, Ordering::SeqCst);
+            if self.fails {
+                Err(std::io::Error::other("still running"))
+            } else {
+                Ok(())
+            }
+        }
+        fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> {
+            unreachable!()
+        }
+    }
+
+    impl Drop for Child {
+        fn drop(&mut self) {
+            self.drops.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// A session in the map on a real pseudo console, with no process in it.
+    fn session(state: &PtyState, id: &str, fails: bool, kills: &Arc<AtomicUsize>, drops: &Arc<AtomicUsize>) {
+        let pair = NativePtySystem::default()
+            .openpty(PtySize { rows: 4, cols: 20, pixel_width: 0, pixel_height: 0 })
+            .expect("a pseudo console");
+        let writer = pair.master.take_writer().expect("its writer");
+        let child = Child { fails, kills: Arc::clone(kills), drops: Arc::clone(drops) };
+        state.procs.lock().insert(
+            id.into(),
+            PtyInstance { writer, child: Box::new(child), killer: pair.master },
+        );
+    }
+
+    /// app-quit R-6, R-7 (#676): the sweep takes the map itself, every session in
+    /// it, and goes on past a kill that fails; each instance is dropped, the
+    /// failing one too, so its ConPTY closes, and nothing is left behind.
+    #[test]
+    fn the_sweep_ends_every_session_in_the_map_and_goes_on_past_a_failed_kill() {
+        let state = PtyState::new();
+        let (kills, drops) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        session(&state, "pty-a", false, &kills, &drops);
+        session(&state, "pty-b", true, &kills, &drops);
+        session(&state, "pty-c", false, &kills, &drops);
+
+        state.kill_all();
+
+        assert_eq!(kills.load(Ordering::SeqCst), 3, "every session was asked to end");
+        assert_eq!(drops.load(Ordering::SeqCst), 3, "every instance was dropped, the failed one included");
+        assert!(state.procs.lock().is_empty());
+        for id in ["pty-a", "pty-b", "pty-c"] {
+            assert!(!state.is_running(id));
+        }
+        // The failure goes to the log under the session's id.
+        assert!(include_str!("pty.rs").contains("eprintln!(\"[pty] kill of {id} failed: {err}\")"));
+    }
+
+    /// app-quit R-7 (#676): ending one seat (`kill_pty`) returns its failure to
+    /// the caller, and still takes the session out of the map.
+    #[test]
+    fn ending_one_session_returns_its_failure() {
+        let state = PtyState::new();
+        let (kills, drops) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        session(&state, "pty-a", true, &kills, &drops);
+        session(&state, "pty-b", false, &kills, &drops);
+
+        let failed = state.kill_exact("pty-a");
+        assert!(matches!(&failed, Err(message) if message.starts_with("Kill failed")), "{failed:?}");
+        assert_eq!(state.kill_exact("pty-b"), Ok(()));
+        assert_eq!(state.kill_exact("pty-gone"), Ok(()), "a session already gone is no failure");
+        assert!(state.procs.lock().is_empty());
+        assert_eq!(drops.load(Ordering::SeqCst), 2);
+    }
+}

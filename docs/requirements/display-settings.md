@@ -29,12 +29,12 @@
 
 ## 確認方法
 
-- **R-1** — 未。
-- **R-2** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」（起動時に保存値を戻すこと）。軸の独立は未。
-- **R-3** — 未。
-- **R-4** — 未。
-- **R-5** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」。段に無い値の扱いは未。
-- **R-6** — 未。
+- **R-1** — `tests/display-terminal.browser.test.mjs`「display-settings R-1: …」。
+- **R-2** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」（起動時に保存値を戻すこと）。軸の独立は `tests/display-terminal.browser.test.mjs`「display-settings R-2: …」。
+- **R-3** — `tests/display-terminal.browser.test.mjs`「display-settings R-3: …」。
+- **R-4** — `tests/display-terminal.browser.test.mjs`「display-settings R-4: …」。
+- **R-5** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」。段に無い値の扱いは `tests/display-terminal.browser.test.mjs`「display-settings R-5: …」。
+- **R-6** — `tests/display-terminal.browser.test.mjs`「display-settings R-6: …」。
 
 ## 実現
 

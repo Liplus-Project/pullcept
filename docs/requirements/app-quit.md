@@ -28,7 +28,12 @@
 
 ## 確認方法
 
-- **R-1**〜**R-8** — 未。
+- **R-1** — `tests/window-chrome.browser.test.mjs`「app-quit R-1, R-4, R-5: …」（「終了」で `kill_all_ptys` と `destroy` が呼ばれること）と R-6 のテスト。CLI のプロセスが実際に残らないことは未（実機）。
+- **R-2**・**R-3** — `tests/window-chrome.browser.test.mjs`「app-quit R-2, R-3: …」。
+- **R-4**・**R-5** — `tests/window-chrome.browser.test.mjs`「app-quit R-1, R-4, R-5: …」。
+- **R-6** — `src-tauri` の `pty::quit_requirements_tests::the_sweep_ends_every_session_in_the_map_and_goes_on_past_a_failed_kill`。
+- **R-7** — `src-tauri` の `pty::quit_requirements_tests::the_sweep_ends_every_session_in_the_map_and_goes_on_past_a_failed_kill`（止められなかった席も捨てられ、掃き続けること、ログの文言）、`pty::quit_requirements_tests::ending_one_session_returns_its_failure`。
+- **R-8** — `tests/window-chrome.browser.test.mjs`「app-quit R-8: …」、`tests/window-chrome.browser.test.mjs`「titlebar R-5: …」、`sidecar/test/screen-static.test.mjs`「app-quit R-8: …」（権限と、Rust 側に差し止めの配線が無いこと）。Alt+F4 と OS の閉じるが同じ問いを通ることは未（実機の OS の窓）。
 
 ## 実現
 

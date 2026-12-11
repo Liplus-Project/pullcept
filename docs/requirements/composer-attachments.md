@@ -28,9 +28,12 @@
 
 ## 確認方法
 
-- **R-1** — 未。
+- **R-1** — `tests/composer-box.browser.test.mjs`「composer-attachments R-1: …」（ファイルの窓は `plugin:dialog|open` の呼び出しまで。OS の窓そのものは未）。
 - **R-2** — `sidecar/test/composer-drop.test.mjs`「the composer's file drop is heard on the webview while tauri is unstable」。
-- **R-3**〜**R-6** — 未。
+- **R-3** — `tests/composer-box.browser.test.mjs`「composer-attachments R-3: …」。
+- **R-4** — `tests/composer-box.browser.test.mjs`「composer-attachments R-4: …」。
+- **R-5** — `tests/composer-box.browser.test.mjs`「composer-attachments R-5: …」。
+- **R-6** — `tests/composer-box.browser.test.mjs`「composer-attachments R-6: …」。
 
 ## 実現
 

@@ -26,9 +26,12 @@
 
 ## 確認方法
 
-- **R-1**〜**R-4** — 未。
-- **R-5** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」（保存値を戻すこと）。段に無い値の扱いは未。
-- **R-6** — 未。
+- **R-1** — `tests/display-terminal.browser.test.mjs`「conversation-text-size R-1: …」。
+- **R-2** — `tests/display-terminal.browser.test.mjs`「conversation-text-size R-2: …」。
+- **R-3** — `tests/display-terminal.browser.test.mjs`「conversation-text-size R-3: …」。
+- **R-4** — `tests/display-terminal.browser.test.mjs`「conversation-text-size R-4: …」。
+- **R-5** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」（保存値を戻すこと）。段に無い値の扱いは `tests/display-terminal.browser.test.mjs`「conversation-text-size R-5: …」。
+- **R-6** — `tests/display-terminal.browser.test.mjs`「conversation-text-size R-6: …」。
 
 ## 実現
 
