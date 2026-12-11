@@ -599,6 +599,30 @@ pub fn has_posts(dir: &Path, topic_id: &str) -> bool {
     }
 }
 
+/// How many posts a topic holds and the stamp of its last one, without reading
+/// what was said (#729).
+///
+/// What a seat's topic list names a topic by, beside its id and title: enough
+/// to choose which topic to read, and no post body, which is what reading the
+/// topic itself is for. Counted in SQL rather than by [`read_posts`], so
+/// listing every topic does not charge the length of every conversation.
+///
+/// No file is no posts, as it is for [`read_posts`]. The last stamp is the
+/// post the floor put last (`seq`), not the greatest `ts`: a post's stamp is
+/// its own and is not an order.
+pub fn summary(dir: &Path, topic_id: &str) -> Result<(usize, Option<String>), String> {
+    import_legacy(dir, topic_id)?;
+    let Some(conn) = open(&topic_path(dir, topic_id), false)? else {
+        return Ok((0, None));
+    };
+    conn.query_row(
+        "SELECT COUNT(*), (SELECT ts FROM posts ORDER BY seq DESC LIMIT 1) FROM posts",
+        [],
+        |row| Ok((row.get::<_, i64>(0)?.max(0) as usize, row.get::<_, Option<String>>(1)?)),
+    )
+    .map_err(|e| format!("Failed to read the topic's log: {e}"))
+}
+
 /// The table a topic's posts are rows of, and the table that says whether its
 /// `.jsonl` has been carried in (#687).
 ///
@@ -1143,6 +1167,29 @@ mod tests {
         assert!(
             !has_posts(scratch.path(), "never-made"),
             "a topic with no file at all has none"
+        );
+    }
+
+    /// topics R-11 (#729): a topic is listed by how many posts it holds and
+    /// the stamp of the one said last, read without its bodies. A topic with
+    /// no file, or an empty one, holds none and has no last stamp.
+    #[test]
+    fn a_summary_counts_the_posts_and_names_the_last_one_said() {
+        let scratch = Scratch::new();
+        put_topic(scratch.path(), "spoken", "一つめ", "2026-08-27T10:00:00+09:00");
+        // Stamped earlier, said later: the last is the floor's, not the oldest stamp's.
+        put_topic(scratch.path(), "spoken", "二つめ", "2026-08-27T09:00:00+09:00");
+        std::fs::write(topic_path(scratch.path(), "opened"), "").expect("write empty topic");
+
+        assert_eq!(
+            summary(scratch.path(), "spoken").expect("summary"),
+            (2, Some("2026-08-27T09:00:00+09:00".to_string()))
+        );
+        assert_eq!(summary(scratch.path(), "opened").expect("summary"), (0, None));
+        assert_eq!(summary(scratch.path(), "never-made").expect("summary"), (0, None));
+        assert!(
+            !topic_path(scratch.path(), "never-made").exists(),
+            "a summary creates no file"
         );
     }
 

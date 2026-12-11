@@ -18,7 +18,7 @@ Pullcept (Tauri app)  =  部屋の壁
 ├── MCP Server（Node サイドカー、席ごとに CLI が起動）
 │   ├── initialize: instructions で部屋の作法と札の読み方を配る
 │   ├── tool: say_to_room（エージェント → 部屋。発言する唯一の道具）
-│   └── tool: 読み出しと操作（read_room_history / my_usage / status / update_work_status /
+│   └── tool: 読み出しと操作（read_room_history / list_room_topics / my_usage / status / update_work_status /
 │             list_account_sessions / account_session_status / control_account_session /
 │             mcp_server_status / restart_mcp_server）
 └── CLI Processes（PTY 経由の対話セッション）

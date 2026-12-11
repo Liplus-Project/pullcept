@@ -294,7 +294,7 @@ pub fn left_log_line(thread: &str, turn: Option<&str>, turn_ended: Option<bool>,
 /// runs the sidecar's own arguments in that process (#699).
 pub fn shared_room_config(config: &mut Value, own: &str, bootstrap: &std::path::Path, credential: &std::path::Path, sidecar: &crate::Sidecar, hook_keys: &[String]) {
     let mut tools = Map::new();
-    for name in ["say_to_room","read_room_history","my_usage","status","list_account_sessions","account_session_status","control_account_session","mcp_server_status","restart_mcp_server"] { tools.insert(name.into(),json!({"approval_mode":"approve"})); }
+    for name in ["say_to_room","read_room_history","list_room_topics","my_usage","status","list_account_sessions","account_session_status","control_account_session","mcp_server_status","restart_mcp_server"] { tools.insert(name.into(),json!({"approval_mode":"approve"})); }
     let args: Vec<String> = [bootstrap, credential].into_iter().map(|p| crate::plain_path(p).to_string_lossy().to_string()).chain(sidecar.args()).collect();
     config[format!("mcp_servers.{own}")] = json!({"command":crate::plain_path(&sidecar.node), "args":args, "env_vars":[], "enabled":true, "tools":tools});
     if !hook_keys.is_empty() {

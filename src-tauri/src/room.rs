@@ -183,7 +183,9 @@ use uuid::Uuid;
 /// 10: `usage` / `usage_result` — a participant may read its own seat's
 ///    usage-limit figures (#364). Its own only, read off the connection.
 /// 11: app-owned session operations and operation status (#415).
-pub const PROTOCOL_VERSION: u32 = 11;
+/// 12: `history` may name another `topic` to read, read-only, and `topics` /
+///     `topics_result` list the topics there are (#729).
+pub const PROTOCOL_VERSION: u32 = 12;
 
 /// One post of the room, as the frontend sees it.
 ///
@@ -323,6 +325,9 @@ struct IncomingFrame {
     request_id: Option<String>,
     limit: Option<usize>,
     before: Option<String>,
+    /// The topic a `history` reads, when it is not the connection's own
+    /// (#729). Read only: naming one seats nothing and posts nothing there.
+    topic: Option<String>,
     operation_id: Option<String>,
     operation: Option<serde_json::Value>,
     /// The server a `mcp_server_restart` names, and the generation its caller
@@ -1410,6 +1415,54 @@ fn history_answer(
     })
 }
 
+/// The topic a `history` from a connection seated in `joined` reads (#729).
+///
+/// Its own room's topic when the frame names none, or names its own. Another
+/// topic only when this app has it: an entry in the index, or a room open this
+/// run. A name the app does not have is answered with that reason rather than
+/// read — and is never handed to the store as a path, since only the app's own
+/// ids reach it.
+///
+/// `Err(None)` is a connection in no room: the caller says that in its own
+/// words, as it does for a post. Naming another topic does not get round it —
+/// reading is something a seat does, and a connection in no room is no seat.
+fn history_topic(
+    app: &AppHandle,
+    room: &RoomState,
+    joined: Option<&String>,
+    asked: Option<&str>,
+) -> Result<String, Option<String>> {
+    let own = joined.and_then(|id| room.topic_of(id)).ok_or(None)?;
+    match asked.map(str::trim).filter(|id| !id.is_empty()) {
+        None => Ok(own.topic_id),
+        Some(id) if id == own.topic_id => Ok(own.topic_id),
+        Some(id) if room.holds(id) || room_log::topic_exists(app, id) => Ok(id.to_string()),
+        Some(id) => Err(Some(format!(
+            "no topic {id} in this app; the topic list names the topics that can be read"
+        ))),
+    }
+}
+
+/// A `topics_result` answering `request_id`: the topics, or why there are none
+/// to give (#729).
+fn topics_answer(
+    request_id: &str,
+    topics: Result<Vec<room_log::TopicListing>, String>,
+) -> serde_json::Value {
+    match topics {
+        Ok(topics) => serde_json::json!({
+            "type": "topics_result",
+            "request_id": request_id,
+            "topics": topics,
+        }),
+        Err(error) => serde_json::json!({
+            "type": "topics_result",
+            "request_id": request_id,
+            "error": error,
+        }),
+    }
+}
+
 /// Bind the room socket and start accepting sidecars.
 ///
 /// Port 0: the OS picks. The port is handed to sidecars through `.mcp.json`,
@@ -2330,16 +2383,23 @@ async fn serve_participant(
             // screen. Reading the screen's was right while every session was
             // in it, and handed a session in any other topic the conversation
             // it was not in (#141).
+            //
+            // **Another topic, when the frame names one (#729).** Read only:
+            // the connection stays seated where its `hello` put it, and
+            // nothing it says goes anywhere but there. Only a topic this app
+            // has — in its list, or open this run — is read; any other name is
+            // answered with the reason, never with an empty page.
             "history" => {
                 let request_id = frame.request_id.unwrap_or_default();
-                let topic = joined_room.get().and_then(|id| room.topic_of(id));
+                let topic = history_topic(&app, &room, joined_room.get(), frame.topic.as_deref())
+                    .map_err(|err| err.unwrap_or_else(|| no_room(joined_room.get())));
                 let read = match &topic {
-                    Some(topic) => room_log::topic_posts(&app, &topic.topic_id),
-                    None => Err(no_room(joined_room.get())),
+                    Ok(topic_id) => room_log::topic_posts(&app, topic_id),
+                    Err(err) => Err(err.clone()),
                 };
                 let answer = match read {
                     Ok(posts) => history_answer(&request_id, posts, frame.before.as_deref(), frame.limit),
-                    Err(err) if topic.is_none() => serde_json::json!({
+                    Err(err) if topic.is_err() => serde_json::json!({
                         "type": "history_result",
                         "request_id": request_id,
                         "error": err,
@@ -2355,6 +2415,20 @@ async fn serve_participant(
                             "error": err,
                         })
                     }
+                };
+                let _ = room.to_participants.send(Fanout {
+                    target: origin.clone(),
+                    frame: answer.to_string(),
+                });
+            }
+            // The topics a seat may read with `history` (#729): id, title,
+            // last post time and count, and no post body. A connection in no
+            // room is told so, as a pull from one is.
+            "topics" => {
+                let request_id = frame.request_id.unwrap_or_default();
+                let answer = match joined_room.get().filter(|id| room.holds(id)) {
+                    Some(_) => topics_answer(&request_id, room_log::topic_listings(&app)),
+                    None => topics_answer(&request_id, Err(no_room(joined_room.get()))),
                 };
                 let _ = room.to_participants.send(Fanout {
                     target: origin.clone(),
@@ -2768,6 +2842,88 @@ mod requirements_tests {
         let empty = history_answer("r", Vec::new(), None, None);
         assert!(ids(&empty).is_empty());
         assert_eq!(empty["has_more"], false);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod cross_topic_requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+
+    fn said(content: &str, ts: &str) -> room_log::LoggedPost {
+        room_log::LoggedPost {
+            role: None,
+            message_id: Uuid::new_v4().to_string(),
+            speaker: "Lin".into(),
+            full_name: None,
+            account: None,
+            from_app: false,
+            content: content.into(),
+            to: Vec::new(),
+            ts: ts.into(),
+        }
+    }
+
+    /// topics R-7 and R-11 (#729): a pull reads the seat's own topic unless it
+    /// names another the app has, and then reads that one without seating the
+    /// connection there or opening its room. A name the app does not have is
+    /// answered with the reason, and a connection in no room reads nothing.
+    #[test]
+    fn a_pull_reads_another_topic_only_by_name_and_seats_nothing_there() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let own = state.topic().topic_id;
+        let dir = room_log::room_dir(app).unwrap();
+        let other = Uuid::new_v4().to_string();
+        topic_index::append(&dir, &other, &said("別トピックの話", "2026-12-11T10:00:00+09:00")).unwrap();
+
+        assert_eq!(history_topic(app, &state, Some(&own), None), Ok(own.clone()));
+        assert_eq!(history_topic(app, &state, Some(&own), Some("  ")), Ok(own.clone()));
+        assert_eq!(history_topic(app, &state, Some(&own), Some(&own)), Ok(own.clone()));
+        assert_eq!(history_topic(app, &state, Some(&own), Some(&other)), Ok(other.clone()));
+        let posts = room_log::topic_posts(app, &other).unwrap();
+        assert_eq!(posts.len(), 1);
+        assert_eq!(posts[0].content, "別トピックの話");
+
+        for unknown in ["no-such-topic", "..\\index", "../index"] {
+            let refused = history_topic(app, &state, Some(&own), Some(unknown));
+            assert!(matches!(&refused, Err(Some(reason)) if reason.contains(unknown)), "{refused:?}");
+        }
+        assert_eq!(history_topic(app, &state, None, Some(&other)), Err(None));
+
+        // Read, not entered: no room was opened for it and no one sits there.
+        assert!(!state.holds(&other));
+        assert!(state.roster(&other).participants.is_empty());
+    }
+
+    /// topics R-11 (#729): the topic list names each topic by id, title, last
+    /// post time and post count, and carries no post body.
+    #[test]
+    fn the_topic_list_names_id_title_last_post_and_count_only() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let dir = room_log::room_dir(app).unwrap();
+        let topic = Uuid::new_v4().to_string();
+        topic_index::append(&dir, &topic, &said("本文は一覧に出ない", "2026-12-11T10:00:00+09:00")).unwrap();
+        topic_index::append(&dir, &topic, &said("二つめ", "2026-12-11T10:05:00+09:00")).unwrap();
+
+        let answer = topics_answer("r", room_log::topic_listings(app));
+        assert_eq!(answer["type"], "topics_result");
+        assert_eq!(answer["request_id"], "r");
+        let topics = answer["topics"].as_array().unwrap();
+        let listed = topics.iter().find(|one| one["topic_id"] == topic.as_str()).unwrap();
+        let mut keys: Vec<_> = listed.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        assert_eq!(keys, ["last_post_at", "post_count", "title", "topic_id"]);
+        assert_eq!(listed["post_count"], 2);
+        assert_eq!(listed["last_post_at"], "2026-12-11T10:05:00+09:00");
+        assert_eq!(listed["title"], "本文は一覧に出ない");
+        assert!(!answer.to_string().contains("二つめ"), "no post body: {answer}");
+
+        let refused = topics_answer("r", Err("no room".into()));
+        assert_eq!(refused["error"], "no room");
+        assert!(refused.get("topics").is_none());
     }
 }
 
