@@ -16,6 +16,7 @@
  *   someone posts -> the app types it into this session's terminal
  *   this agent posts -> `say_to_room` tool -> WebSocket frame -> the room
  *   this agent looks back -> `read_room_history` tool -> WebSocket frame -> the room
+ *   this agent looks at the topics -> `list_room_topics` tool -> WebSocket frame -> the room
  *   this agent checks its limit -> `my_usage` tool -> WebSocket frame -> the room
  *
  * The first one does not pass through this process (#183, #195). Every post —
@@ -173,7 +174,7 @@ if (SEAT_REFUSAL === null && ADMISSION_REQUIRED &&
  */
 const UNSEEN_HISTORY = process.env.PULLCEPT_UNSEEN_HISTORY === "1";
 
-const PROTOCOL_VERSION = 11;
+const PROTOCOL_VERSION = 12;
 
 /**
  * What the first line of a post typed into this session's terminal opens with
@@ -220,11 +221,13 @@ function log(line: string): void {
 // Sidecar -> room:
 //   { type: "hello", protocol, name, room?, hue?, account_id? }
 //   { type: "post",  message_id, content, to?: [name], ts, last_seen? }
-//   { type: "history", request_id, limit?, before? }
+//   { type: "history", request_id, limit?, before?, topic? }
+//   { type: "topics", request_id }
 //   { type: "usage", request_id }
 // Room -> sidecar:
 //   { type: "post_result", message_id, delivered, missed }
 //   { type: "history_result", request_id, posts?, has_more?, error? }
+//   { type: "topics_result", request_id, topics?, error? }
 //   { type: "usage_result", request_id, five_hour?, seven_day?, received_at?, error? }
 //
 // The room sends no `post` frames (#195). What is said in the room reaches
@@ -268,6 +271,11 @@ function log(line: string): void {
 // behind the floor, and only the speaker can supply it: whether a post reached
 // the agent's context is decided by where the CLI handed its queued input over,
 // which nothing here can observe (#47).
+//
+// `history` may name another `topic` (#729): read only. The connection stays
+// seated in the room its `hello` named, and nothing is said anywhere else.
+// `topics` lists what can be named there — id, title, last post time and count,
+// no post body.
 //
 // `usage` names no seat (#364). The room answers with the figures of the seat
 // on this connection — its room and the account its `hello` was taken under —
@@ -323,6 +331,24 @@ interface HistoryResultFrame {
   /** True when the topic holds posts older than the oldest one returned. */
   has_more?: boolean;
   /** Set instead of `posts` when the room could not read the topic. */
+  error?: string;
+}
+
+/** One topic as the room's topic list names it (#729). No post body. */
+interface TopicListing {
+  topic_id?: string;
+  title?: string;
+  /** The stamp of the post said last; absent when nothing was said in it. */
+  last_post_at?: string;
+  /** Null when the topic's file could not be read: not the same as none. */
+  post_count?: number | null;
+}
+
+/** The room's answer to one read of the topic list (#729). */
+interface TopicsResultFrame {
+  type: "topics_result";
+  request_id?: string;
+  topics?: TopicListing[];
   error?: string;
 }
 
@@ -522,7 +548,7 @@ const TOOLS = [
   {
     name: "read_room_history",
     description:
-      "Read current topic's past posts, oldest first. For joining " +
+      "Read your topic's past posts (another's via topic), oldest first. For joining " +
       "mid-conversation and needing what you missed; room never delivers past " +
       "posts itself. Call only if you'd otherwise answer without following the " +
       "conversation; else don't. Page doesn't reach start -> call again with " +
@@ -530,6 +556,13 @@ const TOOLS = [
     inputSchema: {
       type: "object" as const,
       properties: {
+        topic: {
+          type: "string",
+          description:
+            "Optional. Another topic's id (from list_room_topics) to read " +
+            "instead of your own, e.g. picking up a conversation moved here. " +
+            "Read-only: you stay in your topic and post nothing there.",
+        },
         limit: {
           type: "number",
           description:
@@ -544,6 +577,21 @@ const TOOLS = [
       },
       required: [] as string[],
     },
+  },
+  /**
+   * The topics there are (#729), so a seat can name one to `read_room_history`.
+   * A read like the pull: no post body, nothing said, no seat taken. Called
+   * only when the session decides to look; the app hands it no topic.
+   */
+  {
+    name: "list_room_topics",
+    description:
+      "List Pullcept's topics: id, title, last post time, post count; no post " +
+      "bodies. Yours is marked. Read one with read_room_history topic = its id, " +
+      "e.g. to pick up a conversation that moved topics. Read-only; posts nothing, " +
+      "joins nothing.",
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    inputSchema: { type: "object" as const, properties: {}, required: [] as string[], additionalProperties: false },
   },
   /**
    * A seat's own usage-limit figures (#364), and the third tool, also a read.
@@ -668,6 +716,10 @@ mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 
     if (name === "read_room_history") return await readHistory(args);
+    if (name === "list_room_topics") {
+      if (args && Object.keys(args).length) return sessionError("list_room_topics takes no arguments");
+      return await readTopics();
+    }
     if (name === "my_usage") return await readUsage();
     if (name === "status") {
       if (args && (Object.keys(args).some((key) => key !== "account_id") || (args.account_id !== undefined && (typeof args.account_id !== "string" || !args.account_id.trim())))) return sessionError("Optional account_id must be a non-empty string; no other arguments accepted");
@@ -878,6 +930,11 @@ async function readHistory(args: Record<string, unknown> | undefined): Promise<{
   const before = typeof args?.before === "string" && args.before.trim()
     ? args.before.trim()
     : undefined;
+  // Another topic, read only (#729). Naming one's own is reading one's own.
+  const topic = typeof args?.topic === "string" && args.topic.trim()
+    ? args.topic.trim()
+    : undefined;
+  const other = topic !== undefined && topic !== ROOM_ID ? topic : undefined;
 
   const requestId = randomUUID();
   // Registered before the frame goes out, so an answer arriving inside the same
@@ -888,6 +945,7 @@ async function readHistory(args: Record<string, unknown> | undefined): Promise<{
     request_id: requestId,
     ...(limit === undefined ? {} : { limit }),
     ...(before ? { before } : {}),
+    ...(topic ? { topic } : {}),
   });
 
   if (!sent) {
@@ -925,7 +983,58 @@ async function readHistory(args: Record<string, unknown> | undefined): Promise<{
     };
   }
 
-  return { content: [{ type: "text", text: describeHistory(result) }] };
+  return { content: [{ type: "text", text: describeHistory(result, other) }] };
+}
+
+/**
+ * Ask the room for the topic list (#729), and write it one topic a line,
+ * newest first as the screen's list is read. This seat's own topic is marked
+ * here, from the id it was launched into; the room's answer carries no more
+ * than the four fields.
+ */
+async function readTopics(): Promise<{
+  content: { type: "text"; text: string }[];
+  isError?: boolean;
+}> {
+  const requestId = randomUUID();
+  const answered = awaitTopicsResult(requestId);
+  if (!sendToRoom({ type: "topics", request_id: requestId })) {
+    abandonTopics(requestId);
+    await answered;
+    return {
+      content: [{ type: "text", text: `Not read: the room socket is not connected (${roomStatus()}).` }],
+      isError: true,
+    };
+  }
+  const result = await answered;
+  if (result === null) {
+    return {
+      content: [{ type: "text", text: `Not read: the room did not answer (${roomStatus()}).` }],
+      isError: true,
+    };
+  }
+  if (typeof result.error === "string") {
+    return { content: [{ type: "text", text: `Not read: ${result.error}` }], isError: true };
+  }
+  return { content: [{ type: "text", text: describeTopics(result.topics ?? [], ROOM_ID) }] };
+}
+
+/** The topic list, newest first, one line a topic, this seat's own marked. */
+function describeTopics(topics: TopicListing[], own: string | null): string {
+  if (topics.length === 0) return "No topics are listed yet.";
+  const lines = [...topics].reverse().map((one) => {
+    const id = one.topic_id ?? "?";
+    const title = one.title ? `"${one.title}"` : "(untitled)";
+    const count = typeof one.post_count === "number" ? `${one.post_count} posts` : "posts unreadable";
+    const last = one.last_post_at ? `, last ${one.last_post_at}` : "";
+    return `- ${id} ${title}: ${count}${last}${id === own ? " (yours)" : ""}`;
+  });
+  return [
+    "Topics, newest first:",
+    ...lines,
+    "",
+    "Read one with read_room_history topic = its id. Reading does not join it.",
+  ].join("\n");
 }
 
 /**
@@ -1009,14 +1118,19 @@ function localMinute(seconds: number, includeSeconds = false): string {
     `${sign}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
 }
 
-/** One page of a topic, oldest first, written the way a refusal writes posts. */
-function describeHistory(result: HistoryResultFrame): string {
+/**
+ * One page of a topic, oldest first, written the way a refusal writes posts.
+ * `other` names the topic when it is not this seat's own (#729), so the page
+ * says whose it is and the next page is asked of the same topic.
+ */
+function describeHistory(result: HistoryResultFrame, other?: string): string {
   const posts = result.posts ?? [];
+  const where = other ? `topic ${other}` : "this topic";
   if (posts.length === 0) {
     // Said as the state it is. "No result" would read as a failure, and this is
     // an answer: nothing has been said in this topic yet, or nothing before the
     // point asked about.
-    return "Nothing was said in this topic before this point.";
+    return `Nothing was said in ${where} before this point.`;
   }
   const lines = posts.map((one) => {
     const addressee = addressedTo(one.to);
@@ -1025,13 +1139,16 @@ function describeHistory(result: HistoryResultFrame): string {
     return `- ${ts}[${id}] ${one.speaker ?? "someone"}${one.full_name ? ` (${one.full_name})` : ""}${addressee}: ${one.content ?? ""}`;
   });
   const oldest = posts[0]?.message_id;
+  const again = other ? `topic: "${other}", before: "${oldest}"` : `before: "${oldest}"`;
   const tail = result.has_more
     ? oldest
-      ? `There is more before this. Call read_room_history again with before: "${oldest}".`
+      ? `There is more before this. Call read_room_history again with ${again}.`
       : "There is more before this."
     : "This is the beginning of the topic.";
   return [
-    "What was said in this topic before now, oldest first:",
+    other
+      ? `What was said in ${where} before now, oldest first (read only; you are not in that topic):`
+      : "What was said in this topic before now, oldest first:",
     ...lines,
     "",
     tail,
@@ -1116,6 +1233,29 @@ async function sessionRequest(type: string, fields: Record<string, unknown>) {
   if (result === null) return sessionError("Session request unconfirmed (disconnected or timed out). Query operation_id or retry with the SAME operation_id; do not create a new ID.");
   if (result.error) return sessionError(result.error);
   return { content: [{ type: "text" as const, text: JSON.stringify(result.result) }] };
+}
+
+/** Reads of the topic list waiting for the room's answer, by request id (#729). */
+const awaitingTopics = new Map<string, (result: TopicsResultFrame | null) => void>();
+
+function awaitTopicsResult(requestId: string): Promise<TopicsResultFrame | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      awaitingTopics.delete(requestId);
+      resolve(null);
+    }, POST_RESULT_TIMEOUT);
+    timer.unref?.();
+    awaitingTopics.set(requestId, (result) => {
+      clearTimeout(timer);
+      awaitingTopics.delete(requestId);
+      resolve(result);
+    });
+  });
+}
+
+/** Give up on one read of the list: nothing will come for it. */
+function abandonTopics(requestId: string): void {
+  awaitingTopics.get(requestId)?.(null);
 }
 
 /** Reads of this seat's usage waiting for the room's answer, by request id. */
@@ -1209,6 +1349,7 @@ function abandonPendingPosts(): void {
   for (const settle of [...awaitingResult.values()]) settle(null);
   for (const settle of [...awaitingHistory.values()]) settle(null);
   for (const settle of [...awaitingUsage.values()]) settle(null);
+  for (const settle of [...awaitingTopics.values()]) settle(null);
   for (const settle of [...awaitingSessions.values()]) settle(null);
 }
 
@@ -1294,6 +1435,10 @@ function connectRoom(): void {
     // in order not to do.
     else if (frame.type === "history_result") settleHistoryResult(frame as HistoryResultFrame);
     else if (frame.type === "usage_result") settleUsageResult(frame as UsageResultFrame);
+    else if (frame.type === "topics_result") {
+      const result = frame as TopicsResultFrame;
+      if (typeof result.request_id === "string") awaitingTopics.get(result.request_id)?.(result);
+    }
     else if (frame.type === "session_result") {
       const result = frame as SessionResultFrame;
       if (typeof result.request_id === "string") awaitingSessions.get(result.request_id)?.(result);

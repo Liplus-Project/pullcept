@@ -386,6 +386,53 @@ pub fn topic_posts(app: &AppHandle, topic_id: &str) -> Result<Vec<LoggedPost>, S
     Ok(posts)
 }
 
+/// One topic as a seat's topic list names it (#729).
+///
+/// The id to read it by, the title, and how much has been said in it and when
+/// last — enough to choose which one to read, and no post body: reading the
+/// topic is what the pull is for. `post_count` is `None` when the topic's file
+/// could not be read, which is a different answer from no posts.
+#[derive(Debug, Clone, Serialize)]
+pub struct TopicListing {
+    pub topic_id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_post_at: Option<String>,
+    pub post_count: Option<usize>,
+}
+
+/// Every topic in the index, oldest first as the index keeps them, with how
+/// many posts each holds and the stamp of its last (#729).
+///
+/// The index is read under its lock and the lock released before any topic's
+/// file is opened, as the pull does. A topic whose file cannot be read is still
+/// listed, with no count, and the failure goes where a failed read goes.
+pub fn topic_listings(app: &AppHandle) -> Result<Vec<TopicListing>, String> {
+    let topics = {
+        let _guard = INDEX_LOCK.lock();
+        read_index(app)?.topics
+    };
+    let dir = room_dir(app)?;
+    Ok(topics
+        .into_iter()
+        .map(|topic| {
+            let (post_count, last_post_at) = match topic_index::summary(&dir, &topic.topic_id) {
+                Ok((count, last)) => (Some(count), last),
+                Err(err) => {
+                    report(app, err);
+                    (None, None)
+                }
+            };
+            TopicListing {
+                topic_id: topic.topic_id,
+                title: topic.title,
+                last_post_at,
+                post_count,
+            }
+        })
+        .collect())
+}
+
 /// Whether anything has been said in a topic, without reading what.
 ///
 /// What a launch asks to decide whether the session it is seating is being put

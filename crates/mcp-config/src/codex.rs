@@ -60,7 +60,7 @@ pub(crate) fn room_server_definition(own: &str, command: &str, args: &[String]) 
     // The only registration (#297). The whole table, so it works before project trust
     // and an entry left in a trusted project's config cannot override this launch.
     let args = args.iter().map(|arg| instruction_value(arg)).collect::<Vec<_>>().join(",");
-    format!("mcp_servers.{own}={{command={},args=[{args}],env_vars=[{vars}],enabled=true,tools={{say_to_room={{approval_mode='approve'}},read_room_history={{approval_mode='approve'}},my_usage={{approval_mode='approve'}},status={{approval_mode='approve'}},list_account_sessions={{approval_mode='approve'}},account_session_status={{approval_mode='approve'}},control_account_session={{approval_mode='approve'}},mcp_server_status={{approval_mode='approve'}},restart_mcp_server={{approval_mode='approve'}}}}}}", instruction_value(command))
+    format!("mcp_servers.{own}={{command={},args=[{args}],env_vars=[{vars}],enabled=true,tools={{say_to_room={{approval_mode='approve'}},read_room_history={{approval_mode='approve'}},list_room_topics={{approval_mode='approve'}},my_usage={{approval_mode='approve'}},status={{approval_mode='approve'}},list_account_sessions={{approval_mode='approve'}},account_session_status={{approval_mode='approve'}},control_account_session={{approval_mode='approve'}},mcp_server_status={{approval_mode='approve'}},restart_mcp_server={{approval_mode='approve'}}}}}}", instruction_value(command))
 }
 
 /// The room server's command and arguments as its table carries them, or why
@@ -1275,6 +1275,11 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         );
         assert_eq!(
             own["tools"]["read_room_history"]["approval_mode"].as_str(),
+            Some("approve")
+        );
+        // #729: the topic list is a read like the pull.
+        assert_eq!(
+            own["tools"]["list_room_topics"]["approval_mode"].as_str(),
             Some("approve")
         );
         assert_eq!(

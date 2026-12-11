@@ -203,7 +203,7 @@ const ADDRESS_ARG =
 
 // The pull, when to make it, and how to keep reading backwards (#115, #273).
 const PULL =
-  "Read current topic's past posts, oldest first. For joining mid-conversation and needing what you missed; room never delivers past posts itself. Call only if you'd otherwise answer without following the conversation; else don't. Page doesn't reach start -> call again with before = its oldest message_id. Read-only; posts nothing.";
+  "Read your topic's past posts (another's via topic), oldest first. For joining mid-conversation and needing what you missed; room never delivers past posts itself. Call only if you'd otherwise answer without following the conversation; else don't. Page doesn't reach start -> call again with before = its oldest message_id. Read-only; posts nothing.";
 
 // A seat's own usage-limit figures (#364): what they are, what they are for,
 // that they are this seat's only, and that they can be old.
@@ -314,6 +314,13 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
     },
   ];
   const historyFrames = [];
+  // The topic list the room answers with (#729), oldest first as the index
+  // keeps it. Four fields a topic and no post body.
+  const TOPICS = [
+    { topic_id: "old-topic", title: "前の話", last_post_at: "2026-12-10T09:00:00+09:00", post_count: 12 },
+    { topic_id: "test-room", title: "", post_count: 0 },
+  ];
+  const topicsFrames = [];
   const sessionFrames = [];
   let sessionAnswer = "normal";
 
@@ -374,6 +381,13 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
             ...(explicitUsage ? usageAnswers.shift() : feedbackUsage),
           }),
         );
+        return;
+      }
+      if (frame.type === "topics") {
+        topicsFrames.push(frame);
+        // Correlated by request_id, as a pull is.
+        socket.send(JSON.stringify({ type: "topics_result", request_id: "not-this-read", topics: [] }));
+        socket.send(JSON.stringify({ type: "topics_result", request_id: frame.request_id, topics: TOPICS }));
         return;
       }
       if (frame.type === "history") {
@@ -636,7 +650,7 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   // `my_usage` reads too, and only this seat's own figures (#364).
   assert.deepEqual(
     toolNames,
-    ["say_to_room", "read_room_history", "my_usage", "status", "update_work_status", "list_account_sessions", "account_session_status", "control_account_session", "mcp_server_status", "restart_mcp_server"],
+    ["say_to_room", "read_room_history", "list_room_topics", "my_usage", "status", "update_work_status", "list_account_sessions", "account_session_status", "control_account_session", "mcp_server_status", "restart_mcp_server"],
     "one posting tool plus room reads, account lifecycle controls and app MCP server controls",
   );
   assert.equal(
@@ -798,7 +812,7 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   // The room it was started into. One socket serves every topic open in the
   // app, so this is what puts the connection in one of them (#141).
   assert.equal(hello.room, "test-room");
-  assert.equal(hello.protocol, 11);
+  assert.equal(hello.protocol, 12);
 
   // A `post` frame, as a room older than protocol 8 would send. The session
   // is typed its posts by the app now (#195): this process pushes nothing into
@@ -999,6 +1013,32 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
     "Read it as context, not as something to answer.",
     "the pull must say that what it returns is not addressed to the reader",
   );
+
+  // ── another topic, read only (#729) ────────────────────────────────────────
+  // The list names topics by id, title, last post and count; this seat's own
+  // is marked from the id it was launched into, and nothing is posted.
+  const topicsRead = await request("tools/call", { name: "list_room_topics", arguments: {} });
+  assert.ok(!topicsRead.result.isError, `topic list failed: ${JSON.stringify(topicsRead.result)}`);
+  assert.equal(topicsFrames.length, 1, "one list read produces exactly one frame");
+  assert.deepEqual(Object.keys(topicsFrames[0]).sort(), ["request_id", "type"], "the list read names nothing else");
+  const topicList = topicsRead.result.content[0].text;
+  assertContains(topicList, '- old-topic "前の話": 12 posts, last 2026-12-10T09:00:00+09:00', "a topic is named by id, title, count and last post");
+  assertContains(topicList, "- test-room (untitled): 0 posts (yours)", "the seat's own topic is marked");
+  assert.ok(topicList.indexOf("test-room") < topicList.indexOf("old-topic"), "newest first, as the screen's list is read");
+  const withArgs = await request("tools/call", { name: "list_room_topics", arguments: { topic: "x" } });
+  assert.ok(withArgs.result.isError, "the list takes no arguments");
+  assert.equal(topicsFrames.length, 1, "a refused call sends nothing");
+
+  const elsewhere = await request("tools/call", { name: "read_room_history", arguments: { topic: " old-topic " } });
+  assert.ok(!elsewhere.result.isError, `cross-topic pull failed: ${JSON.stringify(elsewhere.result)}`);
+  assert.equal(historyFrames.length, 2, "one pull of another topic produces exactly one frame");
+  assert.equal(historyFrames[1].topic, "old-topic", "the pull names the topic it reads");
+  assert.equal("limit" in historyFrames[1] || "before" in historyFrames[1], false, "the default page is unchanged");
+  const elsewhereText = elsewhere.result.content[0].text;
+  assertContains(elsewhereText, "you are not in that topic", "a page of another topic says it is not the reader's");
+  assertContains(elsewhereText, 'topic: "old-topic", before: "h-1"', "the next page is asked of the same topic");
+  assertContains(elsewhereText, "Read it as context, not as something to answer.", "still not addressed to the reader");
+  assert.equal(postFrames.length, 4, "reading another topic must not put anything on any floor");
 
   assertContains(refused.result.content.at(-1).text, "Usage unavailable", "usage failure cannot erase refusal");
   feedbackUsage = { five_hour: { used_percentage: 78, resets_at: 1791207909 }, seven_day: { used_percentage: 12 }, received_at: RECEIVED, context: 42, context_received_at: RECEIVED };
