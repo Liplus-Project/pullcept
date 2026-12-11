@@ -372,10 +372,13 @@ test("post-attachments-view R-5: with reduced motion the picture appears at once
 /** Fill the room with lines read back, so it scrolls. */
 const fill = (page, count = 60) => run(page, "drawTopic(arg)", Array.from({ length: count }, (_, i) => ({ message_id: `m${i}`, speaker: "Lin", content: `line ${i}\n${"words ".repeat(20)}`, ts: new Date().toISOString() })));
 /** Put the room `px` from its top (or its foot, negative), at once, as the person's own scroll would. */
-const scrollRoom = (page, top) => page.locator("#room").evaluate((e, top) => {
-  e.scrollTo({ top: top < 0 ? e.scrollHeight - e.clientHeight + top : top, behavior: "instant" });
+const scrollRoom = (page, top) => page.locator("#room").evaluate((e, top) => new Promise((done) => {
+  const to = Math.max(0, top < 0 ? e.scrollHeight - e.clientHeight + top : top);
+  // The scroll's own scrollend arrives later; wait for it so it is not read as the end of a glide begun after.
+  if (Math.abs(e.scrollTop - to) >= 1) { e.addEventListener("scrollend", () => done(), { once: true }); setTimeout(done, 1000); } else setTimeout(done, 0);
+  e.scrollTo({ top: to, behavior: "instant" });
   e.dispatchEvent(new Event("scroll"));
-}, top);
+}), top);
 const distance = (page) => page.locator("#room").evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight);
 
 test("room-scrolling R-2: one test, within 40px of the foot, decides both following and the button; a glide under way counts as the foot", { timeout: 60000 }, async (t) => {

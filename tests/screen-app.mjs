@@ -76,7 +76,8 @@ export function useApp() {
      * `storage` seeds localStorage before the app reads it.
      */
     async open(t, { data = stub(), viewport = { width: 1280, height: 900 }, colorScheme = "light", reducedMotion = "no-preference", init = "", storage = {}, wait = true } = {}) {
-      const context = await browser.newContext({ viewport, colorScheme, reducedMotion });
+      // The screen is read in Japanese, whatever the runner's own locale: 23:58, not 11:58 PM.
+      const context = await browser.newContext({ viewport, colorScheme, reducedMotion, locale: "ja-JP" });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(String(error)));
