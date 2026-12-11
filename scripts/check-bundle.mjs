@@ -4,6 +4,8 @@
 //
 //   node scripts/check-bundle.mjs [target dir]   default src-tauri/target/release
 //
+// - both installers must also carry LICENSE, NOTICE.txt and the two
+//   THIRD-PARTY-NOTICES files beside pullcept.exe (third-party-notices R-5);
 // - the MSI is unpacked with `msiexec /a` (an administrative image: nothing is
 //   installed) and must hold node.exe beside pullcept.exe and sidecar/ beside
 //   them with index.mjs, webhook-bridge.mjs and the helpers;
@@ -23,6 +25,8 @@ import { COPIED } from "./build-sidecar.mjs";
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TARGET = process.argv[2] ?? join(REPO, "src-tauri", "target", "release");
 const SIDECAR_FILES = ["index.mjs", "webhook-bridge.mjs", ...COPIED];
+/** The licence and notice files tauri.conf.json's bundle.resources puts beside pullcept.exe. */
+const NOTICE_FILES = ["LICENSE", "NOTICE.txt", "THIRD-PARTY-NOTICES.txt", "THIRD-PARTY-NOTICES-RUST.txt"];
 
 const fail = (message) => {
   console.error(`check-bundle: ${message}`);
@@ -63,7 +67,7 @@ const files = walk(image);
 const exe = files.find((file) => file.toLowerCase().endsWith("/pullcept.exe"));
 if (!exe) fail("the MSI holds no pullcept.exe");
 const appDir = dirname(exe);
-for (const file of ["node.exe", ...SIDECAR_FILES.map((name) => `sidecar/${name}`)]) {
+for (const file of ["node.exe", ...SIDECAR_FILES.map((name) => `sidecar/${name}`), ...NOTICE_FILES]) {
   if (!files.includes(`${appDir}/${file}`)) fail(`the MSI holds no ${file} beside pullcept.exe`);
 }
 const node = join(image, appDir, "node.exe");
@@ -78,7 +82,11 @@ if (sevenZip.error) {
   for (const file of ["node.exe", "sidecar/index.mjs", "sidecar/webhook-bridge.mjs"]) {
     if (!listing.includes(file)) fail(`the NSIS setup holds no ${file}`);
   }
-  console.log("NSIS setup holds node.exe and the sidecar");
+  const entries = listing.split(/\r?\n/).map((line) => line.trim().split(/\s+/).at(-1));
+  for (const file of NOTICE_FILES) {
+    if (!entries.some((entry) => entry === file || entry.endsWith(`/${file}`))) fail(`the NSIS setup holds no ${file}`);
+  }
+  console.log("NSIS setup holds node.exe, the sidecar and the notices");
 }
 
 const version = execFileSync(node, ["--version"], { encoding: "utf8" }).trim();
