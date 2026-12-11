@@ -41,14 +41,19 @@
 
 ## 確認方法
 
-- **R-1**・**R-2** — 未。
-- **R-3** — 未。
+- **R-1** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-1: …」。
+- **R-2** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-2: …」（三つ: 既定で畳むことと開閉、頼まない終了で開くこと、再読み込みの後）。
+- **R-3** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-3: …」。
 - **R-4** — `sidecar/test/frontend-lifecycle.test.mjs`「sessions subscribe in order, keep topics separate, and release listeners/timers/emulator on discard」。
 - **R-5** — `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」（行の選択で畳んだ面が開かないこと）。
-- **R-6**・**R-7** — 未。
-- **R-8** — `sidecar/test/frontend-lifecycle.test.mjs`「an unknown stored cursor shape falls back to the block default」。カーソルの色は未。
+- **R-6** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-6: …」。
+- **R-7** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-7: …」（二つ: WebGL が始まらないときの DOM の描画、WebGL で開きコンテキストを失うと DOM へ戻ること。WebGL の無い環境では後者を skip する）。ブロック要素の丸めは `sidecar/test/screen-static.test.mjs`「terminal-pane R-7: …」（インストール時のパッチが当たり、隣り合う四角が整数ピクセルで接すること）。実際のマスコットの見え方は未（実機の目視）。
+- **R-8** — `sidecar/test/frontend-lifecycle.test.mjs`「an unknown stored cursor shape falls back to the block default」。カーソルの色と端末の地と文字は `tests/display-terminal.browser.test.mjs`「terminal-pane R-8: …」。
 - **R-9** — `sidecar/test/frontend-lifecycle.test.mjs`「display initialization restores fonts before wiring changes without writing defaults」。
-- **R-10**〜**R-13** — 未。
+- **R-10** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-10: …」。
+- **R-11** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-11: …」。
+- **R-12** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-12: …」。
+- **R-13** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-13: …」。
 - **R-14** — `portable-pty-patch` の `conpty_exit` のテスト（子が自分で終わっても出力は終わらず、master を捨てると終わること）。
 
 ## 実現

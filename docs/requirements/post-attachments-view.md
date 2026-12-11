@@ -27,7 +27,11 @@
 
 ## 確認方法
 
-- **R-1**〜**R-5** — 未。
+- **R-1** — `tests/conversation-view.browser.test.mjs`「post-attachments-view R-1: …」。
+- **R-2** — `tests/conversation-view.browser.test.mjs`「post-attachments-view R-2: …」。
+- **R-3** — `tests/conversation-view.browser.test.mjs`「post-attachments-view R-3: …」。
+- **R-4** — `tests/conversation-view.browser.test.mjs`「post-attachments-view R-4: …」。
+- **R-5** — `tests/conversation-view.browser.test.mjs`「post-attachments-view R-5: …」（二つ: 拡大の表示と閉じ方、動きを減らす設定ではすぐ出ること）。
 
 ## 実現
 

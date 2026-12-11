@@ -36,16 +36,16 @@
 
 ## 確認方法
 
-- **R-1** — 未。
-- **R-2** — 未。
-- **R-3** — `topic-index` の `the_app_s_own_post_is_read_back_as_the_app_s`（印がログから読み戻ること）。画面のアイコンは未。
-- **R-4** — 未。
-- **R-5** — 未。
-- **R-6** — 未。
+- **R-1** — `tests/conversation-view.browser.test.mjs`「conversation-view R-1: …」。
+- **R-2** — `tests/conversation-view.browser.test.mjs`「conversation-view R-2: …」。
+- **R-3** — `topic-index` の `the_app_s_own_post_is_read_back_as_the_app_s`（印がログから読み戻ること）。画面のアイコンは `tests/conversation-view.browser.test.mjs`「conversation-view R-3: …」。
+- **R-4** — `tests/conversation-view.browser.test.mjs`「conversation-view R-4: …」。
+- **R-5** — `tests/conversation-view.browser.test.mjs`「conversation-view R-5: …」。
+- **R-6** — `tests/conversation-view.browser.test.mjs`「conversation-view R-6: …」。
 - **R-7** — `sidecar/test/nickname-ui.test.mjs`「conversation headers show the posting nickname in history and new messages」。
-- **R-8** — 未。
+- **R-8** — `tests/conversation-view.browser.test.mjs`「conversation-view R-8: …」。
 - **R-9** — `tests/room-accessibility.browser.test.mjs`「on a wide window the conversation and the composer share one centred column」「on a narrow window the column is the room」。
-- **R-10** — 未。
+- **R-10** — `tests/conversation-view.browser.test.mjs`「conversation-view R-10: …」。
 
 ## 実現
 

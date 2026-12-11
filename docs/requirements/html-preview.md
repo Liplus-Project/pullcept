@@ -37,7 +37,7 @@
 ## 確認方法
 
 - **R-1**〜**R-3**・**R-5**〜**R-9** — `tests/html-preview.browser.test.mjs`「real Chromium preview boundary and lifecycle」（ブラウザでの境界と寿命）。独立ウィンドウと子ビューの実機での動きは未。
-- **R-4** — 未。
+- **R-4** — `tests/html-preview-window.browser.test.mjs`「html-preview R-4: …」（四つ: 帯の並びと本体と同じ窓のボタン、帯のドラッグとダブルクリックとボタンの操作、最大化の名前と絵の入れ替わり、注記の位置とコードの文字表示）。窓の題は `src-tauri` の `html_preview::requirements_tests::the_separate_window_is_titled_after_its_file`。実際の窓の移動・最大化と画面端への引き寄せは未（実機の OS の窓）。
 - **R-10** — `sidecar/test/app-command-acl.test.mjs`「no capability reaches the HTML preview's views」「no other capability grants an app command」。
 
 ## 実現

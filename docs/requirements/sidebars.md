@@ -32,7 +32,13 @@
 
 ## 確認方法
 
-- **R-1**〜**R-7** — 未。
+- **R-1** — `tests/window-chrome.browser.test.mjs`「sidebars R-1: …」。
+- **R-2** — `tests/window-chrome.browser.test.mjs`「sidebars R-2: …」。
+- **R-3** — `tests/window-chrome.browser.test.mjs`「sidebars R-3: …」。
+- **R-4** — `tests/window-chrome.browser.test.mjs`「sidebars R-4: …」。
+- **R-5** — `tests/window-chrome.browser.test.mjs`「sidebars R-5: …」。
+- **R-6** — `tests/window-chrome.browser.test.mjs`「sidebars R-6: …」。
+- **R-7** — `tests/window-chrome.browser.test.mjs`「sidebars R-7: …」。
 - **R-8**・**R-9** — `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」（右の面のつまみのドラッグとダブルクリック）。
 
 ## 実現

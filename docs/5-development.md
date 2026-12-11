@@ -98,6 +98,10 @@ CI が実行するもの:
 | `cargo test`（`crates/character-file`） | アカウントのキャラのファイル（#100。種別・作業ディレクトリ・キャラクターからの場所、名前の検査と Codex の文法、作業ディレクトリの外へ出る junction の拒否と中の junction の書き通し、新規作成、空の本文と変わらない本文を書かないこと、開いた後の変更を上書きしないこと、改行と BOM の保持、128 KiB の上限、UTF-8 でないファイルの拒否、frontmatter の `name:`、同じファイルを着る他のアカウント） |
 | `cargo test`（`crates/post-link`） | 発言のリンクが開いてよいもの（#349。`http://` / `https://` だけを大文字小文字を問わず通すこと、ほかの scheme と host の無い URL と空白を含む URL を拒むこと、ドライブと UNC のパスだけを通し相対パス・装置の形・verbatim の形・ドライブの後のコロンを拒むこと、開くと実行される拡張子を名前の末尾の `.` と空白を除いて読むこと、フォルダ・ファイル・実行されるファイル・プログラムの名前のフォルダの開き方、存在しないパスの「見つかりません」） |
 
+### 画面の要求の試験（#676）
+
+`tests/*.browser.test.mjs` のうち `tests/screen-app.mjs` を読み込むもの（会話面、入力欄、表示の設定と端末面、アカウントの一覧と窓、タイトルバーと左右の面と終了、色と動き）は、vite の開発サーバで `index.html` をそのまま開き、`window.__TAURI_INTERNALS__` を差し替えて Tauri のコマンドとイベントを偽の答えで受ける。`src/main.ts` のモジュールの中で式を評価する口（`window.appTest.run`）をテストの間だけ変換で足し、席の起動や発言の描画を製品の関数で起こす。`npm run preview:test` に並べ、CI でも Windows Edge で実行する。窓の操作はコマンドの呼び出しまでを確かめ、実際の窓の移動・画面端への引き寄せ・Alt+F4・タスクバーの表示は実機で見る。タイトルバーの掴みは `Cargo.lock` の版の Tauri の `drag.js` を cargo の registry から読み込んで走らせ、crate が取得されていない環境では skip する。独立ウィンドウの帯は `tests/html-preview-window.browser.test.mjs` が `html-preview.html` を開き、窓の操作のナビゲーションを route で止めて数える。ファイルから読める要求（アプリのアイコン、窓の設定と権限、端末の WebGL のパッチ）は `sidecar/test/screen-static.test.mjs` が持つ。
+
 ## 往復が成立しないときの切り分け
 
 上流から順に確認する。各段は下流の前提であるため、順序を飛ばさない。

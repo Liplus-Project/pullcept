@@ -34,7 +34,15 @@
 
 ## 確認方法
 
-- **R-1**〜**R-9** — 未。
+- **R-1** — `tests/window-chrome.browser.test.mjs`「titlebar R-1: …」。標準の枠を持たないことは `sidecar/test/screen-static.test.mjs`「titlebar R-1, R-9: …」（`decorations: false`）。
+- **R-2** — `tests/window-chrome.browser.test.mjs`「titlebar R-2: …」。
+- **R-3** — `tests/window-chrome.browser.test.mjs`「titlebar R-3: …」。
+- **R-4** — `tests/window-chrome.browser.test.mjs`「titlebar R-4: …」（`Cargo.lock` の版の Tauri の `drag.js` を読み込み、帯の空き・人数・アイコンで `start_dragging`、ダブルクリックで `internal_toggle_maximize` が呼ばれ、ボタンでは呼ばれないこと。crate が取得されていない環境では skip する）。実際の窓の移動と Win+矢印・画面端への引き寄せは未（実機の OS の窓）。
+- **R-5** — `tests/window-chrome.browser.test.mjs`「titlebar R-5: …」。
+- **R-6** — `tests/window-chrome.browser.test.mjs`「titlebar R-6: …」。
+- **R-7** — `tests/window-chrome.browser.test.mjs`「titlebar R-7: …」。
+- **R-8** — `tests/window-chrome.browser.test.mjs`「titlebar R-8: …」。
+- **R-9** — `sidecar/test/screen-static.test.mjs`「titlebar R-1, R-9: …」（設定ファイルの題が `Pullcept` で、`src/` が題を書き換えないこと）。タスクバーのサムネイルと Alt+Tab の表示は未（実機の OS）。
 
 ## 実現
 

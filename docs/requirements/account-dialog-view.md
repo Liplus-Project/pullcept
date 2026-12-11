@@ -31,10 +31,13 @@
 
 ## 確認方法
 
-- **R-1**〜**R-3** — 未。
+- **R-1** — `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-1: …」。
+- **R-2** — `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-2: …」。
+- **R-3** — `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-3: …」。
 - **R-4** — `sidecar/test/frontend-lifecycle.test.mjs`「legacy accounts default remote off; opting in requires app-server and round-trips on save」「resume prompt switch: legacy accounts are on, off round-trips, shown only for Claude Code and Codex CLI」「Claude Code remote switch mirrors --rc / --remote-control in the options and edits them (#432)」、`tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
-- **R-5** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」（項目の切り替え）。種別ごとの項目の網羅は未。
-- **R-6**・**R-7** — 未。
+- **R-5** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」（項目の切り替え）。種別ごとの項目と、開くたびに「基本」から始まることは `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-5: …」。
+- **R-6** — `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-6: the sections are one form: …」（書きかけが消えないこと、保存が見えていない項目も読むこと、止める理由とボタンがどの項目にも出ること、拒否した欄の項目へ切り替わること）。その欄に焦点が残ることは `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-6: a refusal about a field out of view leaves the focus on that field: …」を todo として置いた（#720）。
+- **R-7** — `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-7: …」。
 - **R-8** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」（DOM の順と画面の上の位置）。
 
 ## 実現

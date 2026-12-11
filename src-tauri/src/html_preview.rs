@@ -344,3 +344,16 @@ pub fn close(app: &tauri::AppHandle) {
         let _ = preview.destroy();
     }
 }
+
+#[cfg(test)]
+mod requirements_tests {
+    use super::*;
+
+    /// html-preview R-4 (#676): the separate window is titled after its file,
+    /// "Pullcept" alone when the file has no name.
+    #[test]
+    fn the_separate_window_is_titled_after_its_file() {
+        assert_eq!(window_title("report.html"), "report.html - Pullcept");
+        assert_eq!(window_title(""), "Pullcept");
+    }
+}

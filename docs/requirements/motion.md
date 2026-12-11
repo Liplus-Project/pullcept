@@ -28,7 +28,13 @@
 
 ## 確認方法
 
-- **R-1**〜**R-7** — 未。
+- **R-1** — `tests/theme-motion.browser.test.mjs`「motion R-1: with reduced motion nothing moves: …」。スタイルシートのすべての動きが `no-preference` の中にあることは `tests/theme-motion.browser.test.mjs`「motion R-1: every animation and transition in the style sheets is inside prefers-reduced-motion: no-preference: …」を todo として置いた（#721）。
+- **R-2** — `tests/theme-motion.browser.test.mjs`「motion R-2: …」。
+- **R-3** — `tests/theme-motion.browser.test.mjs`「motion R-3: …」。
+- **R-4** — `tests/theme-motion.browser.test.mjs`「motion R-4: …」。
+- **R-5** — `tests/theme-motion.browser.test.mjs`「motion R-5: …」。
+- **R-6** — `tests/theme-motion.browser.test.mjs`「motion R-6: …」。
+- **R-7** — `tests/participant-details.browser.test.mjs`「participant details use actual index, styles and row controller without starting terminals」（進行中の印が `step-spin` で回り、動きを減らす設定では止まること）。
 
 ## 実現
 

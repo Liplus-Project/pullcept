@@ -40,12 +40,12 @@
 - **R-3** — `sidecar/test/post-links-ui.test.mjs`「no other scheme is a link, nor a path inside one」。
 - **R-4** — `sidecar/test/post-links-ui.test.mjs`「a path stops where a name cannot go on」。
 - **R-5** — `sidecar/test/post-links-ui.test.mjs`「http and https URLs are links, and the sentence's punctuation is not part of them」「a closing bracket stays when it closes something in the link」。
-- **R-6** — 未。
+- **R-6** — `tests/conversation-view.browser.test.mjs`「post-links R-6: …」。
 - **R-7** — `post-link` の `documents_and_extensionless_names_open`、`what_is_at_the_path_decides_the_action`。
 - **R-8** — `post-link` の `programs_scripts_and_shortcuts_are_shown_not_run`。
 - **R-9** — `post-link` の `a_path_that_is_not_there_says_so`。
 - **R-10** — `post-link` の `a_url_names_a_host_and_is_one_run_of_text`、`a_path_of_another_shape_is_refused_before_the_disk`。
-- **R-11** — 未。
+- **R-11** — `tests/conversation-view.browser.test.mjs`「post-links R-11: …」。
 - **R-12** — `sidecar/test/post-links-ui.test.mjs`「newlines and spaces come back as they were」。
 
 ## 実現

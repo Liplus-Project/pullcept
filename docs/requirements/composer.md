@@ -43,16 +43,18 @@
 
 ## 確認方法
 
-- **R-1** — 未。
-- **R-2** — 未。
-- **R-3** — 未。
-- **R-4** — `sidecar/test/composer.test.mjs`「the box's document starts as one empty line, never as a code block」。打った時点で枠になることは未。
+- **R-1** — `tests/composer-box.browser.test.mjs`「composer R-1: …」。
+- **R-2** — `tests/composer-box.browser.test.mjs`「composer R-2: …」。
+- **R-3** — `tests/composer-box.browser.test.mjs`「composer R-3: …」（狭めると末尾の案内からまるごと落ちること、placeholder と `data-empty`）。一つ目の案内より行が狭いときに切れずに落ちることは `tests/composer-box.browser.test.mjs`「composer R-3: a hint wider than the room left for the keys is dropped too, not cut: …」を todo として置いた（#719）。
+- **R-4** — `sidecar/test/composer.test.mjs`「the box's document starts as one empty line, never as a code block」。打った時点で枠になることは `tests/composer-box.browser.test.mjs`「composer R-4: …」。
 - **R-5** — `sidecar/test/composer.test.mjs`「a language is shown by its name, whichever alias the fence wrote」。
 - **R-6** — `sidecar/test/composer.test.mjs`「code no language is guessed for is drawn as written, not dropped (#362)」。
-- **R-7** — `sidecar/test/composer.test.mjs`「Shift+Enter is a line of the code inside a block and a new line outside it」「Down on a block's last line leaves it, onto the line below or a new one」「Up on the line under a block goes back into it, at the end of its last line」「Up on the first line of a block that opens the text makes a line above it」「Backspace on a block's empty last line takes the line out of the block, with the caret」「Backspace in a block with nothing in it takes the block away」「Backspace at the start of a block keeps the frame」「Backspace anywhere else is Backspace as usual」。Enter が送信であることは未。
+- **R-7** — `sidecar/test/composer.test.mjs`「Shift+Enter is a line of the code inside a block and a new line outside it」「Down on a block's last line leaves it, onto the line below or a new one」「Up on the line under a block goes back into it, at the end of its last line」「Up on the first line of a block that opens the text makes a line above it」「Backspace on a block's empty last line takes the line out of the block, with the caret」「Backspace in a block with nothing in it takes the block away」「Backspace at the start of a block keeps the frame」「Backspace anywhere else is Backspace as usual」。Enter が送信であること（コードの枠の中と空の行、IME の変換中を除く）は `tests/composer-box.browser.test.mjs`「composer R-7: …」。
 - **R-8** — `sidecar/test/composer.test.mjs`「prose lines and code blocks are sent as lines and ``` fences」「a fence is longer than any line of the code that would close it」「text reads back into lines and code blocks, as the room draws it (#348, #352)」「what the box sends reads back to the same text」。
 - **R-9** — `sidecar/test/composer.test.mjs`「pasted text with fences arrives as code blocks, its blank lines kept」「text pasted into a code block is code, fences and all」「a copy within one line or one block is its words; across blocks, the text sent」。
-- **R-10**〜**R-12** — 未。
+- **R-10** — `tests/composer-box.browser.test.mjs`「composer R-10: …」。
+- **R-11** — `tests/composer-box.browser.test.mjs`「composer R-11: …」。
+- **R-12** — `tests/composer-box.browser.test.mjs`「composer R-12: …」。
 
 ## 実現
 
