@@ -380,18 +380,6 @@ const scrollRoom = (page, top) => page.locator("#room").evaluate((e, top) => new
   e.dispatchEvent(new Event("scroll"));
 }), top);
 const distance = (page) => page.locator("#room").evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight);
-/** Page init: note when the room last scrolled and when its last scroll ended. */
-const watchScrolls = `addEventListener("scroll", (e) => { if (e.isTrusted && e.target.id === "room") window.roomScrolled = performance.now(); }, true);
-addEventListener("scrollend", (e) => { if (e.target.id === "room") window.roomScrollEnded = performance.now(); }, true);`;
-/**
- * Wait until the room's last scroll has ended. Its scrollend comes a frame or
- * more after it, and one still on its way when a line arrives is read as the
- * end of the glide that line begins; a line arrives here only after it.
- */
-const settled = async (page) => {
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  await page.waitForFunction(() => (window.roomScrollEnded ?? 0) >= (window.roomScrolled ?? 0));
-};
 
 test("room-scrolling R-2: one test, within 40px of the foot, decides both following and the button; a glide under way counts as the foot", { timeout: 60000 }, async (t) => {
   const page = await app.open(t, { reducedMotion: "reduce" });
@@ -411,9 +399,8 @@ test("room-scrolling R-2: one test, within 40px of the foot, decides both follow
 });
 
 test("room-scrolling R-3: a new line glides the room down only when it was at the foot, keeps following mid-glide, stops for the person's own scroll, and a topic opens at its foot at once", { timeout: 60000 }, async (t) => {
-  const page = await app.open(t, { init: watchScrolls });
+  const page = await app.open(t);
   await fill(page);
-  await settled(page);
   assert.ok((await distance(page)) < 2, "opened at the foot");
   assert.equal(await style(page, "#room", "scroll-behavior"), "smooth");
   await run(page, "appendMessage(arg)", post("a", "Lin", "x\n".repeat(30), { hue: 200 }));
@@ -423,13 +410,12 @@ test("room-scrolling R-3: a new line glides the room down only when it was at th
   assert.ok((await distance(page)) < 2, "the second line was followed too");
   // Reading further up: nothing moves.
   await scrollRoom(page, 0);
-  await settled(page);
   await run(page, "appendMessage(arg)", post("c", "Lin", "z", { hue: 200 }));
   await page.waitForTimeout(400);
   assert.equal(await page.locator("#room").evaluate((e) => e.scrollTop), 0);
   // The person's own scroll mid-glide takes over.
   await scrollRoom(page, -1);
-  await settled(page);
+  await page.waitForTimeout(100);
   await run(page, "appendMessage(arg)", post("d", "Lin", "w\n".repeat(80), { hue: 200 }));
   assert.equal(await run(page, "roomGliding"), true);
   await page.mouse.move(600, 300);

@@ -63,7 +63,10 @@ export function useApp() {
       }],
     });
     await server.listen();
-    browser = await chromium.launch({ executablePath: edge, headless: true });
+    // Scroll animation as on a desktop with Windows' animation effects on, which the
+    // CI runner has off: Edge then jumps where `scroll-behavior: smooth` asks for a
+    // glide. Reduced motion is still the page's own (`reducedMotion` below).
+    browser = await chromium.launch({ executablePath: edge, headless: true, args: ["--enable-smooth-scrolling"] });
   });
   after(async () => {
     await browser?.close();
