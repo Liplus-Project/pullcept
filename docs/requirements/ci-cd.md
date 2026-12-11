@@ -27,7 +27,13 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 
 ## 確認方法
 
-- **R-1**〜**R-5** — 未（ワークフローそのものを試すテストは無い）。
+R-1〜R-5 のテストは `.github/workflows/ci.yml`・`cd.yml` の書き方を読んで照合する。ワークフローそのものを走らせて試すものではない。
+
+- **R-1** — `sidecar/test/ci-cd.test.mjs`「ci-cd R-1: CI runs every check the requirement names on Windows, on push to main and on pull requests to main」。モデルを呼ばないことは、各試験の作りのうち API キーを外すことだけ見る。
+- **R-2** — `sidecar/test/ci-cd.test.mjs`「ci-cd R-2: the webhook bridge test runs again as its own job on Node 24」。
+- **R-3** — `sidecar/test/ci-cd.test.mjs`「ci-cd R-3: the CI gate waits on every other job and fails unless each succeeded」。ブランチ保護が求めるのが `CI` だけであることは未（リポジトリの外の GitHub の設定で、テストから読まない）。
+- **R-4** — `sidecar/test/ci-cd.test.mjs`「ci-cd R-4: CI and the release build pin one Rust version, and the Rust caches are keyed by it」。
+- **R-5** — `sidecar/test/ci-cd.test.mjs`「ci-cd R-5: publishing a release builds, checks and only then attaches the installers to that release」。実際にリリースへ付くことは未（リリースを公開しないと走らない）。
 - **R-6** — `scripts/check-bundle.mjs`（ジョブそのもの）。
 
 ## 実現
