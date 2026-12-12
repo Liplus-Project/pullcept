@@ -207,13 +207,17 @@ fn stopped_seat_receives_room_input_and_resumes_after_one_public_notice() {
     fs::write(&reader, r#"
 const fs = require('node:fs');
 const mailboxes = process.argv[2];
+const mark = m => fs.appendFileSync('fixture.log', `${Date.now()} ${m}\n`);
+mark(`start pid=${process.pid} tty=${process.stdin.isTTY} argv=${JSON.stringify(process.argv)}`);
 process.stdin.setRawMode(true);
+mark('raw');
 process.stdin.on('data', data => {
   fs.appendFileSync('typed.txt', data);
   if (!fs.existsSync('resume-mark') && fs.readFileSync('typed.txt', 'utf8').includes('利用上限の解除を確認しました')) {
     fs.writeFileSync('resume-mark', fs.existsSync(mailboxes) ? 'present' : 'absent');
   }
 });
+mark('reading');
 fs.writeFileSync('input-ready', '');
 "#).unwrap();
     let account: Account = serde_json::from_value(json!({
@@ -233,9 +237,47 @@ fs.writeFileSync('input-ready', '');
         LaunchPolicy::Fresh,
     )
     .unwrap();
-    wait_for("the terminal input fixture", || {
-        fixture.cwd.join("input-ready").is_file().then_some(())
-    });
+    // DIAGNOSTIC (#736): what the seat's terminal showed and how it ended.
+    let shown = std::sync::Arc::new(parking_lot::Mutex::new(Vec::<String>::new()));
+    let launched = Instant::now();
+    {
+        let data = shown.clone();
+        app.listen(format!("pty-data-{}", seat.pty_id), move |event| {
+            data.lock().push(format!("{:?} data {}", launched.elapsed(), event.payload()));
+        });
+        let exit = shown.clone();
+        app.listen(format!("pty-exit-{}", seat.pty_id), move |event| {
+            exit.lock().push(format!("{:?} exit {}", launched.elapsed(), event.payload()));
+        });
+    }
+    loop {
+        if fixture.cwd.join("input-ready").is_file() {
+            eprintln!("[#736] fixture ready after {:?}", launched.elapsed());
+            break;
+        }
+        if launched.elapsed() > Duration::from_secs(10) {
+            let tasks = std::process::Command::new("tasklist")
+                .args(["/V", "/FO", "CSV"])
+                .output()
+                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+                .unwrap_or_default();
+            let tasks: Vec<&str> = tasks
+                .lines()
+                .filter(|line| {
+                    let line = line.to_ascii_lowercase();
+                    ["node", "cmd.exe", "conhost", "openconsole", "msedge", "codex"].iter().any(|n| line.contains(n))
+                })
+                .collect();
+            panic!(
+                "timed out waiting for the terminal input fixture\nfixture.log: {:?}\ncwd: {:?}\nterminal: {:#?}\nprocesses:\n{}",
+                fs::read_to_string(fixture.cwd.join("fixture.log")).ok(),
+                fs::read_dir(&fixture.cwd).map(|dir| dir.flatten().map(|e| e.file_name()).collect::<Vec<_>>()).ok(),
+                shown.lock(),
+                tasks.join("\n"),
+            );
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
     let mut request = format!("ws://127.0.0.1:{port}")
         .into_client_request()
         .unwrap();
