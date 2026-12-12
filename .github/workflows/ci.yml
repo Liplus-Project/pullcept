@@ -123,10 +123,9 @@ jobs:
       - name: Test the native Codex seat requirements
         run: node scripts/test-tauri-codex.mjs
 
-      # TEMPORARY (#736): repeat the flaky test with diagnostics. Removed before merge.
+      # TEMPORARY (#736): repeat the flaky test with diagnostics; always exits 0. Removed before merge.
       - name: Diagnose the stopped-seat fixture timeout
         if: always()
-        continue-on-error: true
         run: node scripts/diag-736.mjs
 
       - name: Test shared native threads and real remote TUI without model calls

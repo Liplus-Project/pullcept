@@ -38,3 +38,4 @@ const run = (filter, n) => {
 run('requirements_tests::', 3);
 run('stopped_seat_receives_room_input', 25);
 console.log('--- processes after\n' + tasks());
+process.exitCode = 0;
