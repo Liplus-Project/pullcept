@@ -1,5 +1,5 @@
 use super::*;
-use crate::codex_requirement_tests::{wait_for, Scratch, TestApp};
+use crate::codex_requirement_tests::{wait_for, wait_within, Scratch, TestApp};
 use crate::room::{RoomState, UsageBook};
 use serde_json::json;
 use std::fs;
@@ -182,14 +182,15 @@ fn completed_turn_announces_return_once_across_launches() {
         .contains(&limit::back_after_other_cause(&limiter.name)));
 }
 
-/// How long the terminal fixture of the stopped-seat test is given to start
-/// (#736). Starting it is spawning `cmd.exe` and Node.js in a pseudo console:
-/// about 80 ms on the CI runner, yet `wait_for`'s ten seconds ran out there in
-/// four runs, each while the runner was slow (the file-writing tests right
-/// after it ran several times their usual time). Every wait on the app itself
-/// keeps the ten seconds. Within the 120 s the requirement run is given
-/// (`scripts/test-tauri-codex.mjs`).
-const FIXTURE_START: Duration = Duration::from_secs(90);
+/// How long the stopped-seat test waits on its terminal fixture: to start, and
+/// to take in what is typed into it (#736). The fixture is `cmd.exe` and
+/// Node.js in a pseudo console, processes the CI runner has to create and run.
+/// That takes about 80 ms there, but the runner at times stalls for longer
+/// than `wait_for`'s ten seconds: the fixture once started only after 40 s,
+/// while a PowerShell started at the same moment took 30 s to answer. Every
+/// wait on the app itself keeps the ten seconds. The requirement run as a
+/// whole is given room for this (`scripts/test-tauri-codex.mjs`).
+const FIXTURE_WAIT: Duration = Duration::from_secs(90);
 
 /// Wait for the stopped-seat test's terminal fixture to be reading its input.
 ///
@@ -212,35 +213,16 @@ fn wait_for_fixture_start(app: &tauri::AppHandle, pty_id: &str, cwd: &std::path:
     let ended = app.listen(format!("pty-exit-{pty_id}"), move |event| {
         exit.lock().push(format!("{:?} exit {}", launched.elapsed(), event.payload()));
     });
-    // DIAGNOSTIC (#736, temporary): a snapshot of the runner at 10 s, and
-    // whether the fixture starts late.
-    let mut snapshot = String::new();
     let failure = loop {
         if cwd.join("input-ready").is_file() {
-            if launched.elapsed() > Duration::from_secs(10) {
-                break Some("DIAGNOSTIC: the fixture started late");
-            }
             break None;
-        }
-        if snapshot.is_empty() && launched.elapsed() > Duration::from_secs(10) {
-            let script = "$ErrorActionPreference='Continue'; \
-                'defender: ' + ((Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object RealTimeProtectionEnabled, BehaviorMonitorEnabled, OnAccessProtectionEnabled | ConvertTo-Json -Compress)); \
-                Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node|cmd|conhost|OpenConsole|pullcept|WerFault|MsMpEng|codex' } | ForEach-Object { '{0} parent={1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, $_.Name, $_.CommandLine }; \
-                '--- top cpu'; Get-Process | Sort-Object CPU -Descending | Select-Object -First 15 | ForEach-Object { '{0} {1} cpu={2} ws={3}MB' -f $_.Id, $_.ProcessName, $_.CPU, [int]($_.WorkingSet64/1MB) }";
-            let started = Instant::now();
-            snapshot = std::process::Command::new("powershell")
-                .args(["-NoProfile", "-Command", script])
-                .output()
-                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
-                .unwrap_or_else(|e| e.to_string());
-            snapshot = format!("(snapshot took {:?})\n{snapshot}", started.elapsed());
         }
         if !app.state::<PtyState>().is_running(pty_id) {
             // Long enough for the reader to pass on the last output and the exit.
             std::thread::sleep(Duration::from_millis(500));
             break Some("the terminal ended before the input fixture was reading");
         }
-        if launched.elapsed() > FIXTURE_START {
+        if launched.elapsed() > FIXTURE_WAIT {
             break Some("timed out waiting for the terminal input fixture");
         }
         std::thread::sleep(Duration::from_millis(20));
@@ -249,7 +231,7 @@ fn wait_for_fixture_start(app: &tauri::AppHandle, pty_id: &str, cwd: &std::path:
     app.unlisten(ended);
     if let Some(failure) = failure {
         panic!(
-            "{failure} after {:?}\nsteps reached: {:?}\nterminal since launch: {:#?}\nsnapshot at 10 s:\n{snapshot}",
+            "{failure} after {:?}\nsteps reached: {:?}\nterminal since launch: {:#?}",
             launched.elapsed(),
             fs::read_to_string(cwd.join("fixture-steps.txt")).unwrap_or_default(),
             shown.lock(),
@@ -381,7 +363,7 @@ fs.writeFileSync('input-ready', '');
         )
         .delivered
     );
-    let before = wait_for("the limited terminal to receive a room post", || {
+    let before = wait_within(FIXTURE_WAIT, "the limited terminal to receive a room post", || {
         let captured = input();
         captured
             .contains("ordinary room post while limited")
@@ -427,7 +409,7 @@ fs.writeFileSync('input-ready', '');
         .delivered
     );
     limiter.round(false, None, None);
-    let after = wait_for("resume and following room post", || {
+    let after = wait_within(FIXTURE_WAIT, "resume and following room post", || {
         let captured = input();
         captured
             .contains("ordinary room post after recovery")

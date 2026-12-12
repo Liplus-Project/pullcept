@@ -66,8 +66,17 @@ impl Drop for TestApp {
     }
 }
 
-pub(crate) fn wait_for<T>(description: &str, mut read: impl FnMut() -> Option<T>) -> T {
-    let end = Instant::now() + Duration::from_secs(10);
+pub(crate) fn wait_for<T>(description: &str, read: impl FnMut() -> Option<T>) -> T {
+    wait_within(Duration::from_secs(10), description, read)
+}
+
+/// `wait_for` with a limit of the caller's own.
+pub(crate) fn wait_within<T>(
+    limit: Duration,
+    description: &str,
+    mut read: impl FnMut() -> Option<T>,
+) -> T {
+    let end = Instant::now() + limit;
     loop {
         if let Some(value) = read() {
             return value;
