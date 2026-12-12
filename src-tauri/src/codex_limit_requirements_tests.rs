@@ -189,7 +189,7 @@ fn completed_turn_announces_return_once_across_launches() {
 /// after it ran several times their usual time). Every wait on the app itself
 /// keeps the ten seconds. Within the 120 s the requirement run is given
 /// (`scripts/test-tauri-codex.mjs`).
-const FIXTURE_START: Duration = Duration::from_secs(30);
+const FIXTURE_START: Duration = Duration::from_secs(90);
 
 /// Wait for the stopped-seat test's terminal fixture to be reading its input.
 ///
@@ -212,9 +212,28 @@ fn wait_for_fixture_start(app: &tauri::AppHandle, pty_id: &str, cwd: &std::path:
     let ended = app.listen(format!("pty-exit-{pty_id}"), move |event| {
         exit.lock().push(format!("{:?} exit {}", launched.elapsed(), event.payload()));
     });
+    // DIAGNOSTIC (#736, temporary): a snapshot of the runner at 10 s, and
+    // whether the fixture starts late.
+    let mut snapshot = String::new();
     let failure = loop {
         if cwd.join("input-ready").is_file() {
+            if launched.elapsed() > Duration::from_secs(10) {
+                break Some("DIAGNOSTIC: the fixture started late");
+            }
             break None;
+        }
+        if snapshot.is_empty() && launched.elapsed() > Duration::from_secs(10) {
+            let script = "$ErrorActionPreference='Continue'; \
+                'defender: ' + ((Get-MpComputerStatus -ErrorAction SilentlyContinue | Select-Object RealTimeProtectionEnabled, BehaviorMonitorEnabled, OnAccessProtectionEnabled | ConvertTo-Json -Compress)); \
+                Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'node|cmd|conhost|OpenConsole|pullcept|WerFault|MsMpEng|codex' } | ForEach-Object { '{0} parent={1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, $_.Name, $_.CommandLine }; \
+                '--- top cpu'; Get-Process | Sort-Object CPU -Descending | Select-Object -First 15 | ForEach-Object { '{0} {1} cpu={2} ws={3}MB' -f $_.Id, $_.ProcessName, $_.CPU, [int]($_.WorkingSet64/1MB) }";
+            let started = Instant::now();
+            snapshot = std::process::Command::new("powershell")
+                .args(["-NoProfile", "-Command", script])
+                .output()
+                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr))
+                .unwrap_or_else(|e| e.to_string());
+            snapshot = format!("(snapshot took {:?})\n{snapshot}", started.elapsed());
         }
         if !app.state::<PtyState>().is_running(pty_id) {
             // Long enough for the reader to pass on the last output and the exit.
@@ -230,7 +249,7 @@ fn wait_for_fixture_start(app: &tauri::AppHandle, pty_id: &str, cwd: &std::path:
     app.unlisten(ended);
     if let Some(failure) = failure {
         panic!(
-            "{failure} after {:?}\nsteps reached: {:?}\nterminal since launch: {:#?}",
+            "{failure} after {:?}\nsteps reached: {:?}\nterminal since launch: {:#?}\nsnapshot at 10 s:\n{snapshot}",
             launched.elapsed(),
             fs::read_to_string(cwd.join("fixture-steps.txt")).unwrap_or_default(),
             shown.lock(),
