@@ -182,6 +182,62 @@ fn completed_turn_announces_return_once_across_launches() {
         .contains(&limit::back_after_other_cause(&limiter.name)));
 }
 
+/// How long the terminal fixture of the stopped-seat test is given to start
+/// (#736). Starting it is spawning `cmd.exe` and Node.js in a pseudo console:
+/// about 80 ms on the CI runner, yet `wait_for`'s ten seconds ran out there in
+/// four runs, each while the runner was slow (the file-writing tests right
+/// after it ran several times their usual time). Every wait on the app itself
+/// keeps the ten seconds. Within the 120 s the requirement run is given
+/// (`scripts/test-tauri-codex.mjs`).
+const FIXTURE_START: Duration = Duration::from_secs(30);
+
+/// Wait for the stopped-seat test's terminal fixture to be reading its input.
+///
+/// Ends the test at once when the terminal ends before that, and in either
+/// failure says how far the fixture got (`fixture-steps.txt`), what the
+/// terminal showed and how it ended (#736): a bare "timed out" left nothing to
+/// tell a fixture that never started from one that started late.
+fn wait_for_fixture_start(app: &tauri::AppHandle, pty_id: &str, cwd: &std::path::Path) {
+    use crate::pty::PtyState;
+    use std::sync::Arc;
+    use tauri::Listener;
+
+    let launched = Instant::now();
+    let shown = Arc::new(Mutex::new(Vec::<String>::new()));
+    let data = Arc::clone(&shown);
+    let output = app.listen(format!("pty-data-{pty_id}"), move |event| {
+        data.lock().push(format!("{:?} output {}", launched.elapsed(), event.payload()));
+    });
+    let exit = Arc::clone(&shown);
+    let ended = app.listen(format!("pty-exit-{pty_id}"), move |event| {
+        exit.lock().push(format!("{:?} exit {}", launched.elapsed(), event.payload()));
+    });
+    let failure = loop {
+        if cwd.join("input-ready").is_file() {
+            break None;
+        }
+        if !app.state::<PtyState>().is_running(pty_id) {
+            // Long enough for the reader to pass on the last output and the exit.
+            std::thread::sleep(Duration::from_millis(500));
+            break Some("the terminal ended before the input fixture was reading");
+        }
+        if launched.elapsed() > FIXTURE_START {
+            break Some("timed out waiting for the terminal input fixture");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    app.unlisten(output);
+    app.unlisten(ended);
+    if let Some(failure) = failure {
+        panic!(
+            "{failure} after {:?}\nsteps reached: {:?}\nterminal since launch: {:#?}",
+            launched.elapsed(),
+            fs::read_to_string(cwd.join("fixture-steps.txt")).unwrap_or_default(),
+            shown.lock(),
+        );
+    }
+}
+
 #[test]
 fn stopped_seat_receives_room_input_and_resumes_after_one_public_notice() {
     use crate::{
@@ -207,17 +263,17 @@ fn stopped_seat_receives_room_input_and_resumes_after_one_public_notice() {
     fs::write(&reader, r#"
 const fs = require('node:fs');
 const mailboxes = process.argv[2];
-const mark = m => fs.appendFileSync('fixture.log', `${Date.now()} ${m}\n`);
-mark(`start pid=${process.pid} tty=${process.stdin.isTTY} argv=${JSON.stringify(process.argv)}`);
+const step = name => fs.appendFileSync('fixture-steps.txt', name + '\n');
+step('started');
 process.stdin.setRawMode(true);
-mark('raw');
+step('raw mode');
 process.stdin.on('data', data => {
   fs.appendFileSync('typed.txt', data);
   if (!fs.existsSync('resume-mark') && fs.readFileSync('typed.txt', 'utf8').includes('利用上限の解除を確認しました')) {
     fs.writeFileSync('resume-mark', fs.existsSync(mailboxes) ? 'present' : 'absent');
   }
 });
-mark('reading');
+step('reading');
 fs.writeFileSync('input-ready', '');
 "#).unwrap();
     let account: Account = serde_json::from_value(json!({
@@ -237,47 +293,7 @@ fs.writeFileSync('input-ready', '');
         LaunchPolicy::Fresh,
     )
     .unwrap();
-    // DIAGNOSTIC (#736): what the seat's terminal showed and how it ended.
-    let shown = std::sync::Arc::new(parking_lot::Mutex::new(Vec::<String>::new()));
-    let launched = Instant::now();
-    {
-        let data = shown.clone();
-        app.listen(format!("pty-data-{}", seat.pty_id), move |event| {
-            data.lock().push(format!("{:?} data {}", launched.elapsed(), event.payload()));
-        });
-        let exit = shown.clone();
-        app.listen(format!("pty-exit-{}", seat.pty_id), move |event| {
-            exit.lock().push(format!("{:?} exit {}", launched.elapsed(), event.payload()));
-        });
-    }
-    loop {
-        if fixture.cwd.join("input-ready").is_file() {
-            eprintln!("[#736] fixture ready after {:?}", launched.elapsed());
-            break;
-        }
-        if launched.elapsed() > Duration::from_secs(10) {
-            let tasks = std::process::Command::new("tasklist")
-                .args(["/V", "/FO", "CSV"])
-                .output()
-                .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-                .unwrap_or_default();
-            let tasks: Vec<&str> = tasks
-                .lines()
-                .filter(|line| {
-                    let line = line.to_ascii_lowercase();
-                    ["node", "cmd.exe", "conhost", "openconsole", "msedge", "codex"].iter().any(|n| line.contains(n))
-                })
-                .collect();
-            panic!(
-                "timed out waiting for the terminal input fixture\nfixture.log: {:?}\ncwd: {:?}\nterminal: {:#?}\nprocesses:\n{}",
-                fs::read_to_string(fixture.cwd.join("fixture.log")).ok(),
-                fs::read_dir(&fixture.cwd).map(|dir| dir.flatten().map(|e| e.file_name()).collect::<Vec<_>>()).ok(),
-                shown.lock(),
-                tasks.join("\n"),
-            );
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_for_fixture_start(app, &seat.pty_id, &fixture.cwd);
     let mut request = format!("ws://127.0.0.1:{port}")
         .into_client_request()
         .unwrap();

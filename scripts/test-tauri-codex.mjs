@@ -41,5 +41,3 @@ const test = spawnSync(executable, ['requirements_tests::', '--test-threads=1'],
 });
 if (test.error) throw test.error;
 process.exitCode = test.status ?? 1;
-// TEMPORARY (#736): repeat the flaky stopped-seat test with diagnostics. Removed before merge.
-spawnSync(process.execPath, ['scripts/diag-736.mjs'], { stdio: 'inherit' });
