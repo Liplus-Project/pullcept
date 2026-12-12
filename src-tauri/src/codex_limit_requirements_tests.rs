@@ -1,5 +1,5 @@
 use super::*;
-use crate::codex_requirement_tests::{wait_for, Scratch, TestApp};
+use crate::codex_requirement_tests::{wait_for, wait_within, Scratch, TestApp};
 use crate::room::{RoomState, UsageBook};
 use serde_json::json;
 use std::fs;
@@ -182,6 +182,63 @@ fn completed_turn_announces_return_once_across_launches() {
         .contains(&limit::back_after_other_cause(&limiter.name)));
 }
 
+/// How long the stopped-seat test waits on its terminal fixture: to start, and
+/// to take in what is typed into it (#736). The fixture is `cmd.exe` and
+/// Node.js in a pseudo console, processes the CI runner has to create and run.
+/// That takes about 80 ms there, but the runner at times stalls for longer
+/// than `wait_for`'s ten seconds: the fixture once started only after 40 s,
+/// while a PowerShell started at the same moment took 30 s to answer. Every
+/// wait on the app itself keeps the ten seconds. The requirement run as a
+/// whole is given room for this (`scripts/test-tauri-codex.mjs`).
+const FIXTURE_WAIT: Duration = Duration::from_secs(90);
+
+/// Wait for the stopped-seat test's terminal fixture to be reading its input.
+///
+/// Ends the test at once when the terminal ends before that, and in either
+/// failure says how far the fixture got (`fixture-steps.txt`), what the
+/// terminal showed and how it ended (#736): a bare "timed out" left nothing to
+/// tell a fixture that never started from one that started late.
+fn wait_for_fixture_start(app: &tauri::AppHandle, pty_id: &str, cwd: &std::path::Path) {
+    use crate::pty::PtyState;
+    use std::sync::Arc;
+    use tauri::Listener;
+
+    let launched = Instant::now();
+    let shown = Arc::new(Mutex::new(Vec::<String>::new()));
+    let data = Arc::clone(&shown);
+    let output = app.listen(format!("pty-data-{pty_id}"), move |event| {
+        data.lock().push(format!("{:?} output {}", launched.elapsed(), event.payload()));
+    });
+    let exit = Arc::clone(&shown);
+    let ended = app.listen(format!("pty-exit-{pty_id}"), move |event| {
+        exit.lock().push(format!("{:?} exit {}", launched.elapsed(), event.payload()));
+    });
+    let failure = loop {
+        if cwd.join("input-ready").is_file() {
+            break None;
+        }
+        if !app.state::<PtyState>().is_running(pty_id) {
+            // Long enough for the reader to pass on the last output and the exit.
+            std::thread::sleep(Duration::from_millis(500));
+            break Some("the terminal ended before the input fixture was reading");
+        }
+        if launched.elapsed() > FIXTURE_WAIT {
+            break Some("timed out waiting for the terminal input fixture");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    app.unlisten(output);
+    app.unlisten(ended);
+    if let Some(failure) = failure {
+        panic!(
+            "{failure} after {:?}\nsteps reached: {:?}\nterminal since launch: {:#?}",
+            launched.elapsed(),
+            fs::read_to_string(cwd.join("fixture-steps.txt")).unwrap_or_default(),
+            shown.lock(),
+        );
+    }
+}
+
 #[test]
 fn stopped_seat_receives_room_input_and_resumes_after_one_public_notice() {
     use crate::{
@@ -207,13 +264,17 @@ fn stopped_seat_receives_room_input_and_resumes_after_one_public_notice() {
     fs::write(&reader, r#"
 const fs = require('node:fs');
 const mailboxes = process.argv[2];
+const step = name => fs.appendFileSync('fixture-steps.txt', name + '\n');
+step('started');
 process.stdin.setRawMode(true);
+step('raw mode');
 process.stdin.on('data', data => {
   fs.appendFileSync('typed.txt', data);
   if (!fs.existsSync('resume-mark') && fs.readFileSync('typed.txt', 'utf8').includes('利用上限の解除を確認しました')) {
     fs.writeFileSync('resume-mark', fs.existsSync(mailboxes) ? 'present' : 'absent');
   }
 });
+step('reading');
 fs.writeFileSync('input-ready', '');
 "#).unwrap();
     let account: Account = serde_json::from_value(json!({
@@ -233,9 +294,7 @@ fs.writeFileSync('input-ready', '');
         LaunchPolicy::Fresh,
     )
     .unwrap();
-    wait_for("the terminal input fixture", || {
-        fixture.cwd.join("input-ready").is_file().then_some(())
-    });
+    wait_for_fixture_start(app, &seat.pty_id, &fixture.cwd);
     let mut request = format!("ws://127.0.0.1:{port}")
         .into_client_request()
         .unwrap();
@@ -304,7 +363,7 @@ fs.writeFileSync('input-ready', '');
         )
         .delivered
     );
-    let before = wait_for("the limited terminal to receive a room post", || {
+    let before = wait_within(FIXTURE_WAIT, "the limited terminal to receive a room post", || {
         let captured = input();
         captured
             .contains("ordinary room post while limited")
@@ -350,7 +409,7 @@ fs.writeFileSync('input-ready', '');
         .delivered
     );
     limiter.round(false, None, None);
-    let after = wait_for("resume and following room post", || {
+    let after = wait_within(FIXTURE_WAIT, "resume and following room post", || {
         let captured = input();
         captured
             .contains("ordinary room post after recovery")

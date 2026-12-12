@@ -35,8 +35,10 @@ writeFileSync(`${executable}.manifest`, `<?xml version="1.0" encoding="UTF-8" st
 `);
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   !/^(CODEX_HOME|OPENAI_API_KEY|CODEX_API_KEY|PULLCEPT_.*)$/i.test(key)));
+// About 60 s as a rule. The limit leaves room for the stopped-seat test's waits on
+// its terminal fixture, which ride out a stalled runner (#736).
 const test = spawnSync(executable, ['requirements_tests::', '--test-threads=1'], {
-  stdio: 'inherit', timeout: 120_000, windowsHide: true,
+  stdio: 'inherit', timeout: 300_000, windowsHide: true,
   env: {...env, CODEX_TEST_NATIVE: native},
 });
 if (test.error) throw test.error;
