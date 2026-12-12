@@ -263,7 +263,13 @@ export interface AppConfig {
 
 export interface StartedSession {
   pty_id: string;
+  /** The file this launch registered into, without the `\\?\` prefix (#731). */
   mcp_config: string;
+  /** Why nothing was registered into `mcp_config`, or null when it was: a
+   *  Codex CLI seat launched without its session-id hook (#701). The notice
+   *  then says the hook is not registered, with this reason, and never
+   *  登録済み (#731). */
+  not_registered?: string | null;
   /** When the session was launched, stamped by the room's own clock. */
   started_at: string;
   /** The topic this launch went into — the one the screen named (#141). The

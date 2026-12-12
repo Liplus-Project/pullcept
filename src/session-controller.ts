@@ -1242,12 +1242,21 @@ export function createSessionController(deps: Dependencies) {
       // record went before this launch was made, and a launch that reads as an
       // ordinary one leaves the person to find out from the next 起動しました
       // that the way back is gone (#131, decision 2).
+      //
+      // Where it registered is said only when it did. A Codex seat launched
+      // without its session-id hook (#701) says so here, with the reason, and
+      // in place of 登録済み: this is the notice that stays, so the warning is
+      // carried by it rather than by an earlier one it would replace (#731).
+      const registered = started.not_registered
+        ? `フックは未登録（${started.not_registered}）。`
+        : `${started.mcp_config} に登録済み。`;
       deps.status(
         started.resumed_from !== null
-          ? `${name} を再開しました。${started.mcp_config} に登録済み。`
+          ? `${name} を再開しました。${registered}`
           : started.dropped_resume !== null
-            ? `${name} を起動しました。戻る先の会話が見つからなかったため、このトピックの再開先は外しました。${started.mcp_config} に登録済み。`
-            : `${name} を起動しました。${started.mcp_config} に登録済み。`,
+            ? `${name} を起動しました。戻る先の会話が見つからなかったため、このトピックの再開先は外しました。${registered}`
+            : `${name} を起動しました。${registered}`,
+        started.not_registered ? "error" : "info",
       );
       await refreshSeats();
       await followSession(view, started);

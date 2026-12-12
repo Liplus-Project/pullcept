@@ -350,3 +350,17 @@ test("account-panel R-16: no launcher row elsewhere; ＋ アカウントを追�
   await add.click();
   assert.equal(await page.locator("#account-dialog").evaluate((e) => e.open), true);
 });
+
+test("codex-launch R-8: a seat launched without its session-id hook says the hook is not registered with the reason, never 登録済み; a registered one names the file", { timeout: 60000 }, async (t) => {
+  const reason = "Node.js のパス（D:\\8dot3テスト 用\\node.exe）に空白か ASCII 外の文字があり、8.3 形式の短い名前もありません。この席の会話 id は記録されず、続きから再開できません";
+  const page = await app.open(t, { init: `window.handlers.start_session = ({ account }) => ({ pty_id: 'pty-' + account.id, started_at: new Date().toISOString(), resumed_from: account.id === 'lay' ? 'resumed-id' : null, dropped_resume: null, mcp_config: 'D:\\\\work\\\\.codex\\\\hooks.json', not_registered: account.id === 'lay' ? ${JSON.stringify(reason)} : null });` });
+  await roomRoster(page, [roster[0]]);
+  await start(page, "lay");
+  const status = page.locator("#status");
+  assert.equal(await status.textContent(), `Lay を再開しました。フックは未登録（${reason}）。`);
+  assert.equal(await status.getAttribute("data-kind"), "error");
+  assert.doesNotMatch(await status.textContent(), /登録済み/);
+  await start(page, "lin");
+  assert.equal(await status.textContent(), "Lin を起動しました。D:\\work\\.codex\\hooks.json に登録済み。");
+  assert.equal(await status.getAttribute("data-kind"), "info");
+});
