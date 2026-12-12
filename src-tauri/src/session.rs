@@ -1480,7 +1480,15 @@ pub struct StartedSession {
     pub pty_id: String,
     /// Absolute path of the file this launch registered into, so the UI can say
     /// where: `.mcp.json` for Claude, the seat hook's `.codex/hooks.json` for Codex.
+    /// Written without the `\\?\` prefix a canonicalized path carries: it is
+    /// read by a person, on the status line (#731).
     pub mcp_config: String,
+    /// Why nothing was registered into `mcp_config`, or `null` when it was.
+    ///
+    /// Set when a Codex CLI seat launched without its session-id hook (#701):
+    /// the screen then says the hook is not registered, with this reason, in
+    /// place of saying the file was registered (#731).
+    pub not_registered: Option<String>,
     /// When the PTY was spawned, RFC 3339.
     ///
     /// Stamped here rather than on the screen because this is the moment the
@@ -2034,6 +2042,7 @@ fn launch(
         unseen_history,
         sidecar: &sidecar,
     };
+    let mut not_registered = None;
     let mcp_config = if account.kind == AccountKind::CodexCli {
         let project_cwd = mcp_config::codex::effective_cwd(cwd, &account.args)?;
         // Before discovery: the project layer the hook is placed through is the
@@ -2070,13 +2079,13 @@ fn launch(
                 true,
             )?;
         } else {
-            room_log::report(
-                &app,
-                format!(
-                    "Codex の会話 id を知らせる hook を登録できませんでした。Node.js のパス（{}）に空白か ASCII 外の文字があり、8.3 形式の短い名前もありません。席は起動しますが、この席の会話 id は記録されず、続きから再開できません。",
-                    mcp_config::plain_path(&sidecar.node).display()
-                ),
-            );
+            // Said by the launch's own notice, in place of 登録済み, rather than
+            // by an event the notice would replace a moment later (#731); and
+            // kept in the app's log, where it can still be read once the
+            // notice has gone.
+            let reason = mcp_config::codex::session_hook_skip_reason(&sidecar.node);
+            log_session_hook_skip(&app, topic_id, &account.id, &reason);
+            not_registered = Some(reason);
         }
         path
     } else {
@@ -2199,12 +2208,24 @@ fn launch(
         launch_id,
         native_id: None,
         pty_id,
-        mcp_config: mcp_config.to_string_lossy().to_string(),
+        mcp_config: mcp_config::plain_path(&mcp_config).to_string_lossy().to_string(),
+        not_registered,
         started_at,
         topic_id: topic_id.to_string(),
         resumed_from: line.resumed_from.clone(),
         dropped_resume: line.dropped_resume.clone(),
     })
+}
+
+/// One line of `logs/codex-session-hook.log` (#731), written whole in one
+/// call. A failure to open or write is dropped, as the probe's is
+/// (`room_log::open_probe`): the log observes.
+fn log_session_hook_skip(app: &AppHandle, topic_id: &str, account_id: &str, reason: &str) {
+    use std::io::Write;
+    if let Some(mut file) = room_log::open_probe(app, mcp_config::codex::SESSION_HOOK_LOG_FILE) {
+        let line = mcp_config::codex::session_hook_log_line(topic_id, account_id, &crate::room::now_iso(), reason);
+        let _ = file.write_all(format!("{line}\n").as_bytes());
+    }
 }
 
 /// A Codex seat through its own app-server (#299): the server first, with the
@@ -2387,6 +2408,7 @@ fn launch_codex_app_server(
         native_id: Some(thread_id),
         pty_id,
         mcp_config: format!("Codex app-server {url}"),
+        not_registered: None,
         started_at,
         topic_id: topic_id.to_string(),
         resumed_from: line.resumed_from.clone(),

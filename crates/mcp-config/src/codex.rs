@@ -481,6 +481,29 @@ pub fn register_session_hook(dir: &Path, node: &Path, script: &Path) -> Result<b
     register_hook(dir, node, script).map(|()| true)
 }
 
+/// Why `register_session_hook` wrote nothing for `node`, in the words the
+/// launch's notice and [`SESSION_HOOK_LOG_FILE`] both carry (#731). The path
+/// is the one a person would look for, without the `\\?\` prefix.
+pub fn session_hook_skip_reason(node: &Path) -> String {
+    format!(
+        "Node.js のパス（{}）に空白か ASCII 外の文字があり、8.3 形式の短い名前もありません。この席の会話 id は記録されず、続きから再開できません",
+        crate::plain_path(node).display()
+    )
+}
+
+/// One line per Codex CLI seat launched without its session-id hook (#731),
+/// beside the app's other logs (`logs/<SESSION_HOOK_LOG_FILE>`): the notice
+/// on the screen is replaced by the next one, and this is where the skip can
+/// still be read afterwards.
+pub const SESSION_HOOK_LOG_FILE: &str = "codex-session-hook.log";
+
+/// One line of [`SESSION_HOOK_LOG_FILE`]: `[codex-session-hook] skipped
+/// room=<topic id> account=<account id> at=<time> <reason>`, the shape of
+/// `claude_resume::log_line`.
+pub fn session_hook_log_line(topic_id: &str, account_id: &str, at: &str, reason: &str) -> String {
+    crate::claude_resume::tagged_log_line("codex-session-hook", "skipped", topic_id, account_id, at, reason)
+}
+
 /// A `SessionStart` handler `register_hook` wrote: one command hook that runs
 /// the sidecar's `codex-session.mjs`, whatever Node.js or folder it names.
 fn is_session_hook(handler: &Value) -> bool {
@@ -1368,5 +1391,23 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         // Refusals other than the Node.js word still stop the launch.
         assert!(register_session_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), Path::new("a&b/codex-session.mjs")).is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_skipped_session_hook_names_its_node_without_the_verbatim_prefix_and_logs_one_line() {
+        // #731: the reason the launch's notice carries in place of 登録済み,
+        // and the same reason in the app's log.
+        let reason = session_hook_skip_reason(Path::new(r"\\?\D:\8dot3テスト 用\pullcept\node.exe"));
+        assert!(reason.starts_with(r"Node.js のパス（D:\8dot3テスト 用\pullcept\node.exe）"), "{reason}");
+        assert!(!reason.contains(r"\\?\"), "{reason}");
+        assert!(reason.contains("会話 id は記録されず"), "{reason}");
+        assert!(!reason.ends_with('。'), "the notice closes the bracket it sits in");
+        let line = session_hook_log_line("topic-1", "luna", "2026-12-12T19:11:00+09:00", &reason);
+        assert_eq!(
+            line,
+            format!("[codex-session-hook] skipped room=topic-1 account=luna at=2026-12-12T19:11:00+09:00 {reason}")
+        );
+        assert!(!line.contains('\n'));
+        assert_eq!(SESSION_HOOK_LOG_FILE, "codex-session-hook.log");
     }
 }
