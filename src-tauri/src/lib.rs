@@ -15,6 +15,8 @@ mod room_status;
 mod room_log;
 mod session;
 mod session_control;
+#[cfg(windows)]
+mod single_instance;
 mod webhook;
 mod work_status;
 #[cfg(all(test, windows))]
@@ -34,7 +36,11 @@ pub fn run() {
     // (`mcp_config::NO_CWD_EXE_ENV`).
     #[cfg(windows)]
     std::env::set_var(mcp_config::NO_CWD_EXE_ENV, "1");
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // First, so a second launch on the same data ends before anything starts.
+    #[cfg(windows)]
+    let builder = builder.plugin(single_instance::init());
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(PtyState::new())

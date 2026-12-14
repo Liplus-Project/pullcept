@@ -83,6 +83,7 @@
 - [[他の部屋の登録を起動しない|requirements-sibling-registrations]]
 - [[左右の面の開閉と幅|requirements-sidebars]]
 - [[起動とサイドカーの対応|requirements-sidecar-admission]]
+- [[アプリの二重起動|requirements-single-instance]]
 - [[診断面|requirements-terminal-pane]]
 - [[第三者のライセンス表記|requirements-third-party-notices]]
 - [[タイトルバー|requirements-titlebar]]

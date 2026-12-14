@@ -69,6 +69,7 @@ docs/requirements/session-facts.md	requirements-session-facts
 docs/requirements/sibling-registrations.md	requirements-sibling-registrations
 docs/requirements/sidebars.md	requirements-sidebars
 docs/requirements/sidecar-admission.md	requirements-sidecar-admission
+docs/requirements/single-instance.md	requirements-single-instance
 docs/requirements/terminal-pane.md	requirements-terminal-pane
 docs/requirements/third-party-notices.md	requirements-third-party-notices
 docs/requirements/titlebar.md	requirements-titlebar
