@@ -1,5 +1,6 @@
 # Nested docs published to the Wiki. One row: repository path, tab, Wiki slug (optional third column: SHA-256 of an existing Wiki page to adopt).
 # Format: Liplus-Project/liplus-language skills/operations-on-wiki-sync/SKILL.md "Page map".
+docs/records/Decision-Structure.md	Decision-Structure	2c081de3eb2560b0b7f0838bc96b1452bdee4f72a7a77131884ec8dfaa17f657
 docs/requirements/account-avatar.md	requirements-account-avatar
 docs/requirements/account-delete.md	requirements-account-delete
 docs/requirements/account-dialog-view.md	requirements-account-dialog-view
