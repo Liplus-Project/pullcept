@@ -203,7 +203,7 @@ test("screen-theme R-9: the light theme's values, the dark theme's own, and the 
 
 test("screen-theme R-10: every colour token has its value in light and in dark", { timeout: 60000 }, async (t) => {
   const css = readFileSync("src/styles/base.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const tokens = [...new Set([...(/:root\s*\{([^}]*)\}/.exec(css)[1]).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))].filter((name) => !["--ui-scale", "--speaker-l", "--speaker-c", "--avatar-ground", "--avatar-ink", "--mine-ground", "--mine-edge", "--float-shadow"].includes(name));
+  const tokens = [...new Set([...(/:root\s*\{([^}]*)\}/.exec(css)[1]).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]))].filter((name) => !["--ui-scale", "--speaker-l", "--speaker-c", "--avatar-ground", "--avatar-ink", "--mine-ground", "--mine-edge", "--float-shadow", "--menu-shadow", "--pressed-shadow"].includes(name));
   for (const colorScheme of ["light", "dark"]) {
     const page = await app.open(t, { colorScheme });
     const empty = await page.evaluate((tokens) => tokens.filter((name) => { const p = document.createElement("div"); p.style.backgroundColor = `var(${name})`; document.body.append(p); const ok = getComputedStyle(p).backgroundColor !== "" && p.style.backgroundColor !== ""; p.remove(); return !ok || !getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }), tokens);
@@ -211,7 +211,7 @@ test("screen-theme R-10: every colour token has its value in light and in dark",
   }
 });
 
-test("screen-theme R-10: no colour is written as a literal outside the token blocks", { todo: "#723: backdrops, the viewer's ✕, the switch knob, the preview's white and the phone dialog are literal colours" }, () => {
+test("screen-theme R-10: no colour is written as a literal outside the token blocks", () => {
   const literals = [];
   for (const [file, css] of sheets()) {
     const outside = css.replace(/:root\s*\{[^}]*\}/g, "").replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");

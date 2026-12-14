@@ -125,13 +125,13 @@
 
 .codex-remote-dialog {
   max-width: 520px; width: calc(100vw - 64px); padding: 24px;
-  background: var(--bg, #202124); color: var(--fg);
-  border: 1px solid var(--line, #555); border-radius: 12px;
+  background: var(--bg); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 12px;
 }
-.codex-remote-dialog::backdrop { background: #0009; }
+.codex-remote-dialog::backdrop { background: var(--codex-remote-backdrop); }
 .codex-remote-dialog p { line-height: 1.6; overflow-wrap: anywhere; }
 .codex-remote-dialog canvas { display: block; max-width: 100%; margin: 16px auto; }
-.codex-remote-dialog [role="alert"] { color: var(--danger, #ffaaaa); }
+.codex-remote-dialog [role="alert"] { color: var(--danger); }
 .codex-remote-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* File card (#439): icon, name, "開く ›"; hover tints with the theme line colour. */
 .html-file .html-preview-open { display: flex; align-items: center; gap: .6rem; width: 100%; max-width: 28rem; margin: .2rem 0; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; text-align: start; cursor: pointer; }

@@ -223,13 +223,8 @@ test("participant-colors R-4: a hue is declared from sixteen named hues in hue o
   assert.deepEqual(hues.map((one) => [one.label, one.hue]), [["紅", 7.5], ["赤", 25], ["朱", 40], ["橙", 55], ["山吹", 75], ["黄", 95], ["黄緑", 120], ["緑", 145], ["ミント", 170], ["青緑", 195], ["水色", 222.5], ["青", 250], ["藍", 275], ["紫", 300], ["藤", 325], ["桃", 350]]);
   const options = await page.locator("#dialog-hue option").evaluateAll((all) => all.map((o) => [o.value, o.textContent]));
   assert.equal(options.length, 17);
-  assert.equal(options[0][0], "", "not declaring is an option");
+  assert.deepEqual(options[0], ["", "既定（名前から）"], "not declaring is an option");
   assert.deepEqual(options.slice(1).map(([value]) => Number(value)), hues.map((one) => one.hue));
-});
-
-test("participant-colors R-4: the undeclared option is called 自動", { timeout: 60000, todo: "#717: the option reads 既定（名前から）" }, async (t) => {
-  const page = await app.open(t);
-  assert.equal(await page.locator("#dialog-hue option").first().textContent(), "自動");
 });
 
 test("participant-colors R-5: a name's hue depends on the name alone and keeps 25 degrees clear either side of the accent's 251.5; a declared hue may sit there", { timeout: 60000 }, async (t) => {

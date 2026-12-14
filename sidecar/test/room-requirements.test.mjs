@@ -130,11 +130,6 @@ function descriptions(tools) {
 // language posts are written in; they are not themselves written in it.
 const JAPANESE = /[぀-ヿ㐀-鿿ｦ-ﾟ]/u;
 
-// A description that does not meet R-5 today. Filed as #709 rather than
-// changed here (#673 changes no behavior); the todo test below keeps the full
-// check visible until #709 settles it.
-const KNOWN_JAPANESE = new Set(["mcp_server_status"]);
-
 async function texts(t) {
   const { instructions, request } = await seat(t, { name: "test-agent", fullName: "test-agent" });
   const tools = (await request("tools/list", {})).result.tools;
@@ -145,7 +140,6 @@ async function texts(t) {
 test("room-etiquette R-5: the manners and every tool description are written in short English", async (t) => {
   const { instructions, texts: all } = await texts(t);
   for (const [where, text] of all) {
-    if (KNOWN_JAPANESE.has(where)) continue;
     assert.ok(!JAPANESE.test(text), `${where} must be English: ${text}`);
   }
   // The model-reader shorthand the requirement names: fragments joined by
@@ -153,11 +147,6 @@ test("room-etiquette R-5: the manners and every tool description are written in 
   assert.match(instructions, / = /);
   assert.match(instructions, / -> /);
   assert.ok(all.slice(1).some(([, text]) => / -> /.test(text)), "tool descriptions use -> too");
-});
-
-test("room-etiquette R-5: no tool description carries Japanese, the known one included", { todo: "#709" }, async (t) => {
-  const { texts: all } = await texts(t);
-  for (const [where, text] of all) assert.ok(!JAPANESE.test(text), `${where} must be English: ${text}`);
 });
 
 test("room-etiquette R-6: a seat is told its nickname and original name, signs with the original, and hears a rename", async (t) => {

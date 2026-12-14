@@ -667,7 +667,7 @@ const TOOLS = [
    */
   {
     name: "mcp_server_status",
-    description: "List MCP servers Pullcept runs itself (e.g. the webhook bridge): server, account name, listed in mcp-servers.json, state (not_started/starting/running/ended/failed/stopped) with failure detail, generation, stale (file changed since start), and notice_recipients (通知の受け取り先): AI seats whose rooms receive its notices while it runs; they are not connected to the server. Only what Pullcept knows: a seat's own CLI-loaded copy of a server is not listed. Read-only; posts nothing.",
+    description: "List MCP servers Pullcept runs itself (e.g. the webhook bridge): server, account name, listed in mcp-servers.json, state (not_started/starting/running/ended/failed/stopped) with failure detail, generation, stale (file changed since start), and notice_recipients: AI seats whose rooms receive its notices while it runs; they are not connected to the server. Only what Pullcept knows: a seat's own CLI-loaded copy of a server is not listed. Read-only; posts nothing.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     inputSchema: { type: "object" as const, properties: {}, required: [] as string[], additionalProperties: false },
   },

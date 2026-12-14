@@ -96,7 +96,7 @@ const facts = (page) => page.evaluate(() => ({
   state: document.querySelector("#session-state").textContent,
 }));
 
-test("session-facts R-6 to R-9: with no terminal the row reads the open topic's record for the first AI account, なし without one, a copy beside a value, and gone when the record is", { timeout: 60000 }, async (t) => {
+test("session-facts R-6 to R-9: with no terminal the row reads the open topic's record for the first AI account, なし without one, a copy beside a value, and gone when the record is; a chosen row without a terminal hides 詳細", { timeout: 60000 }, async (t) => {
   const page = await openApp(t, { accounts, topics, current: { topic_id: "open", created_at } });
   // R-9: nothing chosen, the first AI account in the list's order (Claude Lay).
   assert.deepEqual(await facts(page), { id: "sid-lay", copy: true, state: "未起動" });
@@ -115,10 +115,11 @@ test("session-facts R-6 to R-9: with no terminal the row reads the open topic's 
   await page.waitForFunction(() => document.querySelector("#session-id").textContent === "なし");
   assert.deepEqual(await facts(page), { id: "なし", copy: false, state: "未起動" });
 
-  // R-9: the row chosen in the list is the account read. 詳細 is hidden for
-  // it (R-2), which R-9 does not expect (#714); only the value is checked.
+  // R-9 and R-2: a row chosen whose account has no terminal hides 詳細.
+  const details = page.locator("#terminal-diagnostics");
+  assert.equal(await details.isVisible(), true);
   await page.locator('#roster button.pick[title="Claude Lin の作業と判断待ち"]').click();
-  await page.waitForFunction(() => document.querySelector("#session-id").textContent === "sid-lin");
+  await details.waitFor({ state: "hidden" });
 });
 
 test("session-facts R-6: the value is the record's, so the app opened again shows the same one", { timeout: 60000 }, async (t) => {

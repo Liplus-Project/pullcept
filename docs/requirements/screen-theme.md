@@ -62,7 +62,7 @@
 - **R-7** — `tests/theme-motion.browser.test.mjs`「screen-theme R-7: the picked terminal tab, account row: …」。端末タブの文字色は `tests/theme-motion.browser.test.mjs`「screen-theme R-7: the picked terminal tab's words turn from --muted to the participant's colour: …」。
 - **R-8** — `tests/theme-motion.browser.test.mjs`「screen-theme R-8: fields are --bg framed in --line: …」。アプリの終了の確認のボタンは `tests/theme-motion.browser.test.mjs`「screen-theme R-8: the quit question's 取消 is framed like the other dialogs' and its 終了 filled: …」。
 - **R-9** — `tests/theme-motion.browser.test.mjs`「screen-theme R-9: …」。
-- **R-10** — `tests/theme-motion.browser.test.mjs`「screen-theme R-10: every colour token has its value in light and in dark: …」。トークンの外に直値が無いことは `tests/theme-motion.browser.test.mjs`「screen-theme R-10: no colour is written as a literal outside the token blocks: …」を todo として置いた（#723）。
+- **R-10** — `tests/theme-motion.browser.test.mjs`「screen-theme R-10: every colour token has its value in light and in dark: …」。トークンの外に直値が無いことは `tests/theme-motion.browser.test.mjs`「screen-theme R-10: no colour is written as a literal outside the token blocks: …」。
 - **R-11** — `tests/theme-motion.browser.test.mjs`「screen-theme R-11: …」。
 
 ## 実現

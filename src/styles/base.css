@@ -60,6 +60,9 @@
      colour tokens (`--speaker-l` / `--speaker-c`). */
   --send-ground: #1e9be8;
   --send-ink: #ffffff;
+  /* Under the pointer: toward black, not `--fg` — the ground is one colour in
+     both themes, so the pointer darkens it in both (#258). */
+  --send-hover: color-mix(in oklch, var(--send-ground) 85%, #000000);
   /* How far a participant's colour is carried into the circle and into one's
      own bubble (#235). Each is the share of the participant's colour in a mix:
      the circle's ground and the bubble's ground and edge are mixed into
@@ -80,6 +83,25 @@
      (#243) — so it reads as above them and not as one of them. Deeper in dark,
      where a shadow on a dark ground barely shows. */
   --float-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  /* The shadow under a list or a menu opened over the screen, and the one under
+     the pressed half of the HTML preview's プレビュー｜コード switch. These and
+     the tokens after them, down to `--html-preview-ground`, are one value for
+     both themes (#723), so the dark block does not repeat them. */
+  --menu-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  --pressed-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  /* What dims the screen behind a dialog, behind the phone's dialog, and behind
+     a picture drawn larger. */
+  --backdrop: rgb(0 0 0 / 0.45);
+  --codex-remote-backdrop: rgb(0 0 0 / 0.6);
+  --viewer-backdrop: rgb(0 0 0 / 0.7);
+  /* The larger picture's ✕: white on a darkened round, over any picture. */
+  --viewer-close-ink: #ffffff;
+  --viewer-close-ground: rgb(0 0 0 / 0.45);
+  --viewer-close-hover: rgb(255 255 255 / 0.18);
+  /* The knob of an on/off switch in the account dialog. */
+  --switch-knob: #ffffff;
+  /* The page an HTML preview is drawn on: a browser's own white. */
+  --html-preview-ground: #ffffff;
   /* 閉じる on the title bar under the pointer (#252): the window's close, which
      the standard frame turned red, and which still does now the bar draws it.
      The one button on the bar that is coloured, and only while the pointer is

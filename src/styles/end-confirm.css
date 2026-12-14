@@ -28,7 +28,7 @@
 #topic-delete-dialog::backdrop,
 #account-close-dialog::backdrop,
 #account-delete-dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
+  background: var(--backdrop);
 }
 
 #end-dialog .confirm,

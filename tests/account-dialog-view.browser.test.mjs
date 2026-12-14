@@ -165,6 +165,46 @@ test("account-dialog-view R-6: a refusal about a field out of view leaves the fo
   assert.equal(await page.evaluate(() => document.activeElement?.id), "dialog-name");
 });
 
+test("account-dialog-view R-6: a refusal over the character's body, the image or the server brings its section and leaves the focus on 保存", { timeout: 60000 }, async (t) => {
+  const page = await app.open(t, {
+    data: stub({ accounts: accounts.map((one) => (one.id === "lin" ? { ...one, character: "one" } : one.id === "lay" ? { ...one, avatar: true } : one)) }),
+    init: `
+      window.handlers.open_character_file = () => ({ body: "before", exists: true, folder_exists: true, path: "one.md", stamp: "first", name_in_file: null, crlf: false, bom: false });
+      window.handlers.character_file_wearers = () => ["Claude Lay"];
+      window.handlers.delete_account_avatar = () => Promise.reject("画像を消せません");
+      window.handlers.create_mcp_server = () => Promise.reject("コマンドを入力してください。");`,
+  });
+  const refused = async (from, reason, section) => {
+    await page.locator(`[data-section-tab="${from}"]`).click();
+    await page.locator("#dialog-commit").click();
+    await page.waitForFunction(() => document.querySelector("#dialog-error").textContent && !document.querySelector("#dialog-commit").closest("[inert]"));
+    assert.match(await page.locator("#dialog-error").textContent(), reason);
+    assert.equal(await shown(page), section);
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "dialog-commit", section);
+  };
+  const discard = async () => {
+    await page.locator("#dialog-cancel").click();
+    await page.locator("#account-close-discard").click();
+  };
+
+  await open(page, "lin");
+  await page.waitForFunction(() => document.querySelector("#dialog-character-body").value === "before");
+  await page.locator('[data-section-tab="character"]').click();
+  await page.locator("#dialog-character-body").fill("after");
+  await refused("basic", /もう一度「保存」/, "character");
+  await discard();
+
+  await open(page, "lay");
+  await page.locator("#dialog-avatar-clear").click();
+  await refused("env", /画像を消せません/, "basic");
+  await discard();
+
+  await run(page, "openAccountDialog(null)");
+  await page.locator("#dialog-name").fill("bridge");
+  await page.locator("#dialog-kind").selectOption("mcp");
+  await refused("basic", /サーバを設定ファイルに書けませんでした/, "server");
+});
+
 test("account-dialog-view R-7: 環境変数 has its heading above a field that fills the section's width and the rest of its height, never under 10 lines, monospace and unwrapped, with the line under it", { timeout: 60000 }, async (t) => {
   for (const viewport of [{ width: 1280, height: 900 }, { width: 520, height: 900 }]) {
     const page = await app.open(t, { viewport });
