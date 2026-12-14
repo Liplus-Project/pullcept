@@ -1,12 +1,16 @@
 // The CI and release builds as the workflows write them (#677). Each test names
-// the ci-cd requirement it checks. The workflows themselves are not run here:
-// the test reads .github/workflows/*.yml and checks that the steps the
+// the ci-cd requirement it checks. The workflows themselves are not run here
+// (the lock check of R-7 is, on a made-up repository): the test reads .github/workflows/*.yml and checks that the steps the
 // requirement names are there, in order, on the runner and trigger it names.
 //
 // Run: npm run sidecar:test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // LF, whatever the checkout wrote.
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n?/g, "\n");
@@ -201,4 +205,54 @@ test("ci-cd R-5: publishing a release builds, checks and only then attaches the 
   // A failed check stops the job before the upload.
   assert.doesNotMatch(CD, /continue-on-error|if: always\(\)|if: failure\(\)/);
   assert.match(read("../../scripts/check-bundle.mjs"), /const fail = \(message\) => \{\n\s*console\.error\(.*\);\n\s*process\.exit\(1\);/);
+});
+
+test("ci-cd R-7: CI checks the Cargo.lock files before any other cargo step", () => {
+  const { check } = jobs(CI);
+  const at = stepIndex(check, "checks the Cargo.lock files", runs("node scripts/check-cargo-locks.mjs"));
+  assert.ok(at > stepIndex(check, "installs Rust", (step) => step.uses?.startsWith("dtolnay/rust-toolchain@")), "Rust is installed first");
+  // npm scripts and node scripts start cargo too, so nothing else runs before it.
+  assert.equal(check.steps.findIndex((step) => step.run), at, "no command runs before the lock check");
+});
+
+test("ci-cd R-7: the lock check finds every tracked Cargo.lock itself and names the ones that are out of date", () => {
+  const root = mkdtempSync(join(tmpdir(), "pullcept-locks-"));
+  const put = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const crate = (path, name, dependencies = "") => {
+    put(`${path}/Cargo.toml`, `[package]\nname = "${name}"\nversion = "0.1.0"\nedition = "2021"\n\n[workspace]\n\n[dependencies]\n${dependencies}`);
+    put(`${path}/src/lib.rs`, "");
+  };
+  const check = () => spawnSync(process.execPath, [fileURLToPath(new URL("../../scripts/check-cargo-locks.mjs", import.meta.url)), root], { encoding: "utf8" });
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    assert.equal(check().status, 1, "finding no lock at all is a failure");
+
+    // app -> middle by path; alone stands by itself, deeper in the tree.
+    crate("leaf", "leaf");
+    crate("middle", "middle");
+    crate("app", "app", 'middle = { path = "../middle" }\n');
+    crate("tools/deep/alone", "alone");
+    for (const path of ["middle", "app", "tools/deep/alone"]) {
+      execFileSync("cargo", ["generate-lockfile", "--offline", "--manifest-path", join(root, path, "Cargo.toml")], { stdio: "ignore" });
+    }
+    execFileSync("git", ["-c", "core.autocrlf=false", "add", "."], { cwd: root });
+    const current = check();
+    assert.equal(current.status, 0, current.stderr);
+    for (const path of ["middle", "app", "tools/deep/alone"]) assert.match(current.stdout, new RegExp(`^ok   ${path}/Cargo\\.lock$`, "m"));
+
+    // middle gains a dependency and neither its lock nor app's follows (#751).
+    crate("middle", "middle", 'leaf = { path = "../leaf" }\n');
+    const before = readFileSync(join(root, "app/Cargo.lock"), "utf8");
+    const stale = check();
+    assert.equal(stale.status, 1);
+    assert.match(stale.stderr, /^FAIL middle\/Cargo\.lock$/m);
+    assert.match(stale.stderr, /^FAIL app\/Cargo\.lock$/m);
+    assert.match(stale.stdout, /^ok   tools\/deep\/alone\/Cargo\.lock$/m);
+    assert.equal(readFileSync(join(root, "app/Cargo.lock"), "utf8"), before, "the check does not rewrite the lock");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
