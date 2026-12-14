@@ -60,12 +60,12 @@ test("relay screen renders locally and erases codes on expiry, hiding and seat e
 });
 
 test("late QR completion and seat generation mismatch cannot restore secrets", async t => {
-  let finishQr; let epoch="seat-1";
+  let now=Date.now(); t.mock.method(Date,"now",()=>now); let finishQr; let epoch="seat-1";
   const f=fixture(t,async (_method,{action})=>action==="pair"?pair():status(epoch),()=>new Promise(r=>{finishQr=r;}));
   await settle(); f.buttons[2].emit("click"); await settle();
   const canvas=f.privateArea.children[0]; f.dialog.close(); canvas.width=999; finishQr(); await settle();
   assert.equal(canvas.width,0); assert.equal(f.privateArea.children.length,0);
-  const g=fixture(t,async()=>status(epoch)); await settle(); epoch="seat-2"; g.tick(); await settle();
+  const g=fixture(t,async()=>status(epoch)); await settle(); epoch="seat-2"; now+=3000; g.tick(); await settle();
   assert.match(g.dialog.children[2].textContent,/終了/); assert.equal(g.buttons[2].disabled,true); g.dialog.close();
 });
 
