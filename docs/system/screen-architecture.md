@@ -151,6 +151,7 @@ GPL など縛りの強いものは入れない。採用した版ごとの名前�
 | [許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md) | `screen/messages.ts`・`main.ts` | `mcp-config`（`permission_prompt`・`prompt_hold`）・`hook_activity.rs`・`room.rs` |
 | [診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md) | `session-controller.ts`・`screen/diagnostics.ts`・`screen/end-confirm.ts` | `pty.rs`・`portable-pty-patch` |
 | [アプリの終了](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-quit.md) | `screen/end-confirm.ts`・`screen/titlebar.ts` | `pty.rs` |
+| [アプリの二重起動](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/single-instance.md) | — | `single_instance.rs` |
 | [会話面の文字サイズ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/conversation-text-size.md) | `display-settings.ts` | — |
 | [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md) | `participant-details.ts`・`codex-plan.ts` | `work_status.rs` |
 | [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) | `account-dialog.ts` | — |
