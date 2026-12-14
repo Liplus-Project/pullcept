@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { spawn } from "node:child_process";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as netServer } from "node:net";
@@ -20,12 +20,6 @@ test("native WebView2 trusted host creation, isolation, reuse and destruction", 
   // Cargo examples need the loader beside their executable too; do not resolve
   // a different checkout's DLL through the developer's PATH.
   await copyFile("src-tauri/target/x86_64-pc-windows-gnu/debug/WebView2Loader.dll", "src-tauri/target/x86_64-pc-windows-gnu/debug/examples/WebView2Loader.dll");
-  // An example gets no embedded manifest, and without Common Controls 6 the
-  // tauri tree stops before main with STATUS_ENTRYPOINT_NOT_FOUND. A manifest
-  // beside the executable is read when none is embedded.
-  await writeFile("src-tauri/target/x86_64-pc-windows-gnu/debug/examples/html-preview-check.exe.manifest", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency></assembly>
-`);
   const server = await createServer({ server: { host: "127.0.0.1", port: 0, strictPort: false }, logLevel: "error" });
   await server.listen();
   const base = server.resolvedUrls.local[0];
@@ -89,14 +83,6 @@ test("native WebView2 trusted host creation, isolation, reuse and destruction", 
   await until("is_maximized", false);
   await host.locator("#window-maximize[aria-label='最大化']").waitFor({ state: "attached" });
   await host.locator("header strong").dispatchEvent("mousedown", { button: 0, detail: 1 });
-  await host.locator("#window-minimize").dispatchEvent("click");
-  await until("is_minimized", true);
-  // Back from the taskbar's side: maximize, then restore.
-  await host.locator("#window-maximize").dispatchEvent("click");
-  await until("is_maximized", true);
-  await until("is_minimized", false);
-  await host.locator("#window-maximize").dispatchEvent("click");
-  await until("is_maximized", false);
   assert.equal(new URL(host.url()).pathname, "/html-preview.html", "window operations leave the host page in place");
   await host.frameLocator("iframe").getByRole("heading", { name: "Native report" }).waitFor();
   await invoke(main, htmlPreviewDocument("<h2>Updated native report</h2>"), false);
@@ -107,6 +93,11 @@ test("native WebView2 trusted host creation, isolation, reuse and destruction", 
   await host.evaluate(() => { location.href = "https://probe.invalid/navigation"; });
   await new Promise(resolve => setTimeout(resolve, 250));
   assert.equal(new URL(host.url()).pathname, "/html-preview.html", "native top-level navigation denied");
+  // The last step on this window: a minimized view no longer draws, and the
+  // maximize button cannot bring it back here, since tao carries out a maximize
+  // only on a visible window and this harness keeps its windows hidden.
+  await host.locator("#window-minimize").dispatchEvent("click");
+  await until("is_minimized", true);
   const closed = host.waitForEvent("close");
   await invoke(main, null, false);
   const next = context.waitForEvent("page");

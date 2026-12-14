@@ -5,9 +5,10 @@
 //! launches at the same moment exactly one is first. A later launch signals
 //! the event and ends; the first then brings its window to the front.
 //!
-//! Not `tauri-plugin-single-instance`: 2.4.5, the last that takes tauri 2.11,
-//! lets the second launch carry on when the first has not made its message
-//! window yet.
+//! Not `tauri-plugin-single-instance`: when this was written the app was on
+//! tauri 2.11, and 2.4.5, the last that takes it, lets the second launch carry
+//! on when the first has not made its message window yet. 2.5.5 fixes that and
+//! needs tauri 2.12, so the tauri version no longer rules the plugin out (#646).
 use sha2::{Digest, Sha256};
 use std::{io, path::Path, ptr};
 use tauri::{

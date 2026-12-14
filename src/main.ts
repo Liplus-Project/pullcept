@@ -564,8 +564,8 @@ async function main(): Promise<void> {
   // the HTML preview (#466) needs Tauri's `unstable` feature, under which the
   // main webview is built as a child of its window too, so its drops come as
   // webview events and reach webview listeners only — with one webview in
-  // the window or two (tauri-runtime-wry 2.11.4 `create_window` and the drag
-  // handler in `create_webview`; tauri 2.11.5 `emit_to_webview`).
+  // the window or two (tauri-runtime-wry 2.14.0 `create_window` and the drag
+  // handler in `create_webview`; tauri 2.13.1 `emit_to_webview`).
   await getCurrentWebview().onDragDropEvent((event) => {
     const drag = event.payload;
     if (drag.type === "leave") {

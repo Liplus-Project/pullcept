@@ -147,27 +147,27 @@ test("ci-cd R-3: the CI gate waits on every other job and fails unless each succ
   assert.match(script, /\bexit 1\b/);
 });
 
-test("ci-cd R-4: CI and the release build pin one Rust version, and the Rust caches are keyed by it", () => {
-  const pin = (workflow) => workflow.match(/^env:\n {2}RUST_TOOLCHAIN: "(\d+\.\d+\.\d+)"$/m)?.[1];
-  assert.ok(pin(CI), "ci.yml pins RUST_TOOLCHAIN");
-  assert.equal(pin(CD), pin(CI), "cd.yml pins the same version");
+test("ci-cd R-4: CI and the release build follow stable Rust, and the Rust caches are keyed by the installed version", () => {
   for (const [file, workflow] of [["ci.yml", CI], ["cd.yml", CD]]) {
-    const steps = Object.values(jobs(workflow)).flatMap((job) => job.steps);
-    const toolchains = steps.filter((step) => step.uses?.startsWith("dtolnay/rust-toolchain@"));
-    assert.ok(toolchains.length > 0, `${file} installs Rust`);
-    for (const step of toolchains) assert.match(step.text, /toolchain: \$\{\{ env\.RUST_TOOLCHAIN \}\}/, `${file} installs the pinned Rust`);
-    const caches = steps.filter((step) => step.uses?.startsWith("actions/cache@") && /~\/\.cargo\/registry/.test(step.text));
-    assert.ok(caches.length > 0, `${file} caches Rust`);
-    for (const step of caches) {
-      assert.match(step.text, /key: .*\$\{\{ env\.RUST_TOOLCHAIN \}\}/, `${file}'s Rust cache key carries the version`);
-      assert.match(step.text, /restore-keys: .*\$\{\{ env\.RUST_TOOLCHAIN \}\}/, `${file} restores only caches of the same version`);
+    const rust = Object.values(jobs(workflow)).filter((job) => job.steps.some((step) => step.uses?.startsWith("dtolnay/rust-toolchain@")));
+    assert.ok(rust.length > 0, `${file} installs Rust`);
+    for (const job of rust) {
+      inOrder(job, [
+        ["installs stable Rust", (step) => step.uses === "dtolnay/rust-toolchain@stable" && /^ +id: rust$/m.test(step.text) && !/toolchain: /.test(step.text)],
+        ["restores the Rust cache of that version", (step) => step.uses?.startsWith("actions/cache@") && /~\/\.cargo\/registry/.test(step.text)],
+      ]);
+      const caches = job.steps.filter((step) => step.uses?.startsWith("actions/cache@") && /~\/\.cargo\/registry/.test(step.text));
+      for (const step of caches) {
+        assert.match(step.text, /^ +key: .*\$\{\{ steps\.rust\.outputs\.cachekey \}\}/m, `${file}'s Rust cache key carries the version`);
+        assert.match(step.text, /^ +restore-keys: .*\$\{\{ steps\.rust\.outputs\.cachekey \}\}/m, `${file} restores only caches of the same version`);
+      }
     }
-    assert.doesNotMatch(workflow, /cargo \+/, `${file} runs no other toolchain`);
+    assert.doesNotMatch(workflow, /RUST_TOOLCHAIN|cargo \+/, `${file} runs no other toolchain`);
   }
-  // The tauri build passes on the pinned version: the installer job builds it with that Rust.
+  // The tauri build passes on that Rust: the installer job builds it.
   const { installer } = jobs(CI);
   inOrder(installer, [
-    ["installs the pinned Rust", (step) => step.uses?.startsWith("dtolnay/rust-toolchain@") && /\$\{\{ env\.RUST_TOOLCHAIN \}\}/.test(step.text)],
+    ["installs stable Rust", (step) => step.uses === "dtolnay/rust-toolchain@stable"],
     ["builds the app with tauri", runs("npm run tauri:build")],
   ]);
 });

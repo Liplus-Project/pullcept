@@ -84,7 +84,7 @@ export function createTitlebar(deps: Dependencies) {
    * standard frame's stood until the frame was taken off.
    *
    * 閉じる is `close`, not `destroy`. `close` raises the same `CloseRequested`
-   * the frame's ✕ raised (tauri-runtime-wry 2.11.4, `on_close_requested`;
+   * the frame's ✕ raised (tauri-runtime-wry 2.14.0, `on_close_requested`;
    * `@tauri-apps/api/window` says so of `close`), so it lands in
    * `onQuitRequested` above and the question about running sessions is asked
    * exactly as before. `destroy` would take the window without asking.

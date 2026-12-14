@@ -15,12 +15,12 @@ name = "pullcept_lib"
 crate-type = ["staticlib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 # `unstable` is for `Window::add_child`: the side pane's HTML preview is a
 # child view of the main window (#466).
-tauri = { version = "2", features = ["unstable"] }
+tauri = { version = "2.13", features = ["unstable"] }
 tauri-plugin-opener = "2"
 tauri-plugin-clipboard-manager = "2"
 serde = { version = "1", features = ["derive"] }

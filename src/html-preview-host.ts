@@ -61,7 +61,7 @@ document.getElementById("window-minimize")?.addEventListener("click", () => ask(
 document.getElementById("window-maximize")?.addEventListener("click", () => ask("toggle-maximize"));
 document.getElementById("window-close")?.addEventListener("click", () => ask("close"));
 // Grabbing the bar outside its buttons moves the window, and a double click
-// maximizes or restores it — Tauri's drag script (tauri 2.11.5,
+// maximizes or restores it — Tauri's drag script (tauri 2.13.1,
 // `window/scripts/drag.js`) on Windows, through the navigation guard instead
 // of `plugin:window`.
 document.getElementById("titlebar")?.addEventListener("mousedown", e => {

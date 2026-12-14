@@ -44,7 +44,7 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 
 - Windows
 - Node.js 22 と npm
-- Rust 1.99.1（stable には追随せず、この版に固定しています。理由は [開発メモ](docs/5-development.md) を参照）
+- Rust stable
 - Rust ターゲット `x86_64-pc-windows-gnu`
 - GNU ターゲットをビルドできる MinGW ツールチェーン
 
