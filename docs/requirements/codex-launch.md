@@ -46,7 +46,7 @@
 - **R-8** — `mcp-config` の `native_capture_requires_the_current_root_launch_and_never_rebinds`、`hook_registration_is_idempotent_and_preserves_other_hooks`、`hook_registration_replaces_an_earlier_pullcept_handler_only`、`a_session_hook_whose_node_has_no_line_word_is_skipped_and_writes_nothing`、`a_skipped_session_hook_names_its_node_without_the_verbatim_prefix_and_logs_one_line`。`tests/account-panel.browser.test.mjs`「codex-launch R-8: a seat launched without its session-id hook says the hook is not registered with the reason, never 登録済み; a registered one names the file」。`sidecar/test/codex-session.test.mjs`「root hook carries correlated native ID, retries startup race, and ignores parent thread env」。
 - **R-9** — `mcp-config` の `explicit_native_resume_and_missing_transcript`、`a_rollout_gone_on_in_another_file_is_found_there`。
 - **R-10** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
-- **R-11** — `tests/account-dialog.browser.test.mjs`「Codex preview debounces edits and renders only the newest queued result」。処理中に予約が入った後の再編集でも 250 ms 待つことは未（[#681](https://github.com/Liplus-Project/pullcept/issues/681)）。
+- **R-11** — `tests/account-dialog.browser.test.mjs`「Codex preview debounces edits and renders only the newest queued result」。処理中に予約が入った後の再編集でも 250 ms 待つことは同ファイルの「codex-launch R-11: an edit after a queued preview waits its own 250 ms」。
 
 ## 実現
 

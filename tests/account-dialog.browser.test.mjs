@@ -178,6 +178,25 @@ test('Codex preview debounces edits and renders only the newest queued result', 
  assert.match(await page.locator('#dialog-preview').innerText(), /--model latest/);
 });
 
+test('codex-launch R-11: an edit after a queued preview waits its own 250 ms', {timeout: 30000}, async t => {
+ const page = await previewFixture(t);
+ const options = page.locator('#dialog-options');
+ const lines = () => page.evaluate(() => window.previewCalls.map(c => c.args.join(' ')));
+ await page.evaluate(() => { window.holdPreview = true; });
+ await options.fill('--model a');
+ await page.clock.runFor(250);
+ await options.fill('--model b');
+ await page.clock.runFor(250);
+ await options.fill('--model c');
+ await page.clock.runFor(10);
+ await page.evaluate(() => { window.holdPreview = false; window.releasePreview(); });
+ await page.clock.runFor(239);
+ assert.deepEqual(await lines(), ['--model a']);
+ await page.clock.runFor(1);
+ assert.deepEqual(await lines(), ['--model a', '--model c']);
+ assert.match(await page.locator('#dialog-preview').innerText(), /--model c/);
+});
+
 test('app-server preview displays the mode and both placeholder command lines', {timeout: 30000}, async t => {
  const page = await previewFixture(t);
  await page.evaluate(() => {

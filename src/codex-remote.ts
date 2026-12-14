@@ -34,7 +34,7 @@ export function openCodexRemote(ptyId: string, name: string, isLive: () => boole
   let generation = 0;
   let expiresAt = 0;
   let timer: ReturnType<typeof setInterval> | undefined;
-  let pollAt = 0;
+  let pollAt = Date.now() + 3000;
   let currentStatus: string | null = null;
   let shared = false;
   let confirmStop = false;
