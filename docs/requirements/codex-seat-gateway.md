@@ -6,7 +6,7 @@
 
 ## 要求
 
-- **R-1 席ごとの関所** — 共有の席ごとに、`127.0.0.1` の空いた港で待つ関所を一つ立て、端末の TUI はそこへ繋ぐ。TUI の認証は席ごとに作るトークン（[Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) R-3 と同じ渡し方）であり、server のトークンは関所だけが持つ。関所が同時に受ける接続は 16 までである。席が止まれば関所は開いている接続をすべて閉じる。
+- **R-1 席ごとの関所** — 共有の席ごとに、`127.0.0.1` の空いた港で待つ関所を一つ立て、端末の TUI はそこへ繋ぐ。TUI の認証は席ごとに作るトークン（[Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) R-3 と同じ渡し方）であり、server のトークンは関所だけが持つ。関所が同時に受ける接続は 16 までである。接続の後に認証の要求が少し遅れて届いても、2 秒までは待ち、それだけでは切らない。席が止まれば関所は開いている接続をすべて閉じる。
 - **R-2 通す操作** — 関所は許した操作だけを server へ通し、知らない操作は「method is unavailable through this seat」で断る。
   - 会話を名指す操作（会話の再開・読み取り・購読の解除・名前・ターンと項目の一覧・圧縮・設定の更新・巻き戻し・項目の注入、ターンの開始・誘導・中断、MCP の状態と道具と資源、背景の端末、目標、シェルのコマンド、添付、レビュー）は、自分の会話か自分の子の会話を名指すときだけ通す。
   - 会話を名指さない読み取り（初期化・モデルの一覧・アカウントの読み取り・利用量の読み取り・協働モードと実験機能の一覧・設定の要件）は通す。
@@ -38,7 +38,7 @@
 
 ## 合格条件
 
-- **R-1** — 別の席のトークンでも、server のトークンでも、その席の関所に入れない。
+- **R-1** — 別の席のトークンでも、server のトークンでも、その席の関所に入れない。接続してから少し遅れて要求を送る端末も、正しいトークンなら入れる。
 - **R-2** — 会話の一覧・新しい会話・ログアウト・知らない操作が断られる。別の席の会話の読み取りが断られる。
 - **R-3** — 自分の会話から生成された子は読めて、別の席の会話を名指した生成の知らせでは子にならない。繋ぎ直した後も、親をたどれる子だけが取り直される。
 - **R-4** — 別の席の会話の承認の要求はその席の接続にだけ流れ、別の接続はその id で答えられない。
@@ -48,7 +48,7 @@
 
 ## 確認方法
 
-- **R-1** — `codex-remote` の `socket_auth_and_cross_seat_approval_ids_are_enforced`。
+- **R-1** — `codex-remote` の `socket_auth_and_cross_seat_approval_ids_are_enforced`、`handshake_completes_when_the_request_arrives_after_the_connection`。
 - **R-2** — `codex-remote` の `thread_methods_fail_closed_and_approvals_are_correlated_per_connection`。
 - **R-3** — `codex-remote` の `only_native_spawn_on_owned_parent_grants_child_scope`、`authoritative_snapshot_reconstructs_offline_children_without_granting_foreign_ids`。
 - **R-4** — `codex-remote` の `thread_methods_fail_closed_and_approvals_are_correlated_per_connection`、`socket_auth_and_cross_seat_approval_ids_are_enforced`。
