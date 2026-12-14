@@ -97,6 +97,24 @@ test('remote dialog presents controls and refreshes the visible connection state
  assert.equal(await page.getByRole('button', {name: '接続を開始'}).isDisabled(), true);
 });
 
+test('codex-remote-control R-2: the state is read on opening and then every three seconds', {timeout: 30000}, async t => {
+ const page = await remoteFixture(t);
+ await page.evaluate(() => {
+  window.remoteReply = {status: 'connected'};
+  window.openRemote();
+ });
+ const reads = () => page.evaluate(() => window.calls.filter(c => c.action === 'status').length);
+ assert.equal(await reads(), 1);
+ await page.clock.runFor(2999);
+ assert.equal(await reads(), 1);
+ await page.clock.runFor(1);
+ assert.equal(await reads(), 2);
+ await page.clock.runFor(2999);
+ assert.equal(await reads(), 2);
+ await page.clock.runFor(1);
+ assert.equal(await reads(), 3);
+});
+
 test('relay in-use notice distinguishes connecting and failed states without naming the holder', {timeout: 30000}, async t => {
  const page = await remoteFixture(t);
  await page.evaluate(() => {

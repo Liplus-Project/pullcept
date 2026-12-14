@@ -264,8 +264,10 @@ export function createAccountDialog(deps: Dependencies) {
   async function refreshDialogPreview(): Promise<void> {
     const generation = ++dialogPreviewGeneration;
     if (codexPreviewTimer !== null) clearTimeout(codexPreviewTimer);
+    // A preview queued behind the running one was for the fields before this
+    // edit; this edit waits its own 250 ms (codex-launch R-11).
+    codexPreviewQueued = false;
     if (dialogKindEl.value !== "codex_cli") {
-      codexPreviewQueued = false;
       await renderDialogPreview(generation);
       return;
     }

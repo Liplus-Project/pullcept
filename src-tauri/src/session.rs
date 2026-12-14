@@ -665,7 +665,7 @@ pub struct RunningSession {
     ///
     /// A seat still being claimed (`Seat::Starting`) has no entry here at all,
     /// which is the one session a delete cannot see; see the accepted tradeoff
-    /// in docs/6-tradeoffs.md.
+    /// in docs/requirements/topics.md (適用範囲).
     pub topic_id: String,
     /// The session id this launch went back into, or `None` when it started
     /// fresh.
@@ -944,8 +944,8 @@ impl RoomSeats {
     ///
     /// A seat still starting is not here and cannot be: it holds no PTY yet, so
     /// there is nothing to end. That is the window the delete cannot close, and
-    /// it is written down rather than papered over (docs/6-tradeoffs.md,
-    /// 受容したトレードオフ).
+    /// it is written down rather than papered over (docs/requirements/topics.md,
+    /// 適用範囲).
     pub fn running_in_topic(&self, topic_id: &str, ptys: &PtyState) -> Vec<String> {
         let mut seats = self.seats.lock();
         seats.retain(|_, seat| match seat {
