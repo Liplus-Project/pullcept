@@ -103,7 +103,7 @@ test("composer R-3: the keys are small in --muted between the buttons on one lin
   assert.equal(await input.evaluate((e) => e.hasAttribute("data-empty")), false, "two empty lines are not one empty line");
 });
 
-test("composer R-3: a hint wider than the room left for the keys is dropped too, not cut", { timeout: 60000, todo: "#719: the first hint is cut when the row is narrower than it" }, async (t) => {
+test("composer R-3: a hint wider than the room left for the keys is dropped too, not cut", { timeout: 60000 }, async (t) => {
   const page = await app.open(t, { viewport: { width: 420, height: 800 } });
   assert.ok(!(await hints(page)).includes("cut"), String(await hints(page)));
 });

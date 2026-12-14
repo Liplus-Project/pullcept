@@ -154,7 +154,7 @@
 /* #523, after the mockup: the panel stays quiet — only 判断待ち stands out, a done item gets the green check only. */
 .todo-count { color: var(--muted); font-size: 11px; }
 .todo-head .todo-count { padding: 2px 6px; border-radius: 10px; background: var(--badge-ground); color: var(--fg); line-height: 1.2; }
-.todo-card { display: flex; gap: 6px; align-items: flex-start; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 9px; margin: .3rem 0; background: var(--surface); transition: background-color 120ms; }
+.todo-card { display: flex; gap: 6px; align-items: flex-start; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 9px; margin: .3rem 0; background: var(--surface); }
 .todo-card:hover { background: color-mix(in oklch, var(--fg) 4%, var(--surface)); }
 .todo-card.todo-done { border: 0; border-radius: 0; border-bottom: 1px solid var(--line); background: none; margin: 0; padding: .3rem 0; }
 .todo-card.todo-done:hover { background: color-mix(in oklch, var(--fg) 4%, transparent); }

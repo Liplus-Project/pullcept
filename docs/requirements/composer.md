@@ -45,7 +45,7 @@
 
 - **R-1** — `tests/composer-box.browser.test.mjs`「composer R-1: …」。
 - **R-2** — `tests/composer-box.browser.test.mjs`「composer R-2: …」。
-- **R-3** — `tests/composer-box.browser.test.mjs`「composer R-3: …」（狭めると末尾の案内からまるごと落ちること、placeholder と `data-empty`）。一つ目の案内より行が狭いときに切れずに落ちることは `tests/composer-box.browser.test.mjs`「composer R-3: a hint wider than the room left for the keys is dropped too, not cut: …」を todo として置いた（#719）。
+- **R-3** — `tests/composer-box.browser.test.mjs`「composer R-3: …」（狭めると末尾の案内からまるごと落ちること、placeholder と `data-empty`）。一つ目の案内より行が狭いときに切れずに落ちることは `tests/composer-box.browser.test.mjs`「composer R-3: a hint wider than the room left for the keys is dropped too, not cut: …」。
 - **R-4** — `sidecar/test/composer.test.mjs`「the box's document starts as one empty line, never as a code block」。打った時点で枠になることは `tests/composer-box.browser.test.mjs`「composer R-4: …」。
 - **R-5** — `sidecar/test/composer.test.mjs`「a language is shown by its name, whichever alias the fence wrote」。
 - **R-6** — `sidecar/test/composer.test.mjs`「code no language is guessed for is drawn as written, not dropped (#362)」。

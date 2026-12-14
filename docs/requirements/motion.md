@@ -28,7 +28,7 @@
 
 ## 確認方法
 
-- **R-1** — `tests/theme-motion.browser.test.mjs`「motion R-1: with reduced motion nothing moves: …」。スタイルシートのすべての動きが `no-preference` の中にあることは `tests/theme-motion.browser.test.mjs`「motion R-1: every animation and transition in the style sheets is inside prefers-reduced-motion: no-preference: …」を todo として置いた（#721）。
+- **R-1** — `tests/theme-motion.browser.test.mjs`「motion R-1: with reduced motion nothing moves: …」。スタイルシートのすべての動きが `no-preference` の中にあることは `tests/theme-motion.browser.test.mjs`「motion R-1: every animation and transition in the style sheets is inside prefers-reduced-motion: no-preference: …」。
 - **R-2** — `tests/theme-motion.browser.test.mjs`「motion R-2: …」。
 - **R-3** — `tests/theme-motion.browser.test.mjs`「motion R-3: …」。
 - **R-4** — `tests/theme-motion.browser.test.mjs`「motion R-4: …」。
