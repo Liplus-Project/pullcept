@@ -291,6 +291,15 @@ impl ClaudeLimits {
         }
         true
     }
+    /// Whether an activity hook is this seat's own. A body cut at the app's
+    /// limit counts by the conversation it names before the cut (#659), and
+    /// is read for nothing else here.
+    pub fn activity(&self, app: &AppHandle, topic: &str, account: &str, nonce: Option<&str>, body: &[u8]) -> bool {
+        self.report(app, topic, account, nonce, body, None)
+            || self.seats.lock().get(&(topic.into(), account.into())).is_some_and(|e| {
+                policy::cut_reporter_matches(&e.parent, &e.nonce, nonce, body) && e.current(app, topic, account)
+            })
+    }
     /// The seat's `SessionStart` (#725). This launch's own naming another
     /// conversation moves the seat there: what is read of it, its running
     /// session's id and the topic's way back, together or not at all.

@@ -138,6 +138,49 @@ pub fn reporter_matches(
     parent.is_empty() || id == parent
 }
 
+/// `reporter_matches` for an activity hook whose body was cut at the app's
+/// limit (#659), so it is not JSON. The launch alone is not enough: a `/fork`
+/// copy carries the same nonce.
+pub fn cut_reporter_matches(
+    parent: &str,
+    expected_nonce: &str,
+    nonce: Option<&str>,
+    body: &[u8],
+) -> bool {
+    nonce == Some(expected_nonce)
+        && cut_session_id(body).is_some_and(|id| parent.is_empty() || id == parent)
+}
+
+/// The top-level `session_id` of a JSON object that ends partway, when its
+/// value came whole before the cut. `None` for a body that is whole, or
+/// broken in any other way; one cut right after a number's `-`, `.` or `e` reads
+/// as broken too.
+fn cut_session_id(body: &[u8]) -> Option<String> {
+    use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
+    struct Top<'a>(&'a mut Option<String>);
+    impl<'de> Visitor<'de> for Top<'_> {
+        type Value = ();
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a hook's body")
+        }
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+            while let Some(key) = map.next_key::<String>()? {
+                if key == "session_id" {
+                    // A repeated key's last value is the one that counts.
+                    *self.0 = None;
+                    *self.0 = map.next_value::<Value>()?.as_str().map(str::to_string);
+                } else {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+            Ok(())
+        }
+    }
+    let mut id = None;
+    let read = serde_json::Deserializer::from_slice(body).deserialize_map(Top(&mut id));
+    read.is_err_and(|e| e.is_eof()).then_some(id)?.filter(|id| !id.is_empty())
+}
+
 /// What an authenticated `SessionStart` says about the seat's conversation
 /// (#725).
 #[derive(Debug, PartialEq)]
@@ -619,6 +662,45 @@ mod tests {
         assert!(report_path(&root, "", "launch", Some("launch"), &body, None).is_none());
         assert!(!reporter_matches(PARENT, "launch", Some("previous"), &body));
         std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn a_cut_body_is_matched_on_the_session_id_read_whole_before_the_cut() {
+        let matches = |parent, nonce, body: &str| cut_reporter_matches(parent, "launch", nonce, body.as_bytes());
+        let own = format!(r#""session_id":"{PARENT}""#);
+        let whole = format!(
+            r#"{{{own},"cwd":"\u3042\\あ","n":[15,true,null],"tool_response":{{"session_id":"other","out":"あ"}}}}"#
+        );
+        serde_json::from_str::<Value>(&whole).unwrap();
+        // Every cut, inside a character too, once the id's value is closed.
+        for end in 0..=whole.len() {
+            assert_eq!(
+                cut_reporter_matches(PARENT, "launch", Some("launch"), &whole.as_bytes()[..end]),
+                (own.len() + 1..whole.len()).contains(&end),
+                "{end}"
+            );
+        }
+        let cut = format!(r#"{{{own},"tool_response":"cut"#);
+        assert!(matches("", Some("launch"), &cut));
+        assert!(!matches("another", Some("launch"), &cut));
+        for nonce in [None, Some(""), Some("previous")] {
+            assert!(!matches(PARENT, nonce, &cut), "{nonce:?}");
+        }
+        for refused in [
+            // Only the top level names the conversation.
+            format!(r#"{{"tool_input":{{{own}}},"tool_response":"cut"#),
+            format!(r#"{{"tool_response":"{{\"session_id\":\"{PARENT}\",cut"#),
+            format!(r#"[{{{own},"tool_response":"cut"#),
+            format!(r#"{{"tool_response":{{{own},"out":"cut"#),
+            format!(r#"{{{own},"session_id":"oth"#),
+            format!(r#"{{{own},"session_id":"other","tool_response":"cut"#),
+            // Broken, not cut.
+            format!("{{{own}, not json"),
+        ] {
+            assert!(!matches(PARENT, Some("launch"), &refused), "{refused}");
+        }
+        for unnamed in [r#"{"session_id":"","a":"cut"#, r#"{"session_id":7,"a":"cut"#, r#"{"a":"cut"#] {
+            assert!(!matches("", Some("launch"), unnamed), "{unnamed}");
+        }
     }
     #[test]
     fn only_this_launchs_own_session_start_names_another_conversation() {
