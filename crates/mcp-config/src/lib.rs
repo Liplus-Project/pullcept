@@ -998,6 +998,27 @@ pub fn parse_status_hook_target(target: &str) -> Option<(String, String)> {
     Some((room, account))
 }
 
+/// The path a Claude Code seat's `SessionStart` names its conversation on (#725).
+pub const SESSION_HOOK_PATH: &str = "/hooks/claude-session";
+
+/// The script that hook runs, beside the status line's.
+pub const SESSION_HOOK_SCRIPT: &str = "claude-session.mjs";
+
+/// Where one seat's `SessionStart` is reported to: `status_hook_url`'s shape.
+pub fn session_hook_url(port: u16, room_id: &str, account_id: &str) -> String {
+    format!(
+        "http://127.0.0.1:{port}{SESSION_HOOK_PATH}/{}/{}",
+        percent_encode(room_id),
+        percent_encode(account_id)
+    )
+}
+
+/// The inverse of `session_hook_url`, as `parse_status_hook_target` is.
+pub fn parse_session_hook_target(target: &str) -> Option<(String, String)> {
+    let seat = target.strip_prefix(SESSION_HOOK_PATH)?;
+    parse_status_hook_target(&format!("{STATUS_HOOK_PATH}{seat}"))
+}
+
 /// The path the app answers a Claude Code seat's activity hooks on (#325, #331).
 pub const ACTIVITY_HOOK_PATH: &str = "/hooks/activity";
 
@@ -1143,10 +1164,19 @@ impl SeatReport {
     ) -> Option<Self> {
         let status_command =
             status_line_command(node, script, &status_hook_url(port, room_id, account_id))?;
-        Some(Self {
-            status_command,
-            hooks: activity_hook_settings(port, room_id, account_id),
-        })
+        let mut hooks = activity_hook_settings(port, room_id, account_id);
+        // `SessionStart` takes command hooks only (Claude Code docs, `hooks`,
+        // read 2026-12-14), so a script posts it (#725). Written as the status
+        // line is: its words pass the same checks.
+        let started = status_line_command(
+            node,
+            &script.with_file_name(SESSION_HOOK_SCRIPT),
+            &session_hook_url(port, room_id, account_id),
+        )?;
+        hooks["SessionStart"] = json!([{"hooks": [
+            {"type": "command", "command": started, "timeout": ACTIVITY_HOOK_TIMEOUT_SECS}
+        ]}]);
+        Some(Self { status_command, hooks })
     }
 }
 
@@ -2670,7 +2700,7 @@ mod tests {
     }
 
     #[test]
-    fn a_claude_code_line_declares_only_the_activity_http_hooks() {
+    fn a_claude_code_line_declares_the_activity_http_hooks_and_the_session_start() {
         // The `StopFailure` entry #149 put on the line stays gone (#161). What
         // rides now are the activity hooks of #331, each HTTP, to this seat's
         // own activity address, 5 seconds — `PermissionRequest` alone longer,
@@ -2694,6 +2724,7 @@ mod tests {
                 "PostToolUse",
                 "PostToolUseFailure",
                 "PreToolUse",
+                "SessionStart",
                 "Stop",
                 "StopFailure",
                 "SubagentStart",
@@ -2701,7 +2732,7 @@ mod tests {
                 "UserPromptSubmit",
             ]
         );
-        assert_eq!(hooks.len(), ACTIVITY_HOOK_EVENTS.len() + 1);
+        assert_eq!(hooks.len(), ACTIVITY_HOOK_EVENTS.len() + 2);
         for event in ACTIVITY_HOOK_EVENTS {
             let groups = hooks[*event].as_array().expect("matcher groups");
             assert_eq!(groups.len(), 1, "{event}");
@@ -2722,6 +2753,38 @@ mod tests {
         assert_eq!(hooks["StopFailure"][0]["matcher"], "rate_limit");
         assert_eq!(hooks["StopFailure"][0]["hooks"][0]["url"], claude_notice::url(1234, ROOM, LIN));
         assert!(!hooks.contains_key("Notification"));
+        // A command, for `SessionStart` takes no HTTP hook (#725). No matcher:
+        // whatever started it, the conversation it names is the question.
+        assert_eq!(
+            hooks["SessionStart"],
+            json!([{"hooks": [{
+                "type": "command",
+                "command": format!(
+                    "node C:/pullcept/sidecar/src/claude-session.mjs {}",
+                    session_hook_url(1234, ROOM, LIN)
+                ),
+                "timeout": 5,
+            }]}])
+        );
+    }
+
+    #[test]
+    fn the_session_address_names_the_seat_and_no_other_path_does() {
+        let url = session_hook_url(1234, ROOM, LIN);
+        let target = url.strip_prefix("http://127.0.0.1:1234").expect("the room's own port");
+        let seat = Some((ROOM.to_string(), LIN.to_string()));
+        assert_eq!(parse_session_hook_target(target), seat);
+        assert_eq!(parse_status_hook_target(target), None);
+        assert_eq!(parse_activity_hook_target(target), None);
+        for other in [
+            status_hook_url(1234, ROOM, LIN).replace("http://127.0.0.1:1234", ""),
+            format!("{SESSION_HOOK_PATH}X/{ROOM}/{LIN}"),
+            format!("{SESSION_HOOK_PATH}/{ROOM}"),
+            format!("{target}/more"),
+        ] {
+            assert_eq!(parse_session_hook_target(&other), None, "{other}");
+        }
+        assert!(line_safe_word(&url));
     }
 
     #[test]

@@ -229,6 +229,32 @@ impl HookSeats {
         }
     }
 
+    /// The seat's launch went on in another conversation (#725): what the one
+    /// before was doing is no longer this seat's, and its ends would not be
+    /// taken. Room posts kept for the terminal stay.
+    pub fn moved(&self, app: &AppHandle, topic_id: &str, account_id: &str, pty_id: &str) {
+        let (told, hand_over) = {
+            let mut seats = self.seats.lock();
+            let Some(seat) = seats
+                .get_mut(&(topic_id.to_string(), account_id.to_string()))
+                .filter(|seat| seat.reporter.pty_id() == pty_id)
+            else {
+                return;
+            };
+            seat.activity = Activity::new();
+            seat.plan = Default::default();
+            seat.settle();
+            (seat.reporter.next(&seat.activity), seat.to_hand_over())
+        };
+        if let Some(event) = told {
+            crate::room_status::activity(app, &event);
+            let _ = app.emit("seat-activity", event);
+        }
+        if hand_over {
+            schedule_hand_over(app, topic_id, account_id, pty_id);
+        }
+    }
+
     /// The person typed `data` into the terminal `pty_id` (`pty::write_pty`,
     /// the pane's keys and pastes — never a post the room types in). Handed to
     /// the state of the launch that terminal is, if it is a Claude Code seat

@@ -76,10 +76,11 @@ Pullcept (Tauri app)  =  部屋の壁
 | `/hooks/status/<トピック>/<アカウント>` | Claude Code の席のステータスライン（モデル・エフォート・枠の使用量） |
 | `/hooks/activity/<出来事>/<トピック>/<アカウント>` | Claude Code の席の http 型 hook（ツール・許可待ち・サブエージェントの始まりと終わり） |
 | `/hooks/claude-limit/<トピック>/<アカウント>` | Claude Code の席の利用上限の知らせ |
+| `/hooks/claude-session/<トピック>/<アカウント>` | Claude Code の席の `SessionStart` の会話 id |
 | `/hooks/codex-session` | Codex の席の native SessionStart の会話 id |
 | `/room/sidecar-admission` | サイドカーの `initialize` 前の起動の照合 |
 
-`/hooks/status` は [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md)、`/hooks/activity` は [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) が扱いを述べ、経路の全体は [席の報告の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-report-architecture.md) が持つ。`/hooks/claude-limit` は [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md)、`/hooks/codex-session` は [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)、`/room/sidecar-admission` は [起動とサイドカーの対応](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidecar-admission.md) が扱いを述べ、利用上限の経路の全体は [利用上限の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/usage-limit-architecture.md) が持つ。
+`/hooks/status` は [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md)、`/hooks/activity` と `/hooks/claude-session` は [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) が扱いを述べ、経路の全体は [席の報告の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-report-architecture.md) が持つ。`/hooks/claude-limit` は [Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md)、`/hooks/codex-session` は [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md)、`/room/sidecar-admission` は [起動とサイドカーの対応](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sidecar-admission.md) が扱いを述べ、利用上限の経路の全体は [利用上限の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/usage-limit-architecture.md) が持つ。
 
 ## サイドカーの起動形
 

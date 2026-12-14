@@ -6,7 +6,7 @@ Claude Code の席の親セッションが利用上限で止まったこと、�
 
 ## 要求
 
-- **R-1 親の会話の id** — 親の id は、新規の起動では起動の行の `--session-id`、明示の再開では再開する会話の id である。どちらも無い起動では停止も回復も判定しない。
+- **R-1 親の会話の id** — 親の id は、新規の起動では起動の行の `--session-id`、明示の再開では再開する会話の id である。どちらも無い起動では停止も回復も判定しない。席の会話が移ったら、移った先の id になる（[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-13）。
 - **R-2 起動の印** — 起動ごとに印（`PULLCEPT_CLAUDE_LAUNCH`、UUID）を新しく作り、子の環境にだけ置く。ステータスラインと http 型の hook はヘッダでこの印を渡し、アプリは印・親の id・トピックとアカウント・今の起動の端末が合う報告だけを採る（[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-6）。前の起動の報告は、同じ親の id の再開であっても採らない。Codex の席の `PULLCEPT_LAUNCH_ID` とは別物である。
 - **R-3 読む記録** — 読むのは、起動の `CLAUDE_CONFIG_DIR`（アカウントの環境変数、アプリの環境変数、`~/.claude` の順。相対パスは作業ディレクトリに対して解決）の下の `projects/<project>/<親 id>.jsonl` だけである。報告が運ぶ `transcript_path` を正規化し、`projects` の直下のディレクトリにあり、ファイル名が `<親 id>.jsonl` であるときだけ採る。子の `subagents` の下・それ以外のファイル・範囲の外を指すリンクは採らない。読むたびに同じ確かめをやり直す。`<project>` の名前は報告の path から取り、作業ディレクトリから作らない。
 - **R-4 読み始め** — 再開の起動は、起動の前に在った親の記録をその時点の長さから読む。起動の前に記録が無ければ、報告が path を運んだときから先頭を読み、起動の時刻より前の出来事は数えない。ファイルが短くなった・作り直された・同じ長さで中身が替わったときは先頭から読み直し、既に数えた出来事は id で数えない。読むのは見張りの一秒ごとの一回で、一回に 1 MiB までである。
@@ -23,6 +23,7 @@ Claude Code の席の親セッションが利用上限で止まったこと、�
 - **R-15 止まりの回** — 同じ起動の中で、親・子それぞれの止まりを一つの回にまとめ、知らせは回ごとに一度である。親は正常な応答で回復した後の拒否が次の回である。子は R-14 で区切った応答の id が変わったときが次の回であり、id が分からなければ同じ子の止まりを一つの回にまとめる。同じ回で後から解除予定が分かれば、「<誰> の解除予定は <時刻> と分かりました。回復は未確認です。」を出す（親なら R-12 の再開の扱いの一文を足す）。
 - **R-16 子の解除予定時刻** — 子の解除予定時刻が来たら、一度だけ「<名前> のサブエージェント（<agent_id>）の解除予定時刻になりました。回復は未確認です。端末で再試行できます。子の予定時刻だけでは親の停止・回復を判定しません。」と知らせる。親の解除予定時刻では、この知らせの代わりに再開の指示を打つ（[解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md)）。
 - **R-17 知らせの出どころ** — 知らせは今走っている起動の見張りの巡回からだけ出す。アプリが終わっている間の OS の予約は持たない。一般の API エラーと許可待ちの知らせは出さない。知らせのために別の参加者・接続・AI の応答を作らない。
+- **R-18 会話が移ったとき（#725）** — 親の id と読む記録を移った先のものに替え、止まっていない状態から始める。移った先の記録に既に在る分は読まず、移った時刻より前の出来事は数えない（写しは、元の会話の拒否を元の時刻のまま自分の id で持つ）。前の会話の「制限中」、まだ出していない知らせ、親と子の再開の予定、子の解除予定時刻の知らせは捨て、移った先のものとして知らせも打ちもしない。前の会話の記録と報告はもう読まない。移った先で止まれば、新しい回として R-12 のとおり知らせる。起動し直したときは R-9 のとおりに読む。
 
 ## 適用範囲
 
@@ -59,6 +60,7 @@ Claude Code の席の親セッションが利用上限で止まったこと、�
 - **R-15** — `mcp-config` の `parent_child_episodes_reset_and_recovery_are_distinct`。
 - **R-16** — `mcp-config` の `parent_child_episodes_reset_and_recovery_are_distinct`。部屋への知らせは `src-tauri` の `claude_limit::requirements_tests::a_childs_reset_is_told_once_by_the_running_launch_and_nothing_else_is_told`。
 - **R-17** — `src-tauri` の `claude_limit::requirements_tests::a_childs_reset_is_told_once_by_the_running_launch_and_nothing_else_is_told`。
+- **R-18** — `src-tauri` の `claude_limit::requirements_tests::a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there`、`claude_limit::requirements_tests::a_stop_and_its_resumes_stay_with_the_conversation_they_were_in`、`claude_limit::requirements_tests::a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record`。
 
 ## 実現
 

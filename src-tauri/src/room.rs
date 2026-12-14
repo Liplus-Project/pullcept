@@ -1674,6 +1674,12 @@ impl UsageBook {
         self.0.lock().record_context(topic, account, context, now);
     }
 
+    /// What one accepted status line says of the seat's usage.
+    fn keep(&self, topic: &str, account: &str, stats: &SessionStats) {
+        self.record_context(topic, account, stats.context);
+        self.record(topic, account, stats.usage());
+    }
+
     pub fn snapshot(&self, topic: &str, account: &str) -> serde_json::Value {
         self.0.lock().answer("", topic, account)
     }
@@ -1860,6 +1866,25 @@ async fn hold_permission(app: &AppHandle, held: HeldHook) -> Result<(), String> 
     sent
 }
 
+/// A Claude Code seat's `SessionStart` (#725): whether it is the seat's own.
+/// One that moved the seat starts its figures and its activity over with it.
+fn session_started(app: &AppHandle, topic: &str, account: &str, nonce: Option<&str>, body: &[u8]) -> bool {
+    let moved = match app.state::<crate::claude_limit::ClaudeLimits>().started(app, topic, account, nonce, body) {
+        Ok(Some(moved)) => moved,
+        Ok(None) => return true,
+        Err(()) => return false,
+    };
+    let usage = app.state::<UsageBook>();
+    usage.begin_session(topic, account);
+    if let Some(stats) = &moved.stats {
+        usage.keep(topic, account, stats);
+    }
+    if let Some(pty) = &moved.pty {
+        app.state::<crate::hook_activity::HookSeats>().moved(app, topic, account, pty);
+    }
+    true
+}
+
 async fn read_hook(
     app: &AppHandle,
     room: &RoomState,
@@ -1956,13 +1981,19 @@ async fn read_hook(
         );
     let notice_accepted = authorized && notification.as_ref().is_some_and(|(topic, account)|
         app.state::<crate::claude_limit::ClaudeLimits>().notification(app, topic, account, claude_nonce.as_deref(), &body));
-    let status = match (authorized, reported.is_some() || activity.is_some() || notification.is_some() || native || admission) {
+    // The conversation the seat is in now (#725), settled before the answer:
+    // the CLI takes its first prompt there once its hooks have finished.
+    let session = mcp_config::parse_session_hook_target(&target);
+    let session_accepted = authorized && session.as_ref().is_some_and(|(topic, account)|
+        session_started(app, topic, account, claude_nonce.as_deref(), &body));
+    let status = match (authorized, reported.is_some() || activity.is_some() || notification.is_some() || session.is_some() || native || admission) {
         (false, _) => "401 Unauthorized",
         (true, false) => "404 Not Found",
         (true, true) if admission && admission_status == 425 => "425 Too Early",
         (true, true) if admission && admission_status != 200 => "409 Conflict",
         (true, true) if native && !captured => "409 Conflict",
         (true, true) if notification.is_some() && !notice_accepted => "409 Conflict",
+        (true, true) if session.is_some() && !session_accepted => "409 Conflict",
         (true, true) => "200 OK",
     };
     if authorized {
@@ -1978,15 +2009,11 @@ async fn read_hook(
             let stats = SessionStats::read(room_id.clone(), account_id.clone(), &body);
             // Stamped on arrival, and kept only for a report the seat's own
             // launch sent — the one the panel takes (#364).
-            let usage = stats.as_ref().map(SessionStats::usage);
-            let context = stats.as_ref().map(|stats| stats.context);
+            let kept = stats.clone();
             if app.state::<crate::claude_limit::ClaudeLimits>().report(app, &room_id,
                 &account_id, claude_nonce.as_deref(), &body, stats) {
-                if let Some(context) = context {
-                    app.state::<UsageBook>().record_context(&room_id, &account_id, context);
-                }
-                if let Some(usage) = usage {
-                    app.state::<UsageBook>().record(&room_id, &account_id, usage);
+                if let Some(stats) = kept {
+                    app.state::<UsageBook>().keep(&room_id, &account_id, &stats);
                 }
             }
         }

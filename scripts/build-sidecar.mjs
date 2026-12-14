@@ -50,6 +50,7 @@ const BUNDLED = { "index.mjs": "index.ts", "webhook-bridge.mjs": "webhook-bridge
  */
 export const COPIED = [
   "status.mjs",
+  "claude-session.mjs",
   "shared-seat.mjs",
   "codex-session.mjs",
   "codex-character.mjs",

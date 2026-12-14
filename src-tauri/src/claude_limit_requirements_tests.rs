@@ -263,3 +263,199 @@ fn the_resume_switch_is_read_when_the_prompt_is_due_and_stops_the_prompt_alone()
         });
     }
 }
+
+/// The seat as its CLI names itself after going on in a copy: the same launch,
+/// another conversation whose file already holds the other's lines, under its
+/// own id and with their own times.
+fn copied(claude: &Claude, run: Run) -> (Run, String) {
+    let history = std::fs::read_to_string(claude.transcript(&run)).unwrap();
+    let old = run.parent.clone();
+    let run = Run { parent: uuid::Uuid::new_v4().to_string(), ..run };
+    for line in history.replace(&old, &run.parent).lines() {
+        append(&claude.transcript(&run), serde_json::from_str(line).unwrap());
+    }
+    (run, old)
+}
+
+/// The conversation the running session holds, and the one a relaunch resumes.
+fn conversation(claude: &Claude, run: &Run) -> (Option<String>, Option<String>) {
+    let app = claude.app();
+    let held = app.state::<crate::session::RoomSeats>()
+        .native_id_of(&claude.topic, &claude.account.id, run.pty())
+        .flatten();
+    (held, crate::room_log::session_of(app, &claude.topic, &claude.account.id))
+}
+
+/// claude-usage-limit R-18, claude-status-line R-6, claude-hooks R-6 and R-13,
+/// topics R-12.
+#[test]
+fn a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there() {
+    let claude = Claude::new();
+    let stats = claude.events("session-stats");
+    let activity = claude.events("seat-activity");
+    let mut run = claude.start(LaunchPolicy::Fresh);
+    claude.join();
+    begin(&claude, &run);
+    let figures = |context: u32| {
+        json!({"model": {"id": "fixture"}, "rate_limits": {"five_hour": {"used_percentage": context}},
+            "context_window": {"used_percentage": context}})
+    };
+    claude.status(&run, figures(10));
+    let tool = |id: &str, name: &str| json!({"tool_name": name, "tool_use_id": id, "tool_input": {}});
+    claude.hook(&run, "PreToolUse", tool("a", "Bash"));
+    let first = run.parent.clone();
+    let at = |id: &str| (Some(id.to_string()), Some(id.to_string()));
+    assert_eq!(conversation(&claude, &run), at(&first));
+    // Its own launch and a compaction name the conversation it is in.
+    assert_eq!(claude.session_start(&run, "startup"), 200);
+    assert!(activity.lock().last().unwrap()["line"].as_str().unwrap().contains("Bash"));
+
+    let (copy, _) = copied(&claude, run);
+    run = copy;
+    // Another launch's word moves nothing, nor does another report of this one.
+    let nonce = std::mem::replace(&mut run.nonce, uuid::Uuid::new_v4().to_string());
+    assert_eq!(claude.session_start(&run, "fork"), 409);
+    run.nonce = nonce;
+    claude.status(&run, figures(20));
+    claude.hook(&run, "PreToolUse", tool("b", "Grep"));
+    assert_eq!(conversation(&claude, &run), at(&first));
+    assert_eq!(claude.usage()["context"], 10.0);
+
+    // This launch's does, and takes the status line that came before it.
+    let moved = claude.session_start(&run, "fork");
+    assert_eq!(conversation(&claude, &run), at(&run.parent));
+    assert_eq!(moved, 200);
+    assert_eq!(stats.lock().last().unwrap()["context"], 20.0);
+    assert_eq!(claude.usage()["context"], 20.0);
+    assert!(activity.lock().last().unwrap()["line"].is_null(), "{:?}", activity.lock().last());
+    claude.status(&run, figures(30));
+    assert_eq!(stats.lock().last().unwrap()["context"], 30.0);
+    claude.hook(&run, "PreToolUse", tool("c", "Read"));
+    assert!(activity.lock().last().unwrap()["line"].as_str().unwrap().contains("Read"));
+
+    // What the conversation left behind still reports is not the seat's.
+    let copy = std::mem::replace(&mut run.parent, first.clone());
+    claude.status(&run, figures(40));
+    append(&claude.transcript(&run), rejection(&run, unix_now() + 7200));
+    pause(2500);
+    assert!(!limited(&claude, &run));
+    assert_eq!(stats.lock().last().unwrap()["context"], 30.0);
+    run.parent = copy;
+    append(&claude.transcript(&run), rejection(&run, unix_now() + 7200));
+    wait_for("the copy's stop", || limited(&claude, &run).then_some(()));
+    wait_for("its notice", || said(&claude, PARENT_STOPPED).pop());
+    assert_eq!(said(&claude, PARENT_STOPPED).len(), 1);
+
+    let log = claude.log(resume::LOG_FILE);
+    assert!(log.contains(&format!("from={first} to={}", run.parent)), "{log}");
+    let token = claude.app().state::<RoomState>().token();
+    assert!(!log.contains(&run.nonce) && !log.contains(&token));
+
+    // A restart is of the copy.
+    let topic = claude.app().state::<RoomState>().topic_of(&claude.topic).unwrap();
+    let back = crate::session::preflight_resume(claude.app(), &claude.account, &topic);
+    assert_eq!(back.as_ref(), Ok(&run.parent));
+    claude.end(&run);
+    let next = claude.start(LaunchPolicy::Resume(back.ok()));
+    assert_eq!(next.parent, run.parent);
+    // The launch before has no more say.
+    run.parent = uuid::Uuid::new_v4().to_string();
+    assert_eq!(claude.session_start(&run, "clear"), 409);
+    assert_eq!(conversation(&claude, &next), at(&next.parent));
+}
+
+/// claude-usage-limit R-18: nothing the conversation before was stopped on is
+/// told or typed in the next one, though the copy holds the rejection too.
+#[test]
+fn a_stop_and_its_resumes_stay_with_the_conversation_they_were_in() {
+    let claude = Claude::new();
+    let run = claude.start(LaunchPolicy::Fresh);
+    claude.join();
+    stop(&claude, &run);
+    let (run, _) = copied(&claude, run);
+    arm(&claude, unix_now() + 2);
+    let posts = claude.posts().len();
+    let moved = claude.session_start(&run, "fork");
+    assert!(!limited(&claude, &run));
+    assert_eq!(moved, 200);
+    pause(5000);
+    assert_eq!(claude.posts().len(), posts);
+    assert!(!run.typed().contains(resume::PROMPT));
+    assert!(!limited(&claude, &run));
+
+    // A child's, scheduled in the copy, goes with it as well.
+    claude.hook(&run, "UserPromptSubmit", json!({}));
+    child_stop(&claude, &run, "c1", unix_now() + 2);
+    wait_for("the child's stop notice", || said(&claude, "（c1） は利用上限で停止しました。").pop());
+    let waiting = || {
+        let limits = claude.app().state::<ClaudeLimits>();
+        let seats = limits.seats.lock();
+        seats[&(claude.topic.clone(), claude.account.id.clone())].child.pending()
+    };
+    assert!(waiting());
+    let next = Run { parent: uuid::Uuid::new_v4().to_string(), ..run };
+    assert_eq!(claude.session_start(&next, "clear"), 200);
+    assert!(!waiting());
+    pause(4000);
+    assert!(said(&claude, CHILD_REACHED).is_empty());
+    let log = claude.log(resume::LOG_FILE);
+    for subject in ["parent", "child"] {
+        assert!(log.contains(&format!("subject={subject} after=moved")), "{log}");
+    }
+}
+
+/// claude-usage-limit R-18: a launch that moved before it held its seat.
+#[test]
+fn a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record() {
+    let claude = Claude::new();
+    let run = claude.start(LaunchPolicy::Fresh);
+    let key = (claude.topic.clone(), claude.account.id.clone());
+    let limits = claude.app().state::<ClaudeLimits>();
+    let launched = run.parent.clone();
+    let run = Run { parent: uuid::Uuid::new_v4().to_string(), ..run };
+    limits.seats.lock().get_mut(&key).unwrap().pty = None;
+    assert_eq!(claude.session_start(&run, "fork"), 200);
+    let topic = claude.app().state::<RoomState>().topic_of(&claude.topic).unwrap();
+    crate::room_log::record_session(claude.app(), &topic, &claude.account.id, &launched).unwrap();
+    limits.bind(claude.app(), &claude.topic, &claude.account.id, &run.nonce, run.pty());
+    limits.settle(claude.app(), &topic, &claude.account.id, &run.nonce, run.pty(), &launched);
+    let there = Some(run.parent.clone());
+    assert_eq!(conversation(&claude, &run), (there.clone(), there));
+}
+
+/// claude-hooks R-13: the hook on the line, run as the CLI runs it.
+#[test]
+fn the_declared_session_start_hook_moves_the_seat_and_a_background_copys_does_not() {
+    let claude = Claude::new();
+    let run = claude.start(LaunchPolicy::Fresh);
+    let hook = run.settings()["hooks"]["SessionStart"][0]["hooks"][0]["command"].clone();
+    let words: Vec<&str> = hook.as_str().unwrap().split(' ').collect();
+    let fire = |id: &str, background: bool| {
+        use std::io::Write;
+        let mut command = std::process::Command::new(words[0]);
+        command.args(&words[1..]).env_remove("CLAUDE_JOB_DIR");
+        for (name, value) in run.env.as_object().unwrap() {
+            command.env(name, value.as_str().unwrap());
+        }
+        if background {
+            command.env("CLAUDE_JOB_DIR", claude.scratch.path());
+        }
+        let mut child = command.stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let body = json!({"session_id": id, "transcript_path": "unused", "cwd": "unused",
+            "hook_event_name": "SessionStart", "source": "fork"});
+        // A background copy ends without reading it.
+        let _ = child.stdin.take().unwrap().write_all(body.to_string().as_bytes());
+        let ended = child.wait_with_output().unwrap();
+        assert!(ended.status.success());
+        assert!(ended.stdout.is_empty(), "printed into Claude's context");
+    };
+    let copy = uuid::Uuid::new_v4().to_string();
+    fire(&copy, true);
+    let first = Some(run.parent.clone());
+    assert_eq!(conversation(&claude, &run), (first.clone(), first));
+    fire(&copy, false);
+    assert_eq!(conversation(&claude, &run), (Some(copy.clone()), Some(copy)));
+}
