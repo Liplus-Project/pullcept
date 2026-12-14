@@ -67,7 +67,7 @@ webhook の通知（#169）のうち、ブリッジへ書く三つの行、ブ�
 
 したがって `src-tauri/src/` に残すのは、tauri の `State` / `AppHandle` に触れる部分だけとする。床の順序付けは読んでも確かめられない性質のもの（二人が同時に呼んだとき片方だけが通る）であり、この方針が最も効く箇所である。`src-tauri/src/room.rs` が持つのは、その判定を既存ロックの内側で呼ぶことと、結果をフレームとイベントへ載せることだけである。
 
-席の起動、PTY、room WebSocket、`session-stats` など Tauri の境界を確かめる Codex と Claude Code の席のテストは、Windows CI で `node scripts/test-tauri-codex.mjs` を実行する。スクリプトは GNU テストバイナリの横に WebView2 loader を用意し、テスト用の作業先と固定版 Codex または合成の CLI を使う。Claude Code の席は Node.js の合成の CLI を実際に起動し、hook・ステータスライン・許可の要求を部屋のポートへ送って確かめる。手元で走らせるときも CI と同じ Node・Rust・Codex の版と `npm ci` を使う。
+席の起動、PTY、room WebSocket、`session-stats` など Tauri の境界を確かめる Codex と Claude Code の席のテストは、Windows CI で `node scripts/test-tauri-codex.mjs` を実行する。スクリプトは GNU テストバイナリの横に WebView2 loader を用意し、テスト用の作業先と固定版 Codex または合成の CLI を使う。Claude Code の席は Node.js の合成の CLI を実際に起動し、hook・ステータスライン・許可の要求を部屋のポートへ送って確かめる。アプリが出す知らせを Claude Code の席のテストで読むときは、tauri の待ち行列に残った知らせも届く `Events`（`codex_requirement_tests.rs`）を使う。手元で走らせるときも CI と同じ Node・Rust・Codex の版と `npm ci` を使う。
 
 部屋のログ（`src-tauri/src/room_log.rs`）は境界の側である。パスの解決は `AppHandle` の `app_data_dir` に依存し、索引の read-modify-write のロックと画面へのイベントもここに在るため、そこは crate へは出せない。出したのは、部屋のディレクトリさえ渡れば済む部分すべてである——形（`LoggedPost` / `Topic` / `TopicIndex`）、索引の読み書き、照合、削除、題の生成、トピックの SQLite ファイルへの追記と読み出し、旧 jsonl の取り込みと退避（#687）。`room_log.rs` に残るのは、そのどれに触るかを決める側と、`Post` から六欄への写像（`Post` は部屋の形であり、crate へは行けない）と、旧 `logs/{部屋名}.jsonl` の引き継ぎ（部屋のディレクトリの一つ上を読むため、ディレクトリだけを渡す crate の外に在る）である。
 
