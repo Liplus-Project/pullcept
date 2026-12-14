@@ -883,4 +883,57 @@ mod requirements_tests {
         assert_eq!(stopped["listed"], false);
         assert_eq!(stopped["notice_recipients"], serde_json::json!([]), "a stopped server has no recipients");
     }
+
+    /// nickname R-6: the names on a server's notice are its account's at the
+    /// time of that notice, not at the server's start; the server takes no seat.
+    #[test]
+    fn each_notice_is_said_under_the_accounts_nickname_of_that_moment() {
+        let scratch = Scratch::new();
+        let app = TestApp::new();
+        let app = app.handle();
+        app.manage(McpServers::new());
+        let room = app.state::<RoomState>();
+        let topic = room.topic().topic_id;
+        assert!(room.seat_for_test(&topic, "lin-socket", "Lin", "lin"));
+        // Answers everything with nothing, and pushes one event for each file
+        // that appears.
+        let script = "const fs = require('fs'); const say = (m) => console.log(JSON.stringify({jsonrpc: '2.0', ...m})); \
+            require('readline').createInterface({input: process.stdin}).on('line', (l) => { \
+              const m = JSON.parse(l); if (m.id !== undefined) say({id: m.id, result: {}}); }); \
+            const said = new Set(); setInterval(() => { for (const id of fs.readdirSync(process.argv[1])) { \
+              if (said.has(id)) continue; said.add(id); \
+              say({method: 'notifications/claude/channel', params: {content: id, meta: {event_id: id}}}); } }, 50);";
+        let root = serde_json::json!({"mcpServers": {"probe": {
+            "command": "node", "args": ["-e", script, scratch.path().to_string_lossy()], "env": {},
+        }}});
+        let path = file_path(app).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, root.to_string()).unwrap();
+        let account = |nickname: serde_json::Value| {
+            let config = serde_json::json!({"accounts": [{
+                "id": "mcp-probe", "name": "Probe server", "nickname": nickname, "kind": "mcp",
+                "command": "", "args": [], "cwd": null, "server": "probe",
+            }]});
+            std::fs::write(path.with_file_name("config.json"), config.to_string()).unwrap();
+        };
+        let heard = |event: &str| {
+            std::fs::write(scratch.path().join(event), "").unwrap();
+            wait_for("the notice", || {
+                crate::room_log::topic_posts(app, &topic).unwrap().into_iter().find(|post| post.content.contains(event))
+            })
+        };
+        account("First".into());
+        start_all(app);
+        wait_for("the server to run", || (server(app, "probe")["state"] == "running").then_some(()));
+        let first = heard("event-1");
+        assert_eq!((first.speaker.as_str(), first.full_name.as_deref()), ("First", Some("Probe server")));
+        account("Second".into());
+        let second = heard("event-2");
+        assert_eq!((second.speaker.as_str(), second.full_name.as_deref()), ("Second", Some("Probe server")));
+        account(serde_json::Value::Null);
+        let third = heard("event-3");
+        assert_eq!((third.speaker.as_str(), third.full_name.as_deref()), ("Probe server", None));
+        assert_eq!(third.account.as_deref(), Some("mcp-probe"));
+        assert!(room.participants(&topic).iter().all(|one| one.account.as_deref() != Some("mcp-probe")));
+    }
 }

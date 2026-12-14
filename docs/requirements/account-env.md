@@ -39,7 +39,7 @@
 ## 確認方法
 
 - **R-1** — `account-env` の `parse_reads_name_value_lines_in_order`、`parse_splits_at_the_first_equals_only`、`parse_keeps_an_empty_value`、`parse_of_nothing_is_nothing`、`parse_refuses_malformed_lines`、`parse_refuses_a_name_written_twice_in_any_case`。
-- **R-2** — 未。
+- **R-2** — `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`。
 - **R-3** — `account-env` の `hex_round_trips`、`seal_and_open_round_trip`、`a_tampered_seal_does_not_open`。
 - **R-4** — 未（CI は Windows で走る）。
 - **R-5** — `account-env` の `mask_shows_ten_head_and_four_tail_of_a_long_value`、`mask_never_shows_more_than_half_of_a_short_value`、`mask_counts_characters_not_bytes`。
@@ -47,9 +47,9 @@
 - **R-7** — `account-env` の `unquote_takes_off_one_matching_pair_only`、`unquote_refuses_a_quote_at_one_end_only`、`settle_takes_off_matching_surrounding_quotes`。
 - **R-8** — `account-env` の `a_damaged_mask_is_told_from_an_ordinary_value`、`the_incident_mask_edit_is_refused_and_the_value_survives`、`edited_masks_of_a_stored_name_are_refused`、`values_holding_an_ellipsis_are_ordinary_values`。
 - **R-9** — `account-env` の `settle_refuses_a_lone_quote_naming_the_line_and_not_the_value`。
-- **R-10** — `account-env` の `open_refuses_an_unknown_scheme_or_damaged_value`、`an_unreadable_value_is_drawn_and_kept_as_it_was`、`settle_refuses_an_edited_unreadable_marker`。起動の拒否は未。
+- **R-10** — `account-env` の `open_refuses_an_unknown_scheme_or_damaged_value`、`an_unreadable_value_is_drawn_and_kept_as_it_was`、`settle_refuses_an_edited_unreadable_marker`。起動の拒否は `src-tauri` の `claude_requirements_tests::a_launch_that_cannot_stand_is_refused_by_name_before_the_seat_is_taken`。
 - **R-11** — `account-env` の `settle_refuses_a_name_the_app_sets_itself`。`mcp-config` の `optional_nickname_has_no_original_name_alias`（一覧に在る名前）。
-- **R-12** — `mcp-config` の `optional_nickname_has_no_original_name_alias`（`NO_CWD_EXE_ENV` が一覧に在ること）。子への受け渡しは未。
+- **R-12** — `mcp-config` の `optional_nickname_has_no_original_name_alias`（`NO_CWD_EXE_ENV` が一覧に在ること）。子が継ぐこと、保存された値を届けないこと、作業ディレクトリから探さないことは `src-tauri` の `claude_requirements_tests::a_bare_command_is_found_on_path_and_not_in_the_working_directory`。アプリが起動の最初に自分のプロセスへ置くことは未（`run` は窓を開くため、CI では走らない）。
 - **R-13** — `mcp-config` の `registers_the_room_server_when_no_config_exists`（登録の `PULLCEPT_ROOM_ID` と一覧の名前）。
 
 ## 実現

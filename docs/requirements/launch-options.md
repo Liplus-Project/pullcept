@@ -32,7 +32,7 @@
 - **R-2** — `mcp-config` の `the_claude_code_kind_hands_over_the_session_id_itself`、`a_kind_naming_no_cli_is_handed_nothing_of_the_apps`、`the_conventions_take_their_own_argument_back_out_of_the_options`。
 - **R-3** — `mcp-config` の `the_launch_approves_its_own_room_server`、`a_sibling_registration_is_named_as_one_this_launch_does_not_start`、`a_declared_character_rides_in_settings_json`、`one_line_carries_the_room_and_the_character_together`、`a_channel_flag_is_the_persons_own_and_is_neither_refused_nor_added`。
 - **R-4** — `mcp-config` の `a_line_with_its_own_settings_and_nothing_else_to_declare_is_left_alone`、`settings_written_by_hand_is_visible_to_the_caller`。
-- **R-5** — 未。
+- **R-5** — `tests/account-requirements.browser.test.mjs`「launch-options R-5: the line that would run stands under the options, whole and wrapped, and holds still while the name is edited」。出す行が実際の起動の行と同じことは `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`。
 - **R-6** — `mcp-config` の `a_session_id_is_substituted_wherever_the_account_wrote_it`、`a_session_id_is_substituted_inside_one_argument_too`、`options_with_no_placeholder_declare_no_session_id`、`options_naming_the_placeholder_declare_a_session_id`。
 - **R-7** — `mcp-config` の `a_line_that_already_names_the_flag_is_not_given_a_second_one`。
 - **R-8** — `mcp-config` の `launch_options_the_line_cannot_carry_are_left_off_whole_and_the_launch_stands`、`what_the_console_acts_on_is_refused_and_what_it_reads_as_written_is_not`。

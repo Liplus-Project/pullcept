@@ -67,7 +67,7 @@ webhook の通知（#169）のうち、ブリッジへ書く三つの行、ブ�
 
 したがって `src-tauri/src/` に残すのは、tauri の `State` / `AppHandle` に触れる部分だけとする。床の順序付けは読んでも確かめられない性質のもの（二人が同時に呼んだとき片方だけが通る）であり、この方針が最も効く箇所である。`src-tauri/src/room.rs` が持つのは、その判定を既存ロックの内側で呼ぶことと、結果をフレームとイベントへ載せることだけである。
 
-席の起動、PTY、room WebSocket、`session-stats` など Tauri の境界を確かめる Codex テストは、Windows CI で `node scripts/test-tauri-codex.mjs` を実行する。スクリプトは GNU テストバイナリの横に Common Controls 6 の manifest と WebView2 loader を用意し、テスト用の作業先と固定版 Codex または合成の CLI を使う。手元で走らせるときも CI と同じ Node・Rust・Codex の版と `npm ci` を使う。
+席の起動、PTY、room WebSocket、`session-stats` など Tauri の境界を確かめる Codex と Claude Code の席のテストは、Windows CI で `node scripts/test-tauri-codex.mjs` を実行する。スクリプトは GNU テストバイナリの横に Common Controls 6 の manifest と WebView2 loader を用意し、テスト用の作業先と固定版 Codex または合成の CLI を使う。Claude Code の席は Node.js の合成の CLI を実際に起動し、hook・ステータスライン・許可の要求を部屋のポートへ送って確かめる。手元で走らせるときも CI と同じ Node・Rust・Codex の版と `npm ci` を使う。
 
 部屋のログ（`src-tauri/src/room_log.rs`）は境界の側である。パスの解決は `AppHandle` の `app_data_dir` に依存し、索引の read-modify-write のロックと画面へのイベントもここに在るため、そこは crate へは出せない。出したのは、部屋のディレクトリさえ渡れば済む部分すべてである——形（`LoggedPost` / `Topic` / `TopicIndex`）、索引の読み書き、照合、削除、題の生成、トピックの SQLite ファイルへの追記と読み出し、旧 jsonl の取り込みと退避（#687）。`room_log.rs` に残るのは、そのどれに触るかを決める側と、`Post` から六欄への写像（`Post` は部屋の形であり、crate へは行けない）と、旧 `logs/{部屋名}.jsonl` の引き継ぎ（部屋のディレクトリの一つ上を読むため、ディレクトリだけを渡す crate の外に在る）である。
 
@@ -100,7 +100,7 @@ CI が実行するもの:
 
 ### 画面の要求の試験（#676）
 
-`tests/*.browser.test.mjs` のうち `tests/screen-app.mjs` を読み込むもの（会話面、入力欄、表示の設定と端末面、アカウントの一覧と窓、タイトルバーと左右の面と終了、色と動き）は、vite の開発サーバで `index.html` をそのまま開き、`window.__TAURI_INTERNALS__` を差し替えて Tauri のコマンドとイベントを偽の答えで受ける。`src/main.ts` のモジュールの中で式を評価する口（`window.appTest.run`）をテストの間だけ変換で足し、席の起動や発言の描画を製品の関数で起こす。`npm run preview:test` に並べ、CI でも Windows Edge で実行する。窓の操作はコマンドの呼び出しまでを確かめ、実際の窓の移動・画面端への引き寄せ・Alt+F4・タスクバーの表示は実機で見る。タイトルバーの掴みは `Cargo.lock` の版の Tauri の `drag.js` を cargo の registry から読み込んで走らせ、crate が取得されていない環境では skip する。独立ウィンドウの帯は `tests/html-preview-window.browser.test.mjs` が `html-preview.html` を開き、窓の操作のナビゲーションを route で止めて数える。ファイルから読める要求（アプリのアイコン、窓の設定と権限、端末の WebGL のパッチ）は `sidecar/test/screen-static.test.mjs` が持つ。
+`tests/*.browser.test.mjs` のうち `tests/screen-app.mjs` を読み込むもの（会話面、入力欄、表示の設定と端末面、アカウントの一覧と窓、席の繋ぎ直しと様子と許可のカード、タイトルバーと左右の面と終了、色と動き）は、vite の開発サーバで `index.html` をそのまま開き、`window.__TAURI_INTERNALS__` を差し替えて Tauri のコマンドとイベントを偽の答えで受ける。`src/main.ts` のモジュールの中で式を評価する口（`window.appTest.run`）をテストの間だけ変換で足し、席の起動や発言の描画を製品の関数で起こす。`npm run preview:test` に並べ、CI でも Windows Edge で実行する。窓の操作はコマンドの呼び出しまでを確かめ、実際の窓の移動・画面端への引き寄せ・Alt+F4・タスクバーの表示は実機で見る。タイトルバーの掴みは `Cargo.lock` の版の Tauri の `drag.js` を cargo の registry から読み込んで走らせ、crate が取得されていない環境では skip する。独立ウィンドウの帯は `tests/html-preview-window.browser.test.mjs` が `html-preview.html` を開き、窓の操作のナビゲーションを route で止めて数える。ファイルから読める要求（アプリのアイコン、窓の設定と権限、端末の WebGL のパッチ）は `sidecar/test/screen-static.test.mjs` が持つ。
 
 ## 往復が成立しないときの切り分け
 

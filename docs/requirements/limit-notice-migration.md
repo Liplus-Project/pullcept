@@ -37,10 +37,10 @@
 
 ## 確認方法
 
-- **R-1** — `mcp-config` の `parent_resume_notices_name_the_attempt_and_the_other_cause`（文面の側は「（この通知への返信は不要。続きの作業があればそのまま進めてね）」を持たない）。末尾に付けることは未（`room-floor` のテストは CI で走らない）。
+- **R-1** — `mcp-config` の `parent_resume_notices_name_the_attempt_and_the_other_cause`（文面の側は「（この通知への返信は不要。続きの作業があればそのまま進めてね）」を持たない）。末尾に一度だけ付けることは `room-floor` の `all_app_notices_have_one_reply_unneeded_suffix`、`a_bracket_inside_the_notice_is_not_the_suffix`、同じ名前を名乗る参加者と分けることは `the_refusal_hands_a_post_back_as_the_app_s_own_when_it_was`。
 - **R-2** — `mcp-config` の `owner_marker_requires_the_app_reporter_to_be_registered`。
 - **R-3**・**R-4** — `sidecar/test/notice-migration.test.mjs`「migration backs up bytes, suppresses new owned limits and only exact legacy resume scopes」。
-- **R-5** — 未。
+- **R-5** — 未（人が実機で行う移行の手順）。
 
 ## 実現
 

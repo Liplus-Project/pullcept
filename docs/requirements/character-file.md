@@ -33,15 +33,15 @@
 ## 確認方法
 
 - **R-1** — `character-file` の `kinds_without_a_character_file_have_none`、`the_place_is_the_three_fields`。
-- **R-2** — 未。
+- **R-2** — `tests/account-requirements.browser.test.mjs`「character-file R-2: the file is read on opening and whenever its place changes, an unsaved edit is kept until 読み直す, and a save with the place moved is stopped」。
 - **R-3** — `character-file` の `a_missing_file_opens_empty_and_the_first_save_makes_folder_and_file`、`an_empty_body_makes_no_new_file`、`an_unchanged_body_is_not_written`。`tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」（保存の後の二度目の保存）。
-- **R-4** — `character-file` の `the_accounts_wearing_the_same_file_are_named`。窓の二度目の保存は未。
+- **R-4** — `character-file` の `the_accounts_wearing_the_same_file_are_named`。窓の二度目の保存は `tests/account-requirements.browser.test.mjs`「character-file R-4 and R-10: a file others wear names them and is written at the second 保存; the form says it takes effect from the next launch」。
 - **R-5** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」（読み込み役の設置が本文の書き込みより先）。
 - **R-6** — `character-file` の `a_file_changed_since_it_was_opened_is_not_overwritten`。
 - **R-7** — `character-file` の `the_frontmatter_name_is_read`。
 - **R-8** — `character-file` の `a_name_is_one_plain_stem`、`a_codex_name_is_its_selector_grammar`、`a_working_directory_that_is_not_one_is_refused`、`a_folder_that_leads_outside_the_working_directory_is_refused`、`a_folder_linked_inside_the_working_directory_is_written_through`。
 - **R-9** — `character-file` の `line_ends_and_bom_are_kept_as_the_file_had_them`、`a_file_that_is_not_utf8_is_not_opened`、`the_size_limit_holds_both_ways`。
-- **R-10** — 未。
+- **R-10** — 欄の下に書くことは `tests/account-requirements.browser.test.mjs`「character-file R-4 and R-10: a file others wear names them and is written at the second 保存; the form says it takes effect from the next launch」。次の起動から効くことは未（output style を読むのは CLI で、CI に CLI は無い）。
 
 ## 実現
 

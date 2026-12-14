@@ -37,14 +37,14 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 
 - **R-1**・**R-2**・**R-5** — `mcp-config` の `a_claude_code_line_declares_only_the_activity_http_hooks`。
 - **R-3** — `mcp-config` の `the_activity_address_names_the_event_and_the_seat`、`a_target_that_is_not_a_declared_event_names_nothing`。
-- **R-4** — 未。
+- **R-4** — `src-tauri` の `claude_requirements_tests::a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing`。
 - **R-6** — `mcp-config` の `missing_transcript_preserves_reporters_and_can_be_adopted_later`（印と会話の id の照合）。
 - **R-7** — `mcp-config` の `a_tool_shows_its_name_and_never_its_input`、`a_body_naming_another_event_is_not_read`。
-- **R-8** — 未。
-- **R-9** — `mcp-config` の `the_reporter_sends_each_change_once_in_the_codex_seats_shape`。起動し直しで空から始めることは未。
+- **R-8** — `src-tauri` の `claude_requirements_tests::a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing`。
+- **R-9** — `mcp-config` の `the_reporter_sends_each_change_once_in_the_codex_seats_shape`。起動し直しで空から始めることは `src-tauri` の `claude_requirements_tests::a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing`。
 - **R-10** — `mcp-config` の `an_answer_typed_into_the_terminal_drops_the_wait_and_claims_nothing`、`moving_in_the_prompt_answers_nothing`。
 - **R-11** — `mcp-config` の `a_line_left_alone_for_its_own_settings_carries_no_status_line_either`、`a_kind_naming_no_cli_is_handed_nothing_of_the_apps`。
-- **R-12** — 未。
+- **R-12** — 利用者の設定のファイルを変えず、hooks を止める設定を行に載せないことは `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`。層をまたいで足し合わされることは未（CLI の挙動で、CI に CLI は無い）。
 
 ## 実現
 

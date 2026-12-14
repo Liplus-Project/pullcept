@@ -27,8 +27,8 @@
 - **R-1** — `mcp-config` の `the_resume_line_of_a_kind_names_where_the_id_goes`、`a_session_id_is_substituted_wherever_the_account_wrote_it`。
 - **R-2** — `mcp-config` の `an_account_with_a_way_back_of_its_own_keeps_it_and_the_generic_kind`、`an_account_with_its_own_way_back_keeps_every_field_it_arrived_with`。
 - **R-3** — `mcp-config` の `a_resume_line_carries_the_accounts_launch_options`、`a_resume_line_does_not_carry_the_session_id_flag`、`options_the_line_cannot_carry_cost_the_options_not_the_resume`。
-- **R-4** — 未。
-- **R-5** — 未。
+- **R-4** — `src-tauri` の `claude_requirements_tests::a_seat_with_no_way_back_starts_fresh_and_one_the_line_cannot_carry_does_not_start`。
+- **R-5** — `src-tauri` の `claude_requirements_tests::a_seat_with_no_way_back_starts_fresh_and_one_the_line_cannot_carry_does_not_start`。
 
 ## 実現
 

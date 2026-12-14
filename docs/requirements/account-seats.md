@@ -30,7 +30,14 @@
 
 ## 確認方法
 
-- **R-1**〜**R-9** — 未。
+- **R-1** — `src-tauri` の `claude_requirements_tests::one_seat_per_topic_is_decided_before_anything_is_written_and_freed_by_the_terminals_end`。
+- **R-2** — `src-tauri` の `session::seat_requirements_tests::launches_arriving_together_get_one_seat_and_a_starting_seat_is_listed`（同時の起動）、`claude_requirements_tests::one_seat_per_topic_is_decided_before_anything_is_written_and_freed_by_the_terminals_end`（書き込みより前）。
+- **R-3** — `src-tauri` の `claude_requirements_tests::one_seat_per_topic_is_decided_before_anything_is_written_and_freed_by_the_terminals_end`。
+- **R-4** — `src-tauri` の `claude_requirements_tests::one_seat_per_topic_is_decided_before_anything_is_written_and_freed_by_the_terminals_end`、`session::seat_requirements_tests::launches_arriving_together_get_one_seat_and_a_starting_seat_is_listed`（PTY が未定の席）。
+- **R-5** — `tests/seat-requirements.browser.test.mjs`「account-seats R-5, R-7 and R-9: a screen opened over running seats connects to their terminals, output, input and end, says what is not restored, and calls the row what any running row is called」、`tests/seat-requirements.browser.test.mjs`「account-seats R-5: a seat the app started or restarted gets its terminal here, one left from the PTY before it is replaced, and the same one is left alone」。アプリの再起動の後に稼働中の席が残らないことは未（アプリの終了を通す操作で、CI では走らない）。
+- **R-6** — `tests/seat-requirements.browser.test.mjs`「account-seats R-6: a seat still starting is not connected to; 開始 reads the seats again, connects to what is up by then, and only then refuses」。
+- **R-7**・**R-9** — `tests/seat-requirements.browser.test.mjs`「account-seats R-5, R-7 and R-9: a screen opened over running seats connects to their terminals, output, input and end, says what is not restored, and calls the row what any running row is called」。
+- **R-8** — `tests/seat-requirements.browser.test.mjs`「account-seats R-8: a terminal connected to again belongs to its seat's topic, hidden until that topic is opened」。
 
 ## 実現
 

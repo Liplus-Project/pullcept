@@ -25,7 +25,7 @@
 ## 確認方法
 
 - **R-1**・**R-3**・**R-4** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
-- **R-2** — 未。
+- **R-2** — `tests/account-requirements.browser.test.mjs`「account-delete R-2: an account seated in any topic is refused with no question, and one seated while the question stood is refused at its answer」。本人のアカウントは `tests/account-requirements.browser.test.mjs`「accounts R-5 to R-7: the person stays and stays admin, an admin and a server have no 開始, and a seated account's kind and any server's kind stand」。
 
 ## 実現
 

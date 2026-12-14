@@ -18,6 +18,8 @@ mod session_control;
 mod webhook;
 mod work_status;
 #[cfg(all(test, windows))]
+mod claude_requirements_tests;
+#[cfg(all(test, windows))]
 mod codex_requirement_tests;
 #[cfg(windows)]
 mod window_icon;

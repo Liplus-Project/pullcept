@@ -26,7 +26,9 @@
 
 - **R-1** — `mcp-config` の `what_the_console_acts_on_is_refused_and_what_it_reads_as_written_is_not`、`a_character_the_line_cannot_carry_is_not_carried_and_the_launch_stands`。
 - **R-2** — `mcp-config` の `launch_options_the_line_cannot_carry_are_left_off_whole_and_the_launch_stands`。
-- **R-3**〜**R-5** — 未。
+- **R-3** — `src-tauri` の `claude_requirements_tests::a_launch_that_cannot_stand_is_refused_by_name_before_the_seat_is_taken`。理由が画面に出ることは `tests/account-panel.browser.test.mjs`「account-panel R-7: the note says （あなた）, 起動中 while the process lives but is not in the roster, 未起動, 終了, or 起動失敗 with its reason until the next 開始, and the seat's activity word once it is in the room」。
+- **R-4** — `src-tauri` の `claude_requirements_tests::a_seat_with_no_way_back_starts_fresh_and_one_the_line_cannot_carry_does_not_start`。
+- **R-5** — `tests/account-requirements.browser.test.mjs`「launch-field-check R-5: while the fields of a launched kind are written, the form says what a launch would do with each, and saves them」。欄ごとの判定は `src-tauri` の `session::seat_requirements_tests::the_form_is_told_of_the_one_field_the_line_cannot_carry`。
 
 ## 実現
 

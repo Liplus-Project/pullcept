@@ -1090,6 +1090,10 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   });
   assert.ok(!resent.result.isError, `re-send failed: ${JSON.stringify(resent.result)}`);
   const feedback = resent.result.content.at(-1).text;
+  // seat-usage R-7 (#675): after the verdict, the seat's name of now, the time
+  // to the second, and the figures.
+  assert.match(resent.result.content[0].text, /^Delivered to the room\. message_id: /);
+  assert.match(feedback, /^You = test-agent\b.*\nnow .*\n/s);
   assert.match(feedback, /now \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}/);
   assertContains(feedback, "5h: 78% used", "own limit feedback");
   assertContains(feedback, "weekly: 12% used, resets not reported", "reset absence is explicit");
@@ -1136,7 +1140,11 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   });
   answer = "deliver";
   feedbackUsage = null;
+  const waited = Date.now();
   const deliveredWithoutUsage = await request("tools/call", { name: "say_to_room", arguments: { last_seen: "m-10" } });
+  const took = Date.now() - waited;
+  assert.ok(took >= 1400 && took < 3500, `the figures are waited for 1.5 s: ${took}`);
+  assert.match(deliveredWithoutUsage.result.content.at(-1).text, /\nUsage unavailable.*; 5h, weekly, context: unknown\.$/);
   assert.ok(!deliveredWithoutUsage.result.isError, "usage timeout cannot make a delivered post fail");
   assertContains(deliveredWithoutUsage.result.content.at(-1).text, "Usage unavailable", "delivered result survives absent usage");
   feedbackUsage = { context: 55, context_received_at: RECEIVED };
@@ -1178,6 +1186,9 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   // The frame may well have landed. Reporting either verdict would be a guess
   // the agent then acts on: "delivered" lets it believe it spoke, "refused"
   // invites it to say the same thing twice.
+  answer = "refuse";
+  const asLuna = await request("tools/call", { name: "say_to_room", arguments: { content: "名前", last_seen: "m-1" } });
+  assert.match(asLuna.result.content.at(-1).text, /^You = Luna \(Codex Luna\)[^\n]*\nnow /, "the name of now on a post's result");
   answer = "silent";
   const unanswered = request("tools/call", {
     name: "say_to_room",

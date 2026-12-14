@@ -31,7 +31,7 @@
 ## 確認方法
 
 - **R-1**〜**R-6** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。
-- **R-7** — `sidecar/test/frontend-lifecycle.test.mjs`「account cancellation rejects a pending environment read and leaves stored account unchanged」（閉じた窓の書きかけが一覧に残らないこと）。`＋` から開いて閉じる形は未。
+- **R-7** — `sidecar/test/frontend-lifecycle.test.mjs`「account cancellation rejects a pending environment read and leaves stored account unchanged」（閉じた窓の書きかけが一覧に残らないこと）。`＋` から開いて閉じる形は `tests/account-requirements.browser.test.mjs`「accounts R-8 and account-save R-7: ＋ opens a form on a free name and makes nothing until 保存, which refuses an empty one」。
 
 ## 実現
 

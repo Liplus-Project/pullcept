@@ -35,10 +35,10 @@
 - **R-3** — `mcp-config` の `an_account_with_a_way_back_of_its_own_keeps_it_and_the_generic_kind`、`an_account_with_its_own_way_back_keeps_every_field_it_arrived_with`。
 - **R-4** — `mcp-config` の `the_conventions_take_their_own_argument_back_out_of_the_options`。
 - **R-5** — `mcp-config` の `an_argument_that_is_not_a_string_is_left_where_it_is`。
-- **R-6** — 未。
-- **R-7** — 未。
+- **R-6** — `src-tauri` の `config::requirements_tests::an_old_config_reads_its_missing_fields_at_their_defaults_and_its_person_as_admin`。
+- **R-7** — `src-tauri` の `config::requirements_tests::an_old_config_reads_its_missing_fields_at_their_defaults_and_its_person_as_admin`。
 - **R-8** — `mcp-servers` の `a_listed_server_with_no_account_is_given_one`、`a_server_that_has_its_account_is_not_given_a_second`、`an_account_whose_entry_has_gone_stays`、`an_id_already_in_use_is_not_given_twice`、`the_older_name_of_the_list_is_read_and_a_missing_list_is_made`。
-- **R-9** — 未。
+- **R-9** — `src-tauri` の `config::requirements_tests::an_old_config_reads_its_missing_fields_at_their_defaults_and_its_person_as_admin`。画面が作ることは `tests/account-requirements.browser.test.mjs`「accounts R-4: who is at this screen is the admin localStorage names, else the first, else one made from the name and colour kept there」。
 
 ## 実現
 
