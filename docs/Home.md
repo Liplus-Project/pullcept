@@ -23,7 +23,7 @@
 
 ## 判断構造
 
-[判断構造](Decision-Structure.md) は、要求仕様とは別に、設計上の判断の記録を wiki に積む層の index です。
+[判断構造の索引](https://github.com/Liplus-Project/pullcept/blob/main/docs/records/Decision-Structure.md) から、wiki に記録した設計上の判断をたどれます。
 
 ## 関連
 

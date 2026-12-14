@@ -28,7 +28,7 @@
 
 ## 確認方法
 
-- **R-1** — `tests/conversation-view.browser.test.mjs`「participant-colors R-1: one colour: …」。端末タブの選択中の文字は `tests/conversation-view.browser.test.mjs`「participant-colors R-1: the selected terminal tab's name is in the participant's colour: …」を todo として置いた（#718）。
+- **R-1** — `tests/conversation-view.browser.test.mjs`「participant-colors R-1: one colour: …」。端末タブの選択中の文字は `tests/conversation-view.browser.test.mjs`「participant-colors R-1: the selected terminal tab's name is in the participant's colour: …」。
 - **R-2** — `tests/conversation-view.browser.test.mjs`「participant-colors R-2: …」。
 - **R-3** — `tests/conversation-view.browser.test.mjs`「participant-colors R-3: …」。
 - **R-4** — `tests/conversation-view.browser.test.mjs`「participant-colors R-4: a hue is declared: …」。宣言しない選択肢の語は `tests/conversation-view.browser.test.mjs`「participant-colors R-4: the undeclared option is called 自動: …」を todo として置いた（#717）。

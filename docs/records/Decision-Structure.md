@@ -2,7 +2,7 @@
 
 判断構造は、要求仕様（0-6）とは別の用途を持つ層である。設計上の分岐で何をなぜ選んだか、試して失敗した原因、検証した前提の結果を、セッションをまたいで再現できる形で残す。
 
-**実体エントリ（`<topic>.md` 形式の kebab-case ファイル名）は GitHub Wiki に置く。** 本ファイル（`docs/Decision-Structure.md`）はその index と運用仕様だけを持ち、エントリ本体は持たない。
+**実体エントリ（`<topic>.md` 形式の kebab-case ファイル名）は GitHub Wiki に置く。** 本ファイル（`docs/records/Decision-Structure.md`）はその index と運用仕様だけを持ち、エントリ本体は持たない。
 
 ## 位置づけ
 

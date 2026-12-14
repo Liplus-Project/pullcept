@@ -451,6 +451,16 @@
   white-space: nowrap;
 }
 
+/* Holds the one line by itself, taking no width, so that the first hint wraps
+   like the others when the line is narrower than it (#719). */
+#composer-keys::before {
+  content: "";
+  flex: none;
+  width: 0;
+  height: 1.4em;
+  margin-right: -0.8rem;
+}
+
 #composer-keys kbd {
   font: inherit;
   font-weight: 600;

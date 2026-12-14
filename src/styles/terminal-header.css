@@ -62,7 +62,10 @@
   background: var(--hover);
 }
 
+/* The name is a button, which takes no colour from the tab around it on its
+   own (#718). */
 #terminal-tabs .tab .name {
+  color: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -66,6 +66,8 @@ export function createAccountDialog(deps: Dependencies) {
   /** The account being edited, or null while the form is making a new one. */
   let editing: Account | null = null;
   let saving = false;
+  /** The field the save under way was refused over, to focus once it ends. */
+  let refusedField: HTMLElement | null = null;
   let savedTimer = 0;
   /** Edited since the form opened or last saved (#549). Closing then asks first. */
   let edited = false;
@@ -128,12 +130,14 @@ export function createAccountDialog(deps: Dependencies) {
    *
    * For a refusal that names a field: the reason is said below every section,
    * but the field it is about may be in one that is not shown, and a field that
-   * is not shown cannot take focus.
+   * is not shown cannot take focus. The refusals come while the form is inert
+   * for the save, when no field can take focus either, so `saveAccountDialog`
+   * gives it once the form is back (#720).
    */
   function revealDialogField(field: HTMLElement, focus = true): void {
     const section = field.closest<HTMLElement>("[data-section]")?.dataset.section;
     if (section) showDialogSection(section as DialogSection);
-    if (focus) field.focus();
+    if (focus) refusedField = field;
   }
 
   /** Move along the side menu by arrow key, over the sections this kind has. */
@@ -1300,6 +1304,7 @@ export function createAccountDialog(deps: Dependencies) {
   function saveAccountDialog(): Promise<boolean> {
     if (saving) return Promise.resolve(false);
     saving = true;
+    refusedField = null;
     dialogError("");
     const focus = document.activeElement as HTMLElement | null;
     dialogFormEl.inert = true;
@@ -1321,7 +1326,7 @@ export function createAccountDialog(deps: Dependencies) {
     }).finally(() => {
       saving = false;
       dialogFormEl.inert = false;
-      if (dialogEl.open) focus?.focus();
+      if (dialogEl.open) (refusedField ?? focus)?.focus();
     });
   }
 

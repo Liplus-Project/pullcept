@@ -497,7 +497,7 @@ async function main(): Promise<void> {
   // the first is how a topic gets the name the list shows it under (#115).
   await listen<Topic[]>("room-topics", (event) => {
     topics = event.payload;
-    renderTopics();
+    topicsFailed(null);
     renderSessionId();
   });
   // The room went on without the log. Saying so is the whole of what this does
