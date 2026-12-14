@@ -24,7 +24,8 @@
   - `recovered`：止まっていた親が正常に応答した（指示の後なら `after=prompt`、ほかの入力の後なら `after=other_input`）、「端末を見てください」を知らせた席が戻った（`told=back_after_other_cause`）。
   - `other-cause`：指示から 120 秒、応答が無かった。
   - `skipped`：アカウントの設定で打たなかった（`resume_notice=off`、[再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md)）。
-  - `dropped`：子の予定を打たずに捨てた（`after=parent_rejected`、`terminal_left=launch`）。
+  - `dropped`：子の予定を打たずに捨てた（`after=parent_rejected`、`terminal_left=launch`）。会話が移ったために予定を捨てた（`after=moved`。親なら `subject=parent`。[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-18）。
+  - `moved`：席の会話が移った（`from=`・`to=` は会話 id）。
 
   子の予定についての行には `subject=child` を付ける。
 

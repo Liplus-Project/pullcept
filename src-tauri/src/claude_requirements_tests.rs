@@ -58,7 +58,7 @@ pub(crate) struct Run {
     pub(crate) env: Value,
     pub(crate) parent: String,
     pub(crate) nonce: String,
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
 }
 
 impl Run {
@@ -70,7 +70,7 @@ impl Run {
         fs::read_to_string(self.dir.join("typed.txt")).unwrap_or_default()
     }
 
-    fn settings(&self) -> Value {
+    pub(crate) fn settings(&self) -> Value {
         let at = self.args.iter().position(|arg| arg == "--settings").expect("--settings");
         serde_json::from_str(&self.args[at + 1]).unwrap()
     }
@@ -243,6 +243,12 @@ impl Claude {
         read_answer(self.send(run, &self.target("status"), body.as_bytes()))
     }
 
+    /// A `SessionStart` as `claude-session.mjs` sends it.
+    pub(crate) fn session_start(&self, run: &Run, source: &str) -> u16 {
+        let body = json!({"hook_event_name": "SessionStart", "session_id": run.parent, "source": source});
+        read_answer(self.send(run, &self.target("claude-session"), body.to_string().as_bytes())).0
+    }
+
     /// A `StopFailure` as the notice hook sends it.
     pub(crate) fn stop_failure(&self, run: &Run, fields: Value) -> (u16, String) {
         let mut body = self.body(run, fields);
@@ -291,7 +297,7 @@ impl Claude {
         heard
     }
 
-    fn usage(&self) -> Value {
+    pub(crate) fn usage(&self) -> Value {
         self.app().state::<UsageBook>().snapshot(&self.topic, &self.account.id)
     }
 

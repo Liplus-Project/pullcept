@@ -138,6 +138,48 @@ pub fn reporter_matches(
     parent.is_empty() || id == parent
 }
 
+/// What an authenticated `SessionStart` says about the seat's conversation
+/// (#725).
+#[derive(Debug, PartialEq)]
+pub enum Started {
+    /// The one the seat already has: a launch, a resume or a compaction.
+    Same,
+    /// Another one, in the same terminal: a copy of it, `/clear` or `/resume`.
+    Moved(String),
+}
+
+/// The conversation a `SessionStart` of this launch names, or `None` when it
+/// moves nothing: another launch's, another event's, a subagent's, or an id a
+/// resume line could not carry. A launch whose own conversation is unknown
+/// stays that way. The background copy `/fork` makes carries this launch's
+/// settings too; the reporter (`claude-session.mjs`) keeps that one silent.
+pub fn started(
+    parent: &str,
+    expected_nonce: &str,
+    nonce: Option<&str>,
+    body: &[u8],
+) -> Option<Started> {
+    if parent.is_empty() || nonce != Some(expected_nonce) {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(body).ok()?;
+    if v["hook_event_name"] != "SessionStart" || !v["agent_id"].is_null() {
+        return None;
+    }
+    let id = v["session_id"].as_str().filter(|id| super::codex::valid_id(id))?;
+    Some(if id == parent { Started::Same } else { Started::Moved(id.into()) })
+}
+
+/// The conversation another report of this launch names when it is not the
+/// seat's: its `SessionStart` may still be on the way (#725).
+pub fn unmoved(parent: &str, expected_nonce: &str, nonce: Option<&str>, body: &[u8]) -> Option<String> {
+    if parent.is_empty() || nonce != Some(expected_nonce) {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(body).ok()?;
+    v["session_id"].as_str().filter(|id| *id != parent && super::codex::valid_id(id)).map(str::to_string)
+}
+
 /// `native` is read by RoomSeats using this launch's PTY, not merely its seat.
 pub fn running_matches(parent: &str, native: Option<Option<String>>, live: bool) -> bool {
     live && native.is_some_and(|id| parent.is_empty() || id.as_deref() == Some(parent))
@@ -577,6 +619,46 @@ mod tests {
         assert!(report_path(&root, "", "launch", Some("launch"), &body, None).is_none());
         assert!(!reporter_matches(PARENT, "launch", Some("previous"), &body));
         std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn only_this_launchs_own_session_start_names_another_conversation() {
+        const COPY: &str = "7b31bcbf-129c-4b91-8a05-c53f6c414626";
+        let body = |fields: Value| {
+            let mut body = json!({"hook_event_name":"SessionStart","source":"fork","session_id":COPY});
+            for (key, value) in fields.as_object().unwrap() {
+                body[key] = value.clone();
+            }
+            body.to_string().into_bytes()
+        };
+        let read = |nonce, body: &[u8]| started(PARENT, "launch", nonce, body);
+        for source in ["fork", "clear", "resume"] {
+            assert_eq!(
+                read(Some("launch"), &body(json!({"source": source}))),
+                Some(Started::Moved(COPY.into()))
+            );
+        }
+        assert_eq!(read(Some("launch"), &body(json!({"session_id": PARENT}))), Some(Started::Same));
+        for nonce in [None, Some(""), Some("previous")] {
+            assert_eq!(read(nonce, &body(json!({}))), None, "{nonce:?}");
+        }
+        for wrong in [
+            json!({"hook_event_name": "UserPromptSubmit"}),
+            json!({"hook_event_name": null}),
+            json!({"agent_id": "child"}),
+            json!({"session_id": null}),
+            json!({"session_id": ""}),
+            json!({"session_id": "7b31bcbf-129c-4b91-8a05-c53f6c41462&"}),
+        ] {
+            assert_eq!(read(Some("launch"), &body(wrong.clone())), None, "{wrong}");
+        }
+        assert_eq!(read(Some("launch"), b"{ not json"), None);
+        assert_eq!(started("", "launch", Some("launch"), &body(json!({}))), None);
+
+        let status = json!({"session_id": COPY}).to_string().into_bytes();
+        assert_eq!(unmoved(PARENT, "launch", Some("launch"), &status), Some(COPY.into()));
+        assert_eq!(unmoved(PARENT, "launch", Some("previous"), &status), None);
+        assert_eq!(unmoved(COPY, "launch", Some("launch"), &status), None);
+        assert_eq!(unmoved("", "launch", Some("launch"), &status), None);
     }
     #[test]
     fn snapshots_require_current_live_pty_and_expected_parent() {

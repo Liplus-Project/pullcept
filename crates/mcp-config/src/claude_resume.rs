@@ -239,7 +239,7 @@ impl Stalled {
 /// One line of [`LOG_FILE`]: `[claude-resume] <action> room=<topic id>
 /// account=<account id> at=<time> <detail>`. Actions: `typed`, `pending`,
 /// `refused`, `still-limited`, `recovered`, `other-cause`, `skipped` (the
-/// account's switch is off, #475), `dropped`. A line about a [`Child`] resume
+/// account's switch is off, #475), `dropped`, `moved` (#725). A line about a [`Child`] resume
 /// (#509) carries `subject=child`. No conversational text is written.
 pub fn log_line(action: &str, topic_id: &str, account_id: &str, at: &str, detail: &str) -> String {
     tagged_log_line("claude-resume", action, topic_id, account_id, at, detail)

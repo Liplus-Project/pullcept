@@ -15,6 +15,8 @@
 Claude Code の席
   CLI ──statusLine──> node status.mjs <アドレス> ──POST（Bearer・起動の印）──> 部屋のポート
   CLI ──http hook──────────────────────────────POST（Bearer・起動の印）──> 部屋のポート
+  CLI ──SessionStart──> node claude-session.mjs <アドレス> ──POST（Bearer・起動の印）──> 部屋のポート
+      会話 id が変わっていれば、席の会話・再開の記録・見張る記録をそちらへ移す（claude_limit）
       部屋のポート: トークンを確かめる → 起動の印と会話の id を確かめる（claude_limit）
         → SessionStats::read → session-stats（と UsageBook）
         → HookSeats::hear   → seat-activity
@@ -34,7 +36,7 @@ Codex CLI の席
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
 | [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md) | `room.rs`・`claude_limit.rs` | `mcp-config`（`SeatReport`・`claude_limit`） | `status.mjs` | `session-controller.ts` |
-| [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) | `room.rs`・`hook_activity.rs`・`pty.rs` | `mcp-config`（`hook_activity`・`claude_limit`） | — | `seat-status.ts` |
+| [Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) | `room.rs`・`hook_activity.rs`・`claude_limit.rs`・`pty.rs` | `mcp-config`（`hook_activity`・`claude_limit`） | `claude-session.mjs` | `seat-status.ts` |
 | [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) | `codex_status.rs`・`codex_limit.rs` | `mcp-config`（`codex::status`・`codex::limit`） | — | `session-controller.ts` |
 
 `src-tauri` の単体テストは CI で走らない。経路の判断のうち CI で確かめるものは `crates/mcp-config` に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。

@@ -756,7 +756,7 @@ launcher の台帳が同じ起動の live な PTY を持つときだけ最初の
 
 ### Claude 親の利用上限と手動再開（#342）
 
-親 ID は fresh の `launch_line.session_id` と明示 resume の ID から保持する。`PULLCEPT_CLAUDE_LAUNCH` は Claude 用に起動ごとに生成する nonce で、Codex の sidecar admission 用 `PULLCEPT_LAUNCH_ID` と別物である。既存の statusLine と activity HTTP hook は nonce を header に渡し、親 ID・topic/account・現在の起動に照合する。Starting 中の検証済み transcript_path はその起動へ保持し、PTY が登録された後に一つの watcher が追う。旧起動の callback は同じ親 ID の resume にも採用しない。
+親 ID は fresh の `launch_line.session_id` と明示 resume の ID から保持し、席の会話が移れば移った先の ID に替える（#725、[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-13）。`PULLCEPT_CLAUDE_LAUNCH` は Claude 用に起動ごとに生成する nonce で、Codex の sidecar admission 用 `PULLCEPT_LAUNCH_ID` と別物である。既存の statusLine と activity HTTP hook は nonce を header に渡し、親 ID・topic/account・現在の起動に照合する。Starting 中の検証済み transcript_path はその起動へ保持し、PTY が登録された後に一つの watcher が追う。旧起動の callback は同じ親 ID の resume にも採用しない。
 
 保存範囲は launcher の `CLAUDE_CONFIG_DIR`（未指定なら `~/.claude`）配下の `projects/<project>/<親ID>.jsonl` に限定する。報告された path を canonical 化して basename・親 ID・保存範囲を検証し、子の subagents フォルダー、任意ファイル、範囲外 symlink を拒否する。`CLAUDE_CODE_PROJECT_DIR_NAME` による名前変更と長い cwd の派生名にも、reporter の検証済み path で対応する（[Claude Code 公式 sessions](https://code.claude.com/docs/en/sessions#name-the-project-directory-yourself)）。resume の既存ファイルは spawn 前の EOF を採り、未知 path や置換されたファイルは launch 時刻より前のイベントを除く。欠落・部分追記・不正 JSON は回復の証拠にせず、本文を状態・ログへ保存しない。
 

@@ -17,6 +17,7 @@
 - **R-9 トピックの削除** — トピックは一覧から消せる（題の無い行も、走っているセッションを持つトピックも）。消す前に必ず確認のダイアログを出し、走っているセッションがあれば止まることを述べる。消すときは、そのトピックで起動した席を止め、トピックのファイル・添付・印・作業記録を消し、最後に索引の項目を消し、部屋を捨てる。開いているトピックを消したら、新しいトピックへ移る。
 - **R-10 題** — 題は最初の発言の冒頭から一度だけ作り、後から手で変えられる。既に名前のあるトピックの名前を最初の発言で上書きしない。
 - **R-11 別トピックを読む** — `read_room_history` は任意の `topic`（トピックの ID）を受け、名指したトピックのそれまでの発言を R-7 と同じ形で返す。名指さなければ R-7 のとおり自分のトピックを読む。読み取りだけであり、名指したトピックへ着席せず、その部屋を開かず、投稿もしない。読めるのは索引に在るか、この実行で開いているトピックだけで、それ以外の名前と、どの部屋にも着いていない接続には理由を返す。`list_room_topics` はトピックごとに ID・題・最終発言日時・件数だけを返し、本文は返さない。どちらもセッションが呼んだときだけ動き、アプリは代わりに呼ばない。
+- **R-12 会話が移ったら記録も移る（#725）** — Claude Code の席の会話が別の id へ移ったら（[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-13）、そのトピックのその席の記録を移った先の id に替える。次の起動は移った先の会話から再開する。
 
 ## 適用範囲
 
@@ -53,6 +54,7 @@
 - **R-9** — `topic-index` の `deleting_takes_the_file_and_the_entry_together`、`removing_only_the_entry_lets_the_next_read_resurrect_the_topic`、`deleting_one_topic_leaves_the_others_where_they_were`、`deleting_an_entry_whose_file_is_missing_is_not_a_failure`、`deleting_a_topic_takes_its_attachments_and_only_its_own`、`deleting_a_topic_takes_its_mailboxes_and_only_its_own`、`topic_delete_takes_only_its_work_journal`、`deleting_takes_the_sqlite_file_and_every_old_jsonl`。確認のダイアログ（題の無い行、走っているセッションの名前）は `tests/topic-list.browser.test.mjs`「topic-list R-7 to R-9: …」。席の停止と、開いているトピックを消したときの移り先は未（CI で席を起動しない）。
 - **R-10** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`、`src-tauri` の `room::floor_log_requirements_tests::a_name_given_by_hand_is_not_taken_by_the_first_post`。
 - **R-11** — `src-tauri` の `room::cross_topic_requirements_tests::a_pull_reads_another_topic_only_by_name_and_seats_nothing_there`（読む先の決め方、知らない名前、部屋に着いていない接続、着席しないこと）、`room::cross_topic_requirements_tests::the_topic_list_names_id_title_last_post_and_count_only`（一覧の欄）。件数と最後の発言は `topic-index` の `a_summary_counts_the_posts_and_names_the_last_one_said`。サイドカーの `topic` の送り方・一覧の書き方・自分のトピックの印・床に何も置かないことは `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。Codex の席の承認は `mcp-config` の `codex.rs` のテスト（`list_room_topics` の `approval_mode`）。
+- **R-12** — `src-tauri` の `claude_limit::requirements_tests::a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there`、`claude_limit::requirements_tests::a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record`。
 
 ## 実現
 

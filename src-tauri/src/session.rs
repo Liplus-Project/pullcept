@@ -840,6 +840,15 @@ impl RoomSeats {
         }
     }
 
+    /// The session running on `pty_id` went on in another conversation (#725).
+    pub fn follow(&self, topic_id: &str, account_id: &str, pty_id: &str, native_id: &str) {
+        if let Some(Seat::Running(session)) = self.seats.lock().get_mut(&seat_key(topic_id, account_id)) {
+            if session.pty_id == pty_id {
+                session.native_id = Some(native_id.into());
+            }
+        }
+    }
+
     /// The terminal of the session running in one seat, or `None` when no
     /// session runs there (a launch still in flight included). What a Claude
     /// Code seat's hooks say is kept per launch by this (#331).
@@ -1942,6 +1951,9 @@ pub(crate) fn start_session_with_policy(
                 crate::codex_status::watch(limiter, home, resumed);
             }
             if let Some(nonce) = &claude_nonce {
+                let launched = launch_line.session_id.as_deref().or(launch_line.resumed_from.as_deref());
+                app.state::<crate::claude_limit::ClaudeLimits>().settle(&app, &topic, &account.id,
+                    nonce, &started.pty_id, launched.unwrap_or_default());
                 crate::claude_limit::watch(app.clone(), topic.topic_id.clone(),
                     account.id.clone(), nonce.clone(), started.pty_id.clone());
             }
