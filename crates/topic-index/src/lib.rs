@@ -590,7 +590,7 @@ pub fn has_posts(dir: &Path, topic_id: &str) -> bool {
     if !path.is_file() {
         return false;
     }
-    match open(&path, false) {
+    match open_to_read(&path) {
         Ok(Some(conn)) => conn
             .query_row("SELECT EXISTS(SELECT 1 FROM posts)", [], |row| row.get(0))
             .unwrap_or(true),
@@ -612,7 +612,7 @@ pub fn has_posts(dir: &Path, topic_id: &str) -> bool {
 /// its own and is not an order.
 pub fn summary(dir: &Path, topic_id: &str) -> Result<(usize, Option<String>), String> {
     import_legacy(dir, topic_id)?;
-    let Some(conn) = open(&topic_path(dir, topic_id), false)? else {
+    let Some(conn) = open_to_read(&topic_path(dir, topic_id))? else {
         return Ok((0, None));
     };
     conn.query_row(
@@ -651,33 +651,88 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 ";
 
-/// Open a topic's database, creating it when `create` is set. `None` when it
-/// does not exist and was not to be made.
+/// How long a write waits, in all, for other connections to a topic's database
+/// to get out of its way, and how long one statement of a read does.
+///
+/// The room appends with everyone waiting (`room.rs`), so it has to end.
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The pause between two tries at preparing a database another connection is
+/// preparing.
+const PREPARE_RETRY: std::time::Duration = std::time::Duration::from_millis(5);
+
+fn connect(path: &Path, flags: rusqlite::OpenFlags) -> Result<rusqlite::Connection, String> {
+    use rusqlite::OpenFlags;
+    let flags = flags | OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    rusqlite::Connection::open_with_flags(path, flags)
+        .map_err(|e| format!("Failed to open the topic's log: {e}"))
+}
+
+/// Open a topic's database to write to it, creating and preparing it as needed.
 ///
 /// Write-ahead logging, so the screen reading a topic does not hold up the room
 /// appending to it, and a commit is not a sync of the disk: the room appends
 /// with everyone waiting (`room.rs`), and `synchronous = NORMAL` in this mode
 /// keeps every commit whole and costs at most the last few posts on a power
 /// loss — the same a `.jsonl` append, which never synced, already cost.
-fn open(path: &Path, create: bool) -> Result<Option<rusqlite::Connection>, String> {
-    use rusqlite::OpenFlags;
-    if !create && !path.is_file() {
-        return Ok(None);
-    }
-    let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    if create {
-        flags |= OpenFlags::SQLITE_OPEN_CREATE;
-    }
-    let conn = rusqlite::Connection::open_with_flags(path, flags)
-        .map_err(|e| format!("Failed to open the topic's log: {e}"))?;
-    let configured = (|| -> rusqlite::Result<()> {
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+///
+/// The switch to write-ahead logging is tried again while it answers "locked"
+/// (#762). SQLite makes the switch by turning a read it has begun into a write,
+/// and where another connection is already writing it answers at once, without
+/// the wait `busy_timeout` asks for.
+///
+/// [`LOCK_WAIT`] covers the preparing and the write after it together: what the
+/// preparing used up is taken off what the connection is left to wait.
+fn open_to_write(path: &Path) -> Result<rusqlite::Connection, String> {
+    let deadline = std::time::Instant::now() + LOCK_WAIT;
+    let left = || deadline.saturating_duration_since(std::time::Instant::now());
+    let conn = connect(path, rusqlite::OpenFlags::SQLITE_OPEN_CREATE)?;
+    let prepare = || -> rusqlite::Result<()> {
+        conn.busy_timeout(left())?;
         conn.pragma_update_and_check(None, "journal_mode", "WAL", |row| row.get::<_, String>(0))?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
-        conn.execute_batch(SCHEMA)
-    })();
-    configured.map_err(|e| format!("Failed to prepare the topic's log: {e}"))?;
-    Ok(Some(conn))
+        conn.execute_batch(SCHEMA)?;
+        conn.busy_timeout(left())
+    };
+    loop {
+        match prepare() {
+            Ok(()) => break,
+            Err(e)
+                if e.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseBusy)
+                    && !left().is_zero() =>
+            {
+                std::thread::sleep(PREPARE_RETRY.min(left()));
+            }
+            Err(e) => return Err(format!("Failed to prepare the topic's log: {e}")),
+        }
+    }
+    Ok(conn)
+}
+
+/// Open a topic's database to read it. `None` when there is nothing to read:
+/// no file, or one whose tables its first write has not made yet.
+///
+/// A read prepares nothing (#762): preparing is a write, and one made by a read
+/// is what got in the way of the topic's first post. Opened read-write all the
+/// same, because reading a write-ahead log left by a run that ended takes it.
+fn open_to_read(path: &Path) -> Result<Option<rusqlite::Connection>, String> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let conn = connect(path, rusqlite::OpenFlags::empty())?;
+    // `meta` is the last table of `SCHEMA`: where it is, `posts` is too.
+    let prepared = conn.busy_timeout(LOCK_WAIT).and_then(|()| {
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta')",
+            [],
+            |row| row.get::<_, bool>(0),
+        )
+    });
+    match prepared {
+        Ok(true) => Ok(Some(conn)),
+        Ok(false) => Ok(None),
+        Err(e) => Err(format!("Failed to read the topic's log: {e}")),
+    }
 }
 
 /// Put one post into an open topic's table, after the rows already there.
@@ -760,7 +815,7 @@ pub fn import_legacy(dir: &Path, topic_id: &str) -> Result<(), String> {
     if !legacy.is_file() {
         return Ok(());
     }
-    let mut conn = open(&topic_path(dir, topic_id), true)?.expect("created when absent");
+    let mut conn = open_to_write(&topic_path(dir, topic_id))?;
     let imported: Option<String> = conn
         .query_row("SELECT value FROM meta WHERE key = ?1", [IMPORTED_KEY], |row| row.get(0))
         .map(Some)
@@ -819,7 +874,7 @@ pub fn append(dir: &Path, topic_id: &str, post: &LoggedPost) -> Result<bool, Str
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("Failed to create the room log dir: {e}"))?;
     import_legacy(dir, topic_id)?;
-    let mut conn = open(&topic_path(dir, topic_id), true)?.expect("created when absent");
+    let mut conn = open_to_write(&topic_path(dir, topic_id))?;
     let written = (|| -> rusqlite::Result<bool> {
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let had_posts: bool =
@@ -843,7 +898,7 @@ pub fn append(dir: &Path, topic_id: &str, post: &LoggedPost) -> Result<bool, Str
 /// in yet looks like.
 pub fn read_posts(dir: &Path, topic_id: &str) -> Result<(Vec<LoggedPost>, usize), String> {
     import_legacy(dir, topic_id)?;
-    let Some(conn) = open(&topic_path(dir, topic_id), false)? else {
+    let Some(conn) = open_to_read(&topic_path(dir, topic_id))? else {
         return Ok((Vec::new(), 0));
     };
     let read = (|| -> rusqlite::Result<(Vec<LoggedPost>, usize)> {
@@ -1882,5 +1937,118 @@ mod tests {
         std::fs::OpenOptions::new().write(true).open(&over).unwrap().set_len(ATTACHMENT_VIEW_MAX_BYTES + 1).unwrap();
         assert_eq!(read_attachment(scratch.path(), &at_bound).expect("at the bound").len() as u64, ATTACHMENT_VIEW_MAX_BYTES);
         assert!(read_attachment(scratch.path(), &over).is_err());
+    }
+
+    fn said(content: &str) -> LoggedPost {
+        LoggedPost {
+            role: None,
+            message_id: Uuid::new_v4().to_string(),
+            speaker: "Lin".to_string(),
+            full_name: None,
+            account: None,
+            from_app: false,
+            content: content.to_string(),
+            to: Vec::new(),
+            ts: NOW.to_string(),
+        }
+    }
+
+    /// A topic's first post goes in while the topic is being read (#762), and
+    /// so do the ones after it, in order.
+    #[test]
+    fn the_first_posts_of_a_topic_go_in_while_it_is_read() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let scratch = Scratch::new();
+        let mut failures = Vec::new();
+        for n in 0..60 {
+            let topic = format!("topic-{n}");
+            let done = AtomicBool::new(false);
+            let start = std::sync::Barrier::new(4);
+            std::thread::scope(|scope| {
+                let readers: Vec<_> = (0..3)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            start.wait();
+                            let mut failed = Vec::new();
+                            while !done.load(Ordering::Relaxed) {
+                                failed.extend(read_posts(scratch.path(), &topic).err());
+                                failed.extend(summary(scratch.path(), &topic).err());
+                            }
+                            failed
+                        })
+                    })
+                    .collect();
+                start.wait();
+                for (content, first) in [("one", true), ("two", false), ("three", false)] {
+                    match append(scratch.path(), &topic, &said(content)) {
+                        Ok(answer) if answer == first => {}
+                        other => failures.push(format!("{topic} append {content}: {other:?}")),
+                    }
+                }
+                done.store(true, Ordering::Relaxed);
+                for reader in readers {
+                    for e in reader.join().expect("reader") {
+                        failures.push(format!("{topic} read: {e}"));
+                    }
+                }
+            });
+            let (posts, _) = read_posts(scratch.path(), &topic).expect("read");
+            let contents: Vec<_> = posts.iter().map(|post| post.content.as_str()).collect();
+            if contents != ["one", "two", "three"] {
+                failures.push(format!("{topic} holds {contents:?}"));
+            }
+        }
+        assert!(failures.is_empty(), "{} failures: {failures:#?}", failures.len());
+    }
+
+    /// A connection that has run `sql` on a topic's file before the file was
+    /// switched to write-ahead logging, and is in the way of the switch.
+    fn in_the_way(dir: &Path, topic_id: &str, sql: &str) -> rusqlite::Connection {
+        let conn = rusqlite::Connection::open(topic_path(dir, topic_id)).expect("open");
+        conn.execute_batch(SCHEMA).expect("schema");
+        conn.execute_batch(sql).expect("get in the way");
+        conn
+    }
+
+    /// The write is the case SQLite does not wait for by itself (#762).
+    #[test]
+    fn a_post_waits_for_what_is_in_the_way_of_the_switch() {
+        for sql in ["BEGIN; SELECT COUNT(*) FROM posts;", "BEGIN IMMEDIATE;"] {
+            let scratch = Scratch::new();
+            let held = in_the_way(scratch.path(), "alpha", sql);
+            std::thread::scope(|scope| {
+                let write = scope.spawn(|| append(scratch.path(), "alpha", &said("one")));
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                held.execute_batch("COMMIT").expect("let go");
+                assert_eq!(write.join().expect("writer"), Ok(true), "{sql}");
+            });
+        }
+    }
+
+    #[test]
+    fn a_post_that_cannot_be_written_in_time_is_answered_as_a_failure() {
+        let scratch = Scratch::new();
+        let held = in_the_way(scratch.path(), "alpha", "BEGIN IMMEDIATE;");
+        let begun = std::time::Instant::now();
+        let written = append(scratch.path(), "alpha", &said("one"));
+        let waited = begun.elapsed();
+        assert!(written.is_err_and(|e| e.contains("locked")));
+        assert!(waited >= LOCK_WAIT && waited < LOCK_WAIT * 2, "waited {waited:?}");
+        held.execute_batch("COMMIT").expect("let go");
+        assert_eq!(append(scratch.path(), "alpha", &said("two")), Ok(true));
+    }
+
+    /// Reading is not a write: a file its first write has only begun to make is
+    /// an empty topic, and is left as it was.
+    #[test]
+    fn reading_a_file_with_no_tables_yet_prepares_nothing() {
+        let scratch = Scratch::new();
+        let path = topic_path(scratch.path(), "alpha");
+        std::fs::write(&path, b"").expect("empty file");
+        let (posts, skipped) = read_posts(scratch.path(), "alpha").expect("read");
+        assert!(posts.is_empty() && skipped == 0);
+        assert_eq!(summary(scratch.path(), "alpha"), Ok((0, None)));
+        assert!(!has_posts(scratch.path(), "alpha"));
+        assert_eq!(std::fs::metadata(&path).expect("still there").len(), 0);
     }
 }

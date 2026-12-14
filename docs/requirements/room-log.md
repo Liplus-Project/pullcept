@@ -18,6 +18,7 @@
 - **R-10 トピックの前の一本のログを一つのトピックにする** — 索引を読むたびに、トピックが無かった頃の一本のログ `logs/main.jsonl` が在れば、`logs/main/` の下へ新しい id の `.jsonl` として移してから読む。写さずに移し、行は落とさない。移したファイルは R-11 のとおり取り込まれ、R-6 のとおり拾われて一つのトピックになる。移せなければ写してから元を消し、どちらかに失敗すれば索引の読み出しを失敗にする。
 - **R-11 以前の `.jsonl` を取り込んで退避する** — #687 より前に書かれたトピックの `{トピックの id}.jsonl` は、そのトピックに最初に触れたとき（索引の読み出し・追記・読み出しのどれか。起動時の一覧の読み出しで全部が取り込まれる）に、同じトピックの SQLite ファイルへ、ファイルの行の順で取り込む。取り込みはトピックへのどの書き込みよりも先に行い、後から追記した発言が古い発言より前に並ぶことは無い。行と「取り込み済み」の印は一つのトランザクションで書き、印が在れば二度は取り込まない。取り込んだ `.jsonl` は消さず、中身を変えずに `logs/main/jsonl-archive/` の下へ移す（#115「移す、捨てない」）。同じ名前が既に在れば番号を付けて並べ、上書きしない。取り込みか退避に失敗すれば、索引の読み出し・そのトピックへの追記・読み出しを失敗にする。
 - **R-12 トピックの削除で消えるもの** — トピックを削除すると、その SQLite ファイルと SQLite が横に置くファイル（`-wal`・`-shm`・`-journal`）、まだ取り込んでいない `.jsonl`、退避した `.jsonl` を消す。まだ取り込んでいない `.jsonl` を SQLite ファイルより先に消す（残せば次の読み出しで取り込まれ、トピックが戻る）。
+- **R-13 読み出しは最初の追記を妨げない** — トピックの最初の発言は、そのトピックが同時に読まれていても記録する。読み出しは SQLite ファイルの用意（WAL への切り替えと表の作成）をせず、表がまだ無いファイルは発言の無いトピックとして読む。追記は、用意と書き込みを合わせて 5 秒まで、ほかの接続が空けるのを待つ。超えれば R-5 の失敗とする（#762）。
 
 ## 適用範囲
 
@@ -37,6 +38,7 @@
 - **R-10** — 先に `logs/main.jsonl` を置いて起動すると、元のファイルが消え、同じ行を持つトピックが一覧に一つ現れる。
 - **R-11** — `.jsonl` だけを持つトピックの在る `logs/main/` で起動すると、各トピックの `.sqlite` ができて同じ順の発言が読め、元の `.jsonl` は `jsonl-archive/` の下に同じ中身で在る。取り込みの後に印だけ残して `.jsonl` が戻っても、発言は二重にならない。`.jsonl` を持つトピックへ先に追記しても、追記した発言は古い発言の後に並ぶ。
 - **R-12** — 取り込み済みのトピック、まだ取り込んでいないトピックのどちらを削除しても、`logs/main/` に `.sqlite`・`.jsonl`・退避した `.jsonl` が残らず、次の読み出しでトピックが戻らない。
+- **R-13** — 読み出しを繰り返している間に新しいトピックへ続けて発言しても、すべての発言が順に残り、最初の発言だけが「最初」と答えられる。ファイルが空かないままなら、追記は 5 秒ほどで失敗を返す。
 
 ## 確認方法
 
@@ -52,6 +54,7 @@
 - **R-10** — `src-tauri` の `room_log::requirements_tests::the_log_from_before_topics_becomes_one_topic_with_every_line`。写しへの退避（移せないとき）は未（同じボリュームの中では起こせない）。
 - **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実機の `logs/main/` での取り込みは未（利用者の記録を CI に持ち込めない）。
 - **R-12** — `topic-index` の `deleting_takes_the_sqlite_file_and_every_old_jsonl`。
+- **R-13** — `topic-index` の `the_first_posts_of_a_topic_go_in_while_it_is_read`、`a_post_waits_for_what_is_in_the_way_of_the_switch`、`a_post_that_cannot_be_written_in_time_is_answered_as_a_failure`、`reading_a_file_with_no_tables_yet_prepares_nothing`。
 
 ## 実現
 
