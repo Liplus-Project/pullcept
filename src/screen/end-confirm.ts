@@ -150,7 +150,7 @@ export function createEndConfirm(deps: Dependencies) {
    * There is no round trip to arrange for this. Tauri prevents the close itself
    * the moment this screen is listening for it — `WindowEvent::CloseRequested`
    * calls `api.prevent_close()` when `window.has_js_listener` finds a webview
-   * listener (tauri 2.11.5, `src/manager/window.rs`) — and `onCloseRequested`
+   * listener (tauri 2.13.1, `src/manager/window.rs`) — and `onCloseRequested`
    * destroys the window after this returns without `preventDefault`
    * (`@tauri-apps/api/window`). So preventing is what says "stay open", and
    * returning is what closes; no `on_window_event` handler on the Rust side is

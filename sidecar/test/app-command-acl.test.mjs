@@ -75,7 +75,7 @@ test("no capability reaches the HTML preview's views", () => {
   const window = preview.match(/const LABEL: &str = "([^"]+)";/)[1];
   assert.notEqual(pane, "main");
   for (const [name, capability] of capabilities()) {
-    // An invoke is allowed when its webview or its window matches (tauri 2.11.5
+    // An invoke is allowed when its webview or its window matches (tauri 2.13.1
     // `src/ipc/authority.rs`); the child view's window is `main`.
     assert.equal(matches(capability.windows, "main"), false, `${name} grants the main window, so the child view too`);
     assert.equal(matches(capability.windows, window), false, `${name} grants the separate preview window`);

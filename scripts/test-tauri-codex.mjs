@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const artifactRoot = resolve('.artifacts/native-cli/node_modules');
@@ -27,12 +27,15 @@ const executable = messages.find(message => message.reason === 'compiler-artifac
   message.target.name === 'pullcept_lib' && message.profile.test)?.executable;
 if (!executable) throw new Error('The Pullcept unit test executable was not built.');
 
-const dependencies = dirname(executable);
-copyFileSync(join(dependencies, '..', 'WebView2Loader.dll'), join(dependencies, 'WebView2Loader.dll'));
-// Like the native preview harness, the GNU test executable needs Common Controls 6.
-writeFileSync(`${executable}.manifest`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency></assembly>
-`);
+// tauri-build puts the loader in the profile directory. The test executable sits in
+// `deps` below it, or from rustc 1.100 in `build/<package>/<hash>/out`.
+const directory = dirname(executable);
+let profile = dirname(directory);
+while (!existsSync(join(profile, 'WebView2Loader.dll'))) {
+  if (profile === dirname(profile)) throw new Error('WebView2Loader.dll was not found above the test executable.');
+  profile = dirname(profile);
+}
+copyFileSync(join(profile, 'WebView2Loader.dll'), join(directory, 'WebView2Loader.dll'));
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   !/^(CODEX_HOME|OPENAI_API_KEY|CODEX_API_KEY|PULLCEPT_.*)$/i.test(key)));
 // About 60 s as a rule. The limit leaves room for the stopped-seat test's waits on

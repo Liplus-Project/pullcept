@@ -4,10 +4,6 @@ on:
   release:
     types: [published]
 
-# Same pin as ci.yml (#589); see the comment there.
-env:
-  RUST_TOOLCHAIN: "1.99.1"
-
 jobs:
   build:
     runs-on: windows-latest
@@ -20,9 +16,8 @@ jobs:
         with:
           node-version: "22"
 
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: dtolnay/rust-toolchain@stable
+        id: rust
 
       - uses: actions/cache@v6
         with:
@@ -30,8 +25,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: rust-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+          key: rust-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-
 
       - uses: actions/cache@v6
         with:

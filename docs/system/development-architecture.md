@@ -4,7 +4,7 @@
 
 ## 判断は tauri に依らない crate に置く
 
-`src-tauri` の単体テストは走らせられない。テストバイナリが tauri の依存の木全体をリンクし、GNU ターゲットでは `STATUS_ENTRYPOINT_NOT_FOUND`（`0xc0000139`）でプロセスが起動しないためであり、CI でも同じである。そこで `src-tauri/src/` には tauri の `State` / `AppHandle` に触れる部分だけを残し、読んで確かめられない判断（二人が同時に呼んだときの順序、照合の裏返しとしての削除、人の設定ファイルの書き換え）は tauri に依らない crate に置いて、走らせて確かめる。`src-tauri` 側に純粋な判断を書き足すと、書いた時点で検証できなくなる。
+`src-tauri` の単体テストは、テストバイナリが tauri の依存の木全体をリンクし、そのビルドを待たなければ走らない。そこで `src-tauri/src/` には tauri の `State` / `AppHandle` に触れる部分だけを残し、読んで確かめられない判断（二人が同時に呼んだときの順序、照合の裏返しとしての削除、人の設定ファイルの書き換え）は tauri に依らない crate に置いて、走らせて確かめる。`src-tauri` 側に純粋な判断を書き足すと、それだけを手早く走らせて確かめることができなくなる。
 
 | crate | 持つもの | `src-tauri` 側に残るもの |
 |---|---|---|
@@ -52,7 +52,7 @@ cargo build --manifest-path src-tauri/Cargo.toml --example html-preview-check --
 node --test tests/html-preview.native.test.mjs
 ```
 
-example には manifest が埋め込まれず Common Controls 6 を読めないため、試験は実行ファイルの横に `html-preview-check.exe.manifest` を書いてから起動する。帯を掴んでの移動と画面端への引き寄せは実際のマウスの押下が要り、この harness では確かめられない。
+Common Controls 6 を求める manifest は tauri-build が example にも埋め込むので、横に manifest を書く必要は無い。帯を掴んでの移動と画面端への引き寄せは実際のマウスの押下が要り、この harness では確かめられない。
 
 ## 手で走らせる Codex の試験
 
@@ -66,8 +66,8 @@ example には manifest が埋め込まれず Common Controls 6 を読めない�
 ## 依存とビルドの手当て
 
 - **`@xterm/addon-webgl` へのパッチ** — `package.json` の `postinstall` が `scripts/patch-xterm-webgl.mjs` を走らせ、`node_modules/@xterm/addon-webgl/lib/` の `addon-webgl.mjs` と `addon-webgl.js` の、ブロック要素を塗る `fillRect` の呼び出しを四辺を整数ピクセルへ丸める形に書き換える（[診断面](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/terminal-pane.md) R-7）。版は `0.19.0` に固定し（`^` を付けない）、スクリプトも版を確かめる。書き換える箇所はその版の圧縮済みの文字列を目印に探し、版が違うか目印がちょうど一つ見つからなければ失敗して、`npm install` / `npm ci` も失敗する。印 `/*pullcept#278*/` があれば何もしない。`--ignore-scripts` では当たらない。パッチを取り込んだクローンでは `npm install` を一度走らせ、開発サーバを止めて `node_modules/.vite` を消してから起動し直す（Vite の事前の束にパッチ前のアドオンが残るため）。
-- **`src-tauri/Cargo.toml` は LF** — 根の `.gitattributes` が `src-tauri/Cargo.toml text eol=lf` を置く。Tauri CLI は `tauri dev` / `tauri build` のたびにこのファイルを組み直し、読んだものと一字でも違えば LF で書き戻すため、CRLF で取り出すと `git status` に `M` が出て `git pull` が止まる。属性を取り込んだ直後に `M` が残れば `git add --renormalize src-tauri/Cargo.toml` を走らせる（索引だけを書き直す）。`git checkout -- src-tauri/Cargo.toml` はファイルを書き換え、動いているアプリの作り直しと再起動を起こすので使わない。
-- **Rust の版の固定** — CI と CD は `RUST_TOOLCHAIN` の版で走る（[CI と配布のビルド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/ci-cd.md) R-4）。新しい rustc は build script の `OUT_DIR` を一段深くし、今の tauri-build はその形で target dir を見失って落ちる。固定を外すのは、その形を扱う tauri-build（tauri 2.12 以降）へ上げるときである。
+- **`src-tauri/Cargo.toml` は LF** — 根の `.gitattributes` が `src-tauri/Cargo.toml text eol=lf` を置く。Tauri CLI は `tauri dev` / `tauri build` のたびにこのファイルの features を設定に合わせ、中身が変われば LF で書き戻すため、CRLF で取り出していると改行まで変わる（tauri-cli 2.11 までは改行の違いだけでも書き戻し、`git status` に `M` が出て `git pull` が止まった）。属性を取り込んだ直後に `M` が残れば `git add --renormalize src-tauri/Cargo.toml` を走らせる（索引だけを書き直す）。`git checkout -- src-tauri/Cargo.toml` はファイルを書き換え、動いているアプリの作り直しと再起動を起こすので使わない。
+- **Rust は stable** — CI と CD は走った時点の stable を使い、キャッシュの鍵に入った版を含める（[CI と配布のビルド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/ci-cd.md) R-4）。
 - **第三者のライセンス表記** — 画面のライブラリか Rust の crate を足すか版を上げたら、作り直す（[第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md) R-6。起点・許すライセンス・例外はそのページが正）。
 - **アプリのアイコン** — 絵を変えたら根で `npm ci` の後に `npx tauri icon src-tauri/app-icon.svg -o src-tauri/icons` を走らせ、出た全部を一緒にコミットする（[アプリのアイコン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-icon.md)）。`ios/` だけは `tauri icon` が既定の白地を敷く。
 - **開発版の再起動** — `scripts/restart-pullcept.ps1` の使い方は [README](https://github.com/Liplus-Project/pullcept/blob/main/README.md) にある。

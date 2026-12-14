@@ -6,16 +6,9 @@ on:
   pull_request:
     branches: [main]
 
-# Rust is pinned instead of following stable (#589). From rustc 1.100.0 a
-# build script's OUT_DIR sits one level deeper (build/<pkg>/<hash>/out), and
-# tauri-build 2.6.3 takes the target dir as three levels above OUT_DIR, so its
-# build script fails with os error 3. The layout is handled from tauri-build
-# 2.7.0, which needs tauri 2.12. Raise this together with that upgrade.
-# 1.99.1 is the last stable this CI passed on. The cache key carries it so a
-# target dir built by another toolchain is never restored.
-env:
-  RUST_TOOLCHAIN: "1.99.1"
-
+# Rust follows stable, here and in cd.yml. Each Rust cache key carries the
+# installed rustc (the toolchain step's `cachekey`), so a target dir built by
+# another version is never restored.
 jobs:
   check:
     runs-on: windows-latest
@@ -30,13 +23,14 @@ jobs:
         with:
           python-version: "3.11"
 
-      - uses: dtolnay/rust-toolchain@master
+      # The GNU host, not only the GNU target: the resource compiler is chosen by
+      # the host the build script runs on. tauri-build links the app's resource
+      # into the test binaries too, and the GNU linker does not read what the
+      # MSVC host's rc.exe writes (#646).
+      - uses: dtolnay/rust-toolchain@stable
+        id: rust
         with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-          targets: x86_64-pc-windows-gnu
-
-      - name: Set GNU as default host
-        run: rustup set default-host x86_64-pc-windows-gnu
+          toolchain: stable-x86_64-pc-windows-gnu
 
       - uses: actions/cache@v6
         with:
@@ -53,8 +47,8 @@ jobs:
             crates/terminal-input/target
             crates/character-file/target
             crates/post-link/target
-          key: rust-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+          key: rust-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: rust-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-
 
       - uses: actions/cache@v6
         with:
@@ -109,10 +103,8 @@ jobs:
         working-directory: portable-pty-patch
         run: cargo test --test conpty_exit
 
-      # Not in src-tauri: a test binary that links the tauri dependency tree
-      # does not load on the GNU target (STATUS_ENTRYPOINT_NOT_FOUND). The
-      # logic that most needs covering lives in a tauri-free crate for that
-      # reason. See docs/5-development.md.
+      # The logic that most needs covering lives in tauri-free crates, whose
+      # tests build without the tauri dependency tree. See docs/5-development.md.
       - name: Test the mcp-config crate
         working-directory: crates/mcp-config
         run: cargo test
@@ -197,9 +189,8 @@ jobs:
         with:
           node-version: "22"
 
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: dtolnay/rust-toolchain@stable
+        id: rust
 
       - uses: actions/cache@v6
         with:
@@ -207,8 +198,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             src-tauri/target
-          key: installer-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('src-tauri/Cargo.lock') }}
-          restore-keys: installer-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+          key: installer-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: installer-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-
 
       - uses: actions/cache@v6
         with:

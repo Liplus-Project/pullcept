@@ -246,7 +246,7 @@ impl Sidecar {
 /// path is returned as it is.
 ///
 /// Tauri's resource directory comes through `canonicalize`, which on Windows
-/// writes the prefix (tauri-utils 2.9.3, `platform::starting_binary`). Node.js
+/// writes the prefix (tauri-utils 2.11.1, `platform::starting_binary`). Node.js
 /// takes a verbatim entry point for a path relative to the drive and stops
 /// (`EISDIR: illegal operation on a directory, lstat 'C:'`, measured with the
 /// bundled 22.24.0), and the prefix's `?` is no word a shell line carries
