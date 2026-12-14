@@ -575,6 +575,46 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
     assert_eq!(heard.lock().len(), before + 1);
 }
 
+/// seat-activity R-6 and claude-hooks R-6: a body past the cap (#659).
+#[test]
+fn a_cut_body_clears_the_seat_only_when_it_names_the_seats_own_conversation() {
+    let claude = Claude::new();
+    let heard = claude.events("seat-activity");
+    let line = || heard.lock().last().unwrap()["line"].clone();
+    let mut run = claude.start(LaunchPolicy::Fresh);
+    let cut = |run: &Run, event: &str, head: String| {
+        let body = format!(
+            r#"{{{head}"hook_event_name":"{event}","tool_response":{{"session_id":"{}","out":"{}"}}}}"#,
+            run.parent,
+            "x".repeat(4 * 1024 * 1024),
+        );
+        serde_json::from_str::<Value>(&body).unwrap();
+        let sent = claude.send(run, &claude.target(&format!("activity/{event}")), body.as_bytes());
+        assert_eq!(read_answer(sent), (200, "{}".into()));
+    };
+    let named = |id: &str| format!(r#""session_id":"{id}","#);
+    let own = named(&run.parent);
+
+    for event in ["PostToolUse", "PostToolUseFailure", "Stop", "UserPromptSubmit"] {
+        claude.hook(&run, "PreToolUse", json!({"tool_name": "Bash", "tool_use_id": event, "tool_input": {}}));
+        assert_eq!(line(), "ツール使用中（Bash）", "{event}");
+        // Another conversation, or none but the one inside the tool's result.
+        for other in [named("7b31bcbf-129c-4b91-8a05-c53f6c414626"), String::new()] {
+            cut(&run, event, other);
+            assert_eq!(line(), "ツール使用中（Bash）", "{event}");
+        }
+        // Another launch of the same conversation.
+        let nonce = std::mem::replace(&mut run.nonce, "previous".into());
+        cut(&run, event, own.clone());
+        assert_eq!(line(), "ツール使用中（Bash）", "{event}");
+        run.nonce = nonce;
+
+        cut(&run, event, own.clone());
+        assert!(line().is_null(), "{event}: {}", line());
+    }
+    claude.end(&run);
+}
+
 /// permission-prompts R-3, R-5 and R-6, as far as the app's side of them.
 #[test]
 fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_else() {

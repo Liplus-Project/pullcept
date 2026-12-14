@@ -2024,8 +2024,8 @@ async fn read_hook(
         // the CLI sends a tool's end only after its start's answer, so
         // the two are kept in the order they happened.
         if let Some((event, room_id, account_id)) = &activity {
-            if app.state::<crate::claude_limit::ClaudeLimits>().report(app, room_id,
-                account_id, claude_nonce.as_deref(), &body, None) {
+            if app.state::<crate::claude_limit::ClaudeLimits>().activity(app, room_id,
+                account_id, claude_nonce.as_deref(), &body) {
                 let seats = app.state::<crate::hook_activity::HookSeats>();
                 seats.hear(app, event, room_id, account_id, &body);
                 // A permission prompt the room can show is held for its answer

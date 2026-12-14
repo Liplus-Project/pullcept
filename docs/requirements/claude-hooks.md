@@ -11,7 +11,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - **R-3 宛先** — 宛先は部屋のポートの `/hooks/activity/<出来事>/<トピック>/<アカウント>` であり、出来事の種類はパスで分ける。席の名指し方と、`cmd.exe` が反応する文字を置かないことは [Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md) R-4 と同じである。R-1 の八つ以外の出来事の名前のパスは `404` で答える。
 - **R-4 短く待たせる** — CLI は http 型の hook の返事を待つため、timeout は 5 秒とし、アプリは本文を読んで様子を変えたらすぐ `200 {}` を返す。`{}` は何も決めない返事である。様子を変えてから答えるため、一つのツールの始まりと終わりの順は入れ替わらない。
 - **R-5 許可待ちだけは長く** — `PermissionRequest` だけは timeout を 190 秒とし、部屋の答えを最長 180 秒待つ（[許可の確認](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/permission-prompts.md)）。
-- **R-6 今の起動の出来事だけを数える** — アプリは、ヘッダの印がその席の今の起動のものであり、本文の `session_id` がその席の今の会話（起動の会話か、R-13 で移った先）であるときだけ、出来事を席の様子に数える。JSON として読めない本文は、この確かめを通らず数えない。答え（`200 {}`）はどの場合も返す。
+- **R-6 今の起動の出来事だけを数える** — アプリは、ヘッダの印がその席の今の起動のものであり、本文の `session_id` がその席の今の会話（起動の会話か、R-13 で移った先）であるときだけ、出来事を席の様子に数える。4 MiB（R-8）で途中までになった本文は、切れる前に最後まで読めた最上位の `session_id` で同じように確かめる。`session_id` が読み取れない本文と、途中で切れたのではなく JSON として壊れた本文は数えない。答え（`200 {}`）はどの場合も返す。
 - **R-7 本文から読むもの** — 本文から読むのは `hook_event_name`・`tool_use_id`・`tool_name`・`agent_id`・`agent_type` と、`Stop` の `background_tasks` の各要素の `type`、それに R-6 の `session_id` だけである。`PermissionRequest` ではカードのために `tool_input`・`mcp_server.name`・`permission_suggestions` も読み、画面へ渡して待ちが終われば捨てる。それ以外の中身（`tool_response`・`prompt`・`last_assistant_message` など）は読まず、保存もしない。`hook_event_name` がパスの出来事と違う本文は読まない。
 - **R-8 本文は 4 MiB まで** — 本文は 4 MiB（`HOOK_BODY_MAX`）で読み切りをやめ、残りも読んで捨ててから答える。送っている途中の要求を閉じない。
 - **R-9 起動ごとの様子** — 席ごとの様子は（トピック, アカウント）を鍵に、その起動の端末の id と一緒に持つ。同じ席を起動し直せば新しい端末の id で空の様子から始め、前の起動の残りを言わない。走っている端末の無い席への hook は持たない。画面に出す語が変わったときだけ `seat-activity` の事象を送る。事象の形は app-server 方式の Codex の席と同じで、`connected` は常に true、`thread_status` は常に null である。
@@ -34,7 +34,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - **R-1**・**R-2** — `Claude Code` の起動の行の `hooks` が R-1 の十の鍵だけを持ち、`SessionStart` だけが command 型、ほかは http 型で、トークンの値を含まない。
 - **R-3** — 宣言していない出来事の名前のパスへの POST は `404` を受け、席の様子は変わらない。
 - **R-5** — `PermissionRequest` の timeout だけが 190 秒で、他は 5 秒である。
-- **R-6** — 同じ席を起動し直した後に前の起動から届いた hook は、席の様子を変えない。
+- **R-6** — 同じ席を起動し直した後に前の起動から届いた hook は、席の様子を変えない。4 MiB を超えた本文でも、別の会話のものは席の様子を変えない。
 - **R-7** — `PreToolUse` の `tool_input` に書かれたコマンドが、語にも一行にも出ない。
 - **R-9** — 起動し直した席の様子が、前の起動のツールを言わない。
 - **R-13** — 写しで続けた席の値と様子が画面に届き、起動し直すと写しの続きから始まる。前の起動の `SessionStart` と、裏で走る写しの `SessionStart` では、席の会話は変わらない。
@@ -44,7 +44,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - **R-1**・**R-2**・**R-5** — `mcp-config` の `a_claude_code_line_declares_the_activity_http_hooks_and_the_session_start`。
 - **R-3** — `mcp-config` の `the_activity_address_names_the_event_and_the_seat`、`a_target_that_is_not_a_declared_event_names_nothing`。
 - **R-4** — `src-tauri` の `claude_requirements_tests::a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing`。
-- **R-6** — `mcp-config` の `missing_transcript_preserves_reporters_and_can_be_adopted_later`（印と会話の id の照合）。
+- **R-6** — `mcp-config` の `missing_transcript_preserves_reporters_and_can_be_adopted_later`（印と会話の id の照合）、`a_cut_body_is_matched_on_the_session_id_read_whole_before_the_cut`（途中で切れた本文）。受け口を通した確認は `src-tauri` の `claude_requirements_tests::a_cut_body_clears_the_seat_only_when_it_names_the_seats_own_conversation`。
 - **R-7** — `mcp-config` の `a_tool_shows_its_name_and_never_its_input`、`a_body_naming_another_event_is_not_read`。
 - **R-8** — `src-tauri` の `claude_requirements_tests::a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing`。
 - **R-9** — `mcp-config` の `the_reporter_sends_each_change_once_in_the_codex_seats_shape`。起動し直しで空から始めることは `src-tauri` の `claude_requirements_tests::a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing`。
@@ -58,7 +58,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - [sidecar/src/claude-session.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/claude-session.mjs) — `SessionStart` の知らせ
 - [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 載せる hook（`activity_hook_settings`・`ACTIVITY_HOOK_EVENTS`）、宛先（`activity_hook_url`・`parse_activity_hook_target`）
 - [crates/mcp-config/src/hook_activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/hook_activity.rs) — 本文の読み方と語の決め方
-- [crates/mcp-config/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_limit.rs) — 印と会話の id の照合（`reporter_matches`）、移す条件（`started`）
+- [crates/mcp-config/src/claude_limit.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/claude_limit.rs) — 印と会話の id の照合（`reporter_matches`、切れた本文は `cut_reporter_matches`）、移す条件（`started`）
 - [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — 受け口（`read_hook`、`HOOK_BODY_MAX`）
 - [src-tauri/src/hook_activity.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/hook_activity.rs) — 席ごとの様子（`HookSeats`）と `seat-activity` の事象
 - [src-tauri/src/pty.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/pty.rs) — 端末に打たれたキー（`write_pty`）
