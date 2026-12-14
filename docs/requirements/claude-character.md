@@ -29,10 +29,10 @@
 
 - **R-1**・**R-2** — `mcp-config` の `a_declared_character_rides_in_settings_json`、`one_line_carries_the_room_and_the_character_together`。
 - **R-3** — `mcp-config` の `a_blank_character_is_not_an_empty_style`。
-- **R-4** — 未。
-- **R-5** — `mcp-config` の `settings_written_by_hand_is_visible_to_the_caller`（起動の拒否の判定）。窓での保存の拒否は未。
+- **R-4** — `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`。
+- **R-5** — `mcp-config` の `settings_written_by_hand_is_visible_to_the_caller`（起動の拒否の判定）。窓での保存の拒否は `tests/account-requirements.browser.test.mjs`「claude-character R-5 and R-7: the character is an account's field, refused beside a --settings of its own, and an admin has none」。
 - **R-6** — `mcp-config` の `a_character_the_line_cannot_carry_is_not_carried_and_the_launch_stands`。
-- **R-7** — 未。
+- **R-7** — `tests/account-requirements.browser.test.mjs`「claude-character R-5 and R-7: the character is an account's field, refused beside a --settings of its own, and an admin has none」。
 
 ## 実現
 

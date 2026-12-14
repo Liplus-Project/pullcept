@@ -2589,3 +2589,73 @@ mod resume_requirements_tests {
         assert_eq!(room_log::session_of(app, &topic.topic_id, "tool").as_deref(), Some(kept.as_str()));
     }
 }
+
+#[cfg(all(test, windows))]
+mod seat_requirements_tests {
+    use super::*;
+
+    /// account-seats R-2 and R-4: the check and the claim are one step, so of
+    /// launches arriving together one alone gets the seat, and a seat whose
+    /// terminal is not up yet is listed as a seat with no terminal.
+    #[test]
+    fn launches_arriving_together_get_one_seat_and_a_starting_seat_is_listed() {
+        for _ in 0..200 {
+            let seats = RoomSeats::new();
+            let ptys = PtyState::new();
+            let gate = std::sync::Barrier::new(8);
+            let won = std::thread::scope(|scope| {
+                let launches: Vec<_> = (0..8)
+                    .map(|_| scope.spawn(|| {
+                        gate.wait();
+                        seats.claim("topic", "seat", &ptys, None).is_ok()
+                    }))
+                    .collect();
+                launches.into_iter().map(|one| one.join().unwrap()).filter(|won| *won).count()
+            });
+            assert_eq!(won, 1);
+            let listed = seats.seated(&ptys);
+            assert_eq!(listed.len(), 1);
+            assert_eq!((listed[0].topic_id.as_str(), listed[0].account_id.as_str()), ("topic", "seat"));
+            assert!(listed[0].session.is_none());
+            assert!(seats.claim("another-topic", "seat", &ptys, None).is_ok());
+        }
+    }
+
+    /// launch-field-check R-5: what the form is told of each field is what the
+    /// launch does with it, one field at a time.
+    #[test]
+    fn the_form_is_told_of_the_one_field_the_line_cannot_carry() {
+        let report = |fields: [&str; 4]| {
+            let [character, options, command, resume] = fields.map(str::to_string);
+            let said = launch_field_report(Some(character), options, command, Some(resume), Some(AccountKind::Cli), None);
+            [said.character, said.options, said.command, said.resume]
+        };
+        let plain = ["character_Lin", "--model opus", "C:/Program Files/cli.exe", "cli --resume {session_id}"];
+        assert_eq!(report(plain), [true; 4]);
+        assert_eq!(report(["", "", "cli", ""]), [true; 4]);
+        for at in 0..4 {
+            for hazard in ["&", "|", "<", ">", "^", "(", ")"] {
+                let mut fields = plain;
+                let written = format!("{}{hazard}x", plain[at]);
+                fields[at] = &written;
+                let mut expected = [true; 4];
+                expected[at] = false;
+                assert_eq!(report(fields), expected, "{fields:?}");
+            }
+        }
+    }
+
+    /// claude-status-line R-3: a path no line word can be made of goes on the
+    /// line as its Windows short name, which is the same file.
+    #[test]
+    fn a_path_with_a_space_goes_on_the_line_as_its_short_name() {
+        let long = PathBuf::from(std::env::var_os("ProgramFiles").unwrap());
+        assert!(mcp_config::line_word(&long).is_none(), "{long:?}");
+        let short = line_path(&long).expect("the system drive keeps 8.3 names");
+        let word = mcp_config::line_word(&short).unwrap();
+        assert!(word.contains('~') && !word.contains(' '), "{word}");
+        assert_eq!(std::fs::canonicalize(&short).unwrap(), std::fs::canonicalize(&long).unwrap());
+        let plain = PathBuf::from("C:/Windows/System32");
+        assert_eq!(line_path(&plain), Some(plain));
+    }
+}

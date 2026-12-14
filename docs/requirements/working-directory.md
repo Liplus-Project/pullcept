@@ -21,7 +21,7 @@
 
 ## 確認方法
 
-- **R-1**〜**R-3** — 未。
+- **R-1**〜**R-3** — `tests/account-requirements.browser.test.mjs`「working-directory R-1 to R-3: the directory is the account's own, edited in its form; a new form shows home to be saved; without one the launch is refused and the form opened」。R-2 のアプリの側の拒否は `src-tauri` の `claude_requirements_tests::a_launch_that_cannot_stand_is_refused_by_name_before_the_seat_is_taken`。
 
 ## 実現
 

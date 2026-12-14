@@ -35,7 +35,9 @@
 - **R-1** — `mcp-config` の `renaming_an_account_leaves_its_registration_where_it_was`、`two_accounts_in_one_directory_keep_separate_entries`。
 - **R-2** — `mcp-config`（`tests/account_config.rs`）の `other_account_kinds_and_remote_opt_in_are_preserved`。
 - **R-3** — `mcp-config` の `the_claude_code_kind_hands_over_the_session_id_itself`、`a_kind_naming_no_cli_is_handed_nothing_of_the_apps`、`the_transcript_a_kind_names_is_the_layout_of_the_cli_it_names`、`the_resume_line_of_a_kind_names_where_the_id_goes`。
-- **R-4**〜**R-8** — 未。
+- **R-4** — `tests/account-requirements.browser.test.mjs`「accounts R-4: who is at this screen is the admin localStorage names, else the first, else one made from the name and colour kept there」。
+- **R-5**〜**R-7** — `tests/account-requirements.browser.test.mjs`「accounts R-5 to R-7: the person stays and stays admin, an admin and a server have no 開始, and a seated account's kind and any server's kind stand」。R-6 の `start_session` の拒否は `src-tauri` の `claude_requirements_tests::one_seat_per_topic_is_decided_before_anything_is_written_and_freed_by_the_terminals_end`。
+- **R-8** — `tests/account-requirements.browser.test.mjs`「accounts R-8 and account-save R-7: ＋ opens a form on a free name and makes nothing until 保存, which refuses an empty one」。
 
 ## 実現
 

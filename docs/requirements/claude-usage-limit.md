@@ -52,13 +52,13 @@ Claude Code の席の親セッションが利用上限で止まったこと、�
 - **R-8** — `mcp-config` の `missing_transcript_preserves_reporters_and_can_be_adopted_later`、`ambiguous_or_unreadable_search_is_not_missing_resume`。
 - **R-9** — `mcp-config` の `restart_reads_the_parents_last_rejection_and_its_reset`。
 - **R-10** — `sidecar/test/claude-limit-ui.test.mjs`「confirmed Claude parent rejection outranks stale delegation and terminal repaint without removing it」「reloaded views accept the current PTY snapshot and reject delayed old-launch stats」。
-- **R-11** — 未。
+- **R-11** — `src-tauri` の `claude_limit::requirements_tests::a_stopped_seat_is_still_typed_posts_and_then_one_labelled_resume`。
 - **R-12** — `mcp-config` の `root_and_message_reset_metadata_keep_parent_gate_and_hook_order_separate`、`unknown_or_invalid_reset_does_not_schedule`、`parent_hook_is_ignored_and_child_has_no_gate_authority`。
 - **R-13** — `mcp-config` の `parent_hook_is_ignored_and_child_has_no_gate_authority`、`route_is_notification_only_and_requires_both_seat_keys`。
 - **R-14** — `mcp-config` の `child_reset_and_episode_require_own_root_new_metadata`。
 - **R-15** — `mcp-config` の `parent_child_episodes_reset_and_recovery_are_distinct`。
-- **R-16** — `mcp-config` の `parent_child_episodes_reset_and_recovery_are_distinct`。部屋への知らせは未。
-- **R-17** — 未。
+- **R-16** — `mcp-config` の `parent_child_episodes_reset_and_recovery_are_distinct`。部屋への知らせは `src-tauri` の `claude_limit::requirements_tests::a_childs_reset_is_told_once_by_the_running_launch_and_nothing_else_is_told`。
+- **R-17** — `src-tauri` の `claude_limit::requirements_tests::a_childs_reset_is_told_once_by_the_running_launch_and_nothing_else_is_told`。
 
 ## 実現
 

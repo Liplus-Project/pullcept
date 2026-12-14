@@ -26,10 +26,10 @@
 ## 確認方法
 
 - **R-1**・**R-2** — `sidecar/test/frontend-lifecycle.test.mjs`「resume prompt switch: legacy accounts are on, off round-trips, shown only for Claude Code and Codex CLI」。`mcp-config` の `resume_notice_missing_is_on_and_explicit_off_survives_save`。
-- **R-3** — 未。
+- **R-3** — `src-tauri` の `claude_limit::requirements_tests::the_resume_switch_is_read_when_the_prompt_is_due_and_stops_the_prompt_alone`（`Claude Code`）、`codex_limit::requirements_tests::a_recovery_with_the_resume_switched_off_frees_the_seat_and_types_nothing`（`Codex CLI`）。
 - **R-4** — `mcp-config` の `switched_off_drops_the_due_prompt_without_other_cause`、`switched_off_restored_launch_types_nothing`、`parent_resume_notices_name_the_attempt_and_the_other_cause`。
-- **R-5** — `mcp-config` の `the_notices_name_the_seat_and_the_reset_and_hold_nothing`。打たないことは未。
-- **R-6** — 未。
+- **R-5** — `mcp-config` の `the_notices_name_the_seat_and_the_reset_and_hold_nothing`。「制限中」を戻して印を消し、打たず、待たず、ログに書くことは `src-tauri` の `codex_limit::requirements_tests::a_recovery_with_the_resume_switched_off_frees_the_seat_and_types_nothing`。
+- **R-6** — `src-tauri` の `claude_limit::requirements_tests::the_resume_switch_is_read_when_the_prompt_is_due_and_stops_the_prompt_alone`（`Claude Code`）、`codex_limit::requirements_tests::a_recovery_with_the_resume_switched_off_frees_the_seat_and_types_nothing`（`Codex CLI`）。
 
 ## 実現
 

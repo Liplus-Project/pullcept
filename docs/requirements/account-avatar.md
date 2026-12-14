@@ -30,7 +30,12 @@
 ## 確認方法
 
 - **R-2**・**R-8** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」（「外す」の失敗と再試行、削除で画像を消すこと）。
-- **R-1**・**R-3**〜**R-7** — 未。
+- **R-1** — `tests/account-requirements.browser.test.mjs`「account-avatar R-1, R-3 and R-5: 画像 stands under 基本 with 外す only beside an image; a picture is handed over as its centre square, 128×128 and PNG, and the account keeps only that there is one」。
+- **R-3** — `tests/account-requirements.browser.test.mjs`「account-avatar R-1, R-3 and R-5: 画像 stands under 基本 with 外す only beside an image; a picture is handed over as its centre square, 128×128 and PNG, and the account keeps only that there is one」。PNG であることの確かめは `src-tauri` の `config::requirements_tests::an_account_image_is_one_png_named_by_its_id_and_the_config_says_only_that_it_is_there`。
+- **R-4** — `src-tauri` の `config::requirements_tests::an_account_image_is_one_png_named_by_its_id_and_the_config_says_only_that_it_is_there`。
+- **R-5** — `src-tauri` の `config::requirements_tests::an_account_image_is_one_png_named_by_its_id_and_the_config_says_only_that_it_is_there`、`config::requirements_tests::an_old_config_reads_its_missing_fields_at_their_defaults_and_its_person_as_admin`（欄の無い設定）。
+- **R-6** — `tests/account-requirements.browser.test.mjs`「account-avatar R-6 and R-7: each image is read once and drawn by account id wherever the circle already stands; a file that will not read leaves the initial and the account as it was」。
+- **R-7** — `tests/account-requirements.browser.test.mjs`「account-avatar R-6 and R-7: each image is read once and drawn by account id wherever the circle already stands; a file that will not read leaves the initial and the account as it was」、`src-tauri` の `config::requirements_tests::an_account_image_is_one_png_named_by_its_id_and_the_config_says_only_that_it_is_there`。
 
 ## 実現
 

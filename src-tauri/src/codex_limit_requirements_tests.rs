@@ -435,3 +435,57 @@ fs.writeFileSync('input-ready', '');
     );
     app.state::<PtyState>().kill_exact(&limiter.pty_id).unwrap();
 }
+
+/// resume-notice R-3, R-5 and R-6 on a Codex seat: with the switch off at the
+/// recovery the seat is freed and the room told as ever, and nothing is typed
+/// or waited for. Any running terminal stands for the seat's.
+#[test]
+fn a_recovery_with_the_resume_switched_off_frees_the_seat_and_types_nothing() {
+    use crate::{claude_requirements_tests::Claude, session::LaunchPolicy};
+
+    let seat = Claude::with(json!({"kind": "cli"}), "");
+    seat.switch(true);
+    let run = seat.start(LaunchPolicy::Fresh);
+    seat.join();
+    let app = seat.app();
+    let mut limiter = Limiter {
+        app: app.clone(),
+        topic_id: seat.topic.clone(),
+        account_id: seat.account.id.clone(),
+        pty_id: run.pty().into(),
+        name: seat.account.name.clone(),
+        asker: asker(&seat.scratch, "denied"),
+    };
+    limiter.open();
+    limiter.round(false, Some(TurnEnd::UsageLimit), None);
+    assert!(limiter.is_limited());
+    assert!(seat.posts()[0].content.contains("解除予定"));
+    seat.say("a post while stopped");
+    wait_within(FIXTURE_WAIT, "a post while stopped", || {
+        run.typed().contains("a post while stopped").then_some(())
+    });
+    let mailboxes = crate::room_log::mailboxes_path(app, &seat.topic).unwrap();
+    assert!(mailboxes.is_file());
+
+    seat.switch(false);
+    limiter.asker.env[0].1 = "allowed".into();
+    fs::write(limiter.asker.home.join("auth.json"), "a changed login marker").unwrap();
+    limiter.round(false, None, None);
+    assert!(!limiter.is_limited());
+    assert!(!mailboxes.exists());
+    let told = seat.posts().pop().unwrap().content;
+    assert!(
+        told.contains("Fixture seat の利用上限の解除を確かめました。このアカウントは再開の指示を打たない設定のため、端末へは打ちません。"),
+        "{told}"
+    );
+    let log = seat.log(limit::LOG_FILE);
+    let skipped = log.lines().last().unwrap();
+    assert!(skipped.contains("skipped") && skipped.contains("resume_notice=off"), "{log}");
+    assert!(!limiter.with(|entry| entry.limit.unanswered(now() + limit::ANSWER_WAIT + 1)));
+    // Typed after whatever the recovery would have typed.
+    seat.say("a post after the recovery");
+    let typed = wait_within(FIXTURE_WAIT, "a post after the recovery", || {
+        Some(run.typed()).filter(|typed| typed.contains("a post after the recovery"))
+    });
+    assert!(!typed.contains(limit::CONTINUE));
+}

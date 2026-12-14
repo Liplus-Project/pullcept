@@ -50,16 +50,16 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 
 - **R-1** — `mcp-config` の `the_status_line_rides_in_settings_and_names_the_script_and_the_seat`、`the_status_line_runs_on_the_node_the_app_ships_written_as_a_line_word`。
 - **R-2** — `mcp-config` の `a_kind_naming_no_cli_is_handed_nothing_of_the_apps`、`a_line_left_alone_for_its_own_settings_carries_no_status_line_either`。
-- **R-3** — `mcp-config` の `a_script_path_that_cannot_be_written_onto_the_line_carries_no_status_line`、`a_status_line_command_carries_nothing_a_shell_on_the_way_acts_on`、`the_whole_settings_argument_carries_nothing_cmd_exe_acts_on`、`a_line_word_takes_a_tilde_inside_a_path_and_nothing_else_more`。8.3 形式への変換（`session::line_path`）は未。
+- **R-3** — `mcp-config` の `a_script_path_that_cannot_be_written_onto_the_line_carries_no_status_line`、`a_status_line_command_carries_nothing_a_shell_on_the_way_acts_on`、`the_whole_settings_argument_carries_nothing_cmd_exe_acts_on`、`a_line_word_takes_a_tilde_inside_a_path_and_nothing_else_more`。8.3 形式への変換は `src-tauri` の `session::seat_requirements_tests::a_path_with_a_space_goes_on_the_line_as_its_short_name`。
 - **R-4** — `mcp-config` の `the_status_hook_address_carries_nothing_a_windows_shell_acts_on`、`the_status_line_names_the_seat_it_was_launched_for`、`a_target_that_is_not_the_status_hook_names_no_seat`。
-- **R-5** — 未。
+- **R-5** — `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`（トークンが環境にだけ在ること）、`claude_requirements_tests::a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one`（`401`）。
 - **R-6** — `mcp-config` の `missing_transcript_preserves_reporters_and_can_be_adopted_later`（印と会話の id の照合）。
 - **R-7**・**R-8** — `sidecar/test/status-line.test.mjs`「the session's own JSON reaches the seat's address, and one line reaches the bar」「a value the CLI did not send is left out rather than drawn blank」「the bar is drawn even when nothing is listening」「input that is not JSON still goes over, and still draws a line」。
-- **R-9** — `mcp-config` の `a_reset_time_is_read_as_unix_seconds`。他の欄の読み取りは未。
-- **R-10** — 未。
+- **R-9** — `mcp-config` の `a_reset_time_is_read_as_unix_seconds`。ほかの欄は `src-tauri` の `claude_requirements_tests::a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one`。
+- **R-10** — `src-tauri` の `claude_requirements_tests::a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one`。
 - **R-11** — `mcp-config` の `login_file_sits_beside_the_config_directory`、`login_reads_id_and_email_then_display_name`。
-- **R-12** — 送り直しは未。受け取る画面の側は `sidecar/test/claude-limit-ui.test.mjs`「reloaded views accept the current PTY snapshot and reject delayed old-launch stats」。
-- **R-13** — 未。
+- **R-12** — 送り直しは `src-tauri` の `claude_requirements_tests::a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one`。受け取る画面の側は `sidecar/test/claude-limit-ui.test.mjs`「reloaded views accept the current PTY snapshot and reject delayed old-launch stats」。
+- **R-13** — 合成しないこと（利用者のステータスラインを行へ写さず、ファイルも変えないこと）は `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`。`--settings` の層が勝つことは未（CLI の挙動で、CI に CLI は無い）。
 
 ## 実現
 

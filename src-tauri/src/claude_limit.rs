@@ -646,3 +646,7 @@ fn unix_now() -> i64 {
         .map(|d| d.as_secs() as i64)
         .unwrap_or_default()
 }
+
+#[cfg(all(test, windows))]
+#[path = "claude_limit_requirements_tests.rs"]
+mod requirements_tests;

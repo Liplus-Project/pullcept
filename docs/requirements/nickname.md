@@ -32,10 +32,10 @@
 - **R-1** — `sidecar/test/frontend-lifecycle.test.mjs`「account form saves, reloads and clears optional nickname」。
 - **R-2** — `mcp-config` の `optional_nickname_has_no_original_name_alias`。
 - **R-3** — `terminal-input` の `full_name_is_metadata_and_nickname_is_address`。`sidecar/test/nickname-ui.test.mjs`「conversation headers show the posting nickname in history and new messages」。
-- **R-4** — `room-floor` の `live_edit_clear_and_reconnect_keep_account_and_floor_position`。`sidecar/test/nickname-ui.test.mjs`「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」。サイドカーへの `identity` の送り直しは未。
+- **R-4** — `room-floor` の `live_edit_clear_and_reconnect_keep_account_and_floor_position`。`sidecar/test/nickname-ui.test.mjs`「awaiting replies follows addressing nickname and drops renamed/disconnected call-names」。サイドカーへの `identity` の送り直しは `src-tauri` の `claude_requirements_tests::a_saved_nickname_reaches_the_live_seat_and_changes_nothing_it_said_before`。
 - **R-5** — `room-floor` の `live_edit_clear_and_reconnect_keep_account_and_floor_position`（繋ぎ直した接続の呼称）。
-- **R-6** — 未。
-- **R-7** — 未。
+- **R-6** — `src-tauri` の `app_mcp::requirements_tests::each_notice_is_said_under_the_accounts_nickname_of_that_moment`。
+- **R-7** — `src-tauri` の `claude_requirements_tests::a_saved_nickname_reaches_the_live_seat_and_changes_nothing_it_said_before`。
 
 ## 実現
 

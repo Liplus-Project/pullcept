@@ -447,10 +447,15 @@ pub fn save_account_avatar(
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("画像の中身が届きませんでした。".to_string());
     };
+    store_avatar(&app, &account_id, bytes)
+}
+
+/// Put one account's image in its place, once it is seen to be a PNG.
+fn store_avatar(app: &AppHandle, account_id: &str, bytes: &[u8]) -> Result<(), String> {
     if !bytes.starts_with(PNG_SIGNATURE) {
         return Err("画像は PNG で渡してください。".to_string());
     }
-    let path = avatar_path(&app, &account_id)?;
+    let path = avatar_path(app, account_id)?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("画像の置き場所を作れませんでした: {e}"))?;
@@ -539,5 +544,89 @@ mod process_env_tests {
             (mcp_config::NO_CWD_EXE_ENV.to_string(), "0".to_string()),
         ];
         assert_eq!(super::without_process_env(env), vec![("GH_TOKEN".to_string(), "x".to_string())]);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod requirements_tests {
+    use super::*;
+    use crate::codex_requirement_tests::TestApp;
+    use serde_json::json;
+
+    fn saved(app: &AppHandle) -> PathBuf {
+        let path = config_path(app).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        path
+    }
+
+    /// config-migration R-6, R-7 and R-9, and account-avatar R-5's default: an
+    /// old file reads with every field it lacks at its stated default, its
+    /// person comes back as `admin`, and no person is added to one without.
+    #[test]
+    fn an_old_config_reads_its_missing_fields_at_their_defaults_and_its_person_as_admin() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let path = saved(app);
+        let old = json!({"accounts": [
+            {"id": "me", "name": "Person", "command": "", "args": [], "cwd": null, "kind": "user"},
+            {"id": "seat", "name": "Seat", "command": "claude", "args": [], "cwd": "C:/work", "kind": "claude_code"},
+        ]});
+        std::fs::write(&path, old.to_string()).unwrap();
+        let config = read_config(app).unwrap();
+        assert!(config.panels.history && config.panels.participants);
+        assert_eq!(config.accounts[0].kind, AccountKind::Admin);
+        let seat = &config.accounts[1];
+        assert_eq!((&seat.character, &seat.resume_command, seat.avatar), (&None, &None, false));
+
+        save_config(app.clone(), app.state(), config).unwrap();
+        let written: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["accounts"][0]["kind"], "admin");
+        assert_eq!(written["accounts"][0]["id"], "me");
+
+        let alone = json!({"accounts": [old["accounts"][1]], "panels": {"history": false, "participants": true}});
+        std::fs::write(&path, alone.to_string()).unwrap();
+        let config = read_config(app).unwrap();
+        assert!(!config.panels.history);
+        assert!(config.accounts.iter().all(|one| one.kind != AccountKind::Admin));
+    }
+
+    /// account-avatar R-3 (the app's check), R-4, R-5 and R-7: one PNG under
+    /// the account's id, no two ids on one file, the config holding whether
+    /// there is one and not where, and a missing file leaving that as it was.
+    #[test]
+    fn an_account_image_is_one_png_named_by_its_id_and_the_config_says_only_that_it_is_there() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let png = [PNG_SIGNATURE, b"fixture"].concat();
+        let dir = saved(app).with_file_name("avatars");
+        assert_eq!(store_avatar(app, "lin", b"GIF89a").unwrap_err(), "画像は PNG で渡してください。");
+        assert!(!dir.exists());
+
+        let ids = ["mcp-a/b", "mcp-a%2Fb", "mcp-a_b", "mcp-a b", "\u{30ea}\u{30f3}", ".."];
+        for id in ids {
+            store_avatar(app, id, &png).unwrap();
+        }
+        assert_eq!(std::fs::read(dir.join("mcp-a%2Fb.png")).unwrap(), png);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), ids.len());
+        assert_eq!(std::fs::read_dir(dir.parent().unwrap()).unwrap().count(), 1);
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            assert!(name.ends_with(".png"), "{name}");
+            assert!(name[..name.len() - 4].chars().all(|c| c.is_ascii_alphanumeric() || "-_%".contains(c)), "{name}");
+        }
+
+        let account = json!({"id": "mcp-a/b", "name": "A", "command": "claude", "args": [], "cwd": null,
+            "kind": "claude_code", "avatar": true});
+        std::fs::write(saved(app), json!({"accounts": [account]}).to_string()).unwrap();
+        delete_account_avatar(app.clone(), "mcp-a/b".into()).unwrap();
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), ids.len() - 1);
+        assert!(account_avatar(app.clone(), "mcp-a/b".into()).is_err());
+        let config = read_config(app).unwrap();
+        assert!(config.accounts[0].avatar);
+        save_config(app.clone(), app.state(), config).unwrap();
+        let written: Value = serde_json::from_slice(&std::fs::read(saved(app)).unwrap()).unwrap();
+        let fields = written["accounts"][0].as_object().unwrap();
+        let about: Vec<_> = fields.iter().filter(|(key, value)| key.contains("avatar") || value.to_string().contains("png")).collect();
+        assert_eq!(about, [(&"avatar".to_string(), &Value::Bool(true))]);
     }
 }

@@ -33,13 +33,13 @@
 ## 確認方法
 
 - **R-1** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（`my_usage` の説明と答えの形、`request_id` での対応）。
-- **R-2** — 未。
+- **R-2** — `src-tauri` の `claude_requirements_tests::a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one`（`Claude Code`）、`codex_limit::requirements_tests::changing_the_auth_timestamp_refreshes_panel_and_my_usage_without_stopping_a_running_seat`（`Codex CLI`）。
 - **R-3** — `mcp-config` の `a_seat_reads_its_own_figures_and_no_other_seats`、`a_refusal_names_why`。
 - **R-4** — `mcp-config` の `an_absent_window_is_left_out_not_zero`、`nothing_received_yet_carries_no_received_at`。
-- **R-5** — `mcp-config` の `a_newer_report_replaces_the_seats_figures_whole`。送り直しで時刻を進めないことは未。
+- **R-5** — `mcp-config` の `a_newer_report_replaces_the_seats_figures_whole`。送り直しで時刻を進めないことは `src-tauri` の `claude_requirements_tests::a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one`。
 - **R-6** — `mcp-config` の `a_deleted_topic_takes_its_figures_with_it`、`context_is_seat_scoped_replaced_and_cleared_on_new_launch`。
-- **R-7** — 未。
-- **R-8** — 未。
+- **R-7** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。
+- **R-8** — `my_usage` が床にもログにも触れないことは `src-tauri` の `claude_requirements_tests::a_saved_nickname_reaches_the_live_seat_and_changes_nothing_it_said_before`、投稿を送らないことは `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。Codex の席の承認は `mcp-config` の `codex.rs` のテスト（`my_usage` の `approval_mode`）。
 
 ## 実現
 

@@ -38,9 +38,10 @@ Claude Code の席が許可の画面で止まったとき、画面の人が部�
 
 - **R-1** — `mcp-config` の `permission_prompt` の `the_hold_ends_before_the_hook_times_out`。
 - **R-2** — `mcp-config` の `permission_prompt` の `a_bash_request_shows_its_command_and_offers_always`、`an_mcp_tool_is_split_into_server_and_tool`、`the_server_name_settles_a_server_with_underscores`、`a_subagent_request_names_the_agent`、`long_values_and_many_fields_are_cut`、`control_characters_are_dropped_but_lines_kept`、`the_card_carries_what_the_screen_draws`。
-- **R-3** — 未。
+- **R-3** — `src-tauri` の `claude_requirements_tests::a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_else`。画面は `tests/seat-requirements.browser.test.mjs`「permission-prompts R-3 and R-6: a card is drawn as no post, loses its buttons and says how it ended, and a topic opened again shows after its log only those still held」。
 - **R-4** — `mcp-config` の `permission_prompt` の `only_allow_rule_suggestions_are_offered_as_always`、`the_answers_follow_the_decision_control_shape`、`the_buttons_words_round_trip`。
-- **R-5**・**R-6** — 未。
+- **R-5** — `src-tauri` の `claude_requirements_tests::a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_else`。
+- **R-6** — `src-tauri` の `claude_requirements_tests::a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_else`。画面は `tests/seat-requirements.browser.test.mjs`「permission-prompts R-3 and R-6: a card is drawn as no post, loses its buttons and says how it ended, and a topic opened again shows after its log only those still held」。待つ時間（180 秒）が過ぎてアプリが待ちをやめることは未（CI で待つには長い）。
 - **R-7** — `mcp-config` の `permission_prompt` の `an_unreadable_or_foreign_body_gets_no_card`。
 - **R-8** — `mcp-config` の `permission_prompt` の `a_pressed_card_is_logged_with_its_decision_and_how_it_was_pressed`、`a_card_let_go_elsewhere_says_which_sign_and_names_no_press`。
 - **R-9** — `mcp-config` の `hook_activity` の `waiting_follows_each_agents_own_prompt`、`any_waiting_covers_the_main_agent_and_every_subagent`。`prompt_hold` の `a_free_seat_is_typed_into_at_once`、`a_waiting_seat_keeps_posts_and_gets_each_once_in_order_after_the_wait`。

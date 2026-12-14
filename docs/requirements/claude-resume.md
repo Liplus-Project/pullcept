@@ -46,12 +46,12 @@
 
 ## 確認方法
 
-- **R-1** — `mcp-config` の `the_prompt_asks_to_resume_without_claiming_recovery`。打ち込みと預かりは未。
-- **R-2** — 未。
+- **R-1** — `mcp-config` の `the_prompt_asks_to_resume_without_claiming_recovery`。打ち込みは `src-tauri` の `claude_limit::requirements_tests::a_stopped_seat_is_still_typed_posts_and_then_one_labelled_resume`、預かりは `claude_limit::requirements_tests::a_resume_waits_for_the_prompt_and_the_persons_draft_and_ends_with_its_launch`。
+- **R-2** — `src-tauri` の `claude_limit::requirements_tests::a_resume_is_typed_by_whichever_launch_holds_the_seat_and_by_none_when_none_does`。
 - **R-3** — `mcp-config` の `known_reset_arms_one_prompt_a_little_after_it`、`unknown_reset_never_types_into_the_seat`、`parent_resume_notices_name_the_attempt_and_the_other_cause`。
 - **R-4** — `mcp-config` の `rejection_after_the_prompt_is_still_limited_and_retypes_later`、`backoff_is_capped_at_its_last_step`、`recovery_clears_the_schedule_and_the_outstanding_prompt`、`only_the_seats_answer_recovers_it_never_the_prompt`。
 - **R-5** — `mcp-config` の `no_answer_is_another_cause_and_nothing_is_retyped_until_a_rejection`、`a_seat_told_of_another_cause_hears_once_that_it_is_back`。
-- **R-6** — 未。
+- **R-6** — `src-tauri` の `claude_limit::requirements_tests::a_resume_is_typed_by_whichever_launch_holds_the_seat_and_by_none_when_none_does`。
 - **R-7** — `mcp-config` の `a_launch_after_the_reset_types_the_pending_resume_once_right_away`、`a_launch_before_the_reset_types_once_at_the_reset`、`a_launch_with_an_unknown_reset_never_types`、`restart_reads_the_parents_last_rejection_and_its_reset`。
 - **R-8** — `mcp-config` の `a_child_stop_takes_its_own_reset_else_the_earliest_window_ahead`、`a_later_child_stop_waits_for_the_later_reset`。
 - **R-9** — `mcp-config` の `a_waiting_parent_is_typed_once_after_the_childs_reset_and_only_when_idle`、`idle_is_a_heard_turn_end_with_nothing_running`。
