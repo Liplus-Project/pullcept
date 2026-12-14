@@ -4,14 +4,6 @@
 mod html_preview;
 use tauri::Manager;
 
-#[tauri::command]
-// A window, not a WebviewWindow: with the side pane's child view (#466) the
-// main window holds two webviews.
-fn preview_test_close_main(window: tauri::Window) {
-    assert_eq!(window.label(), "main");
-    window.destroy().expect("destroy test main");
-}
-
 fn main() {
     let mut context = tauri::generate_context!();
     context.config_mut().identifier =
@@ -27,10 +19,7 @@ fn main() {
     main.visible = false;
     tauri::Builder::default()
         .manage(html_preview::HtmlPreview::default())
-        .invoke_handler(tauri::generate_handler![
-            html_preview::html_preview,
-            preview_test_close_main
-        ])
+        .invoke_handler(tauri::generate_handler![html_preview::html_preview])
         .on_page_load(|webview, _| {
             let _ = webview.window().hide();
         })
