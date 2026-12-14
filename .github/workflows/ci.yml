@@ -50,6 +50,11 @@ jobs:
           key: rust-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: rust-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-
 
+      # Before any other cargo step: without --locked those rewrite a lock that
+      # fell behind its Cargo.toml, and the drift goes unseen (#751).
+      - name: Check every committed Cargo.lock matches its Cargo.toml
+        run: node scripts/check-cargo-locks.mjs
+
       - uses: actions/cache@v6
         with:
           path: node_modules
