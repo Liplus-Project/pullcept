@@ -163,7 +163,7 @@
 }
 
 #viewer::backdrop {
-  background: rgb(0 0 0 / 0.7);
+  background: var(--viewer-backdrop);
 }
 
 #viewer-image {
@@ -184,15 +184,15 @@
   width: 2rem;
   height: 2rem;
   padding: 0;
-  color: #ffffff;
-  background: rgb(0 0 0 / 0.45);
+  color: var(--viewer-close-ink);
+  background: var(--viewer-close-ground);
   border: none;
   border-radius: 999px;
   cursor: pointer;
 }
 
 #viewer-close:hover {
-  background: rgb(255 255 255 / 0.18);
+  background: var(--viewer-close-hover);
 }
 
 #viewer-close svg.icon {
@@ -224,7 +224,7 @@
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  box-shadow: var(--menu-shadow);
   font-size: 0.85rem;
 }
 
@@ -490,9 +490,7 @@
 }
 
 #composer #send:hover {
-  /* Toward black, not `--fg`: the ground is one colour in both themes, so the
-     pointer darkens it in both (#258). */
-  background: color-mix(in oklch, var(--send-ground) 85%, #000000);
+  background: var(--send-hover);
 }
 
 #status {

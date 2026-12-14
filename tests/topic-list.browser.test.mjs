@@ -123,7 +123,6 @@ test("topic-list R-2 to R-5 and R-13: newest first, named and dated, the open to
 
   const look = await page.evaluate(() => {
     const list = document.querySelector("#history");
-    const roster = document.querySelector("#participants");
     const name = document.querySelector("#topic-list .name");
     const fresh = document.querySelector("#topic-new");
     const add = document.querySelector("#participants button[title*='追加'], #participants .add, #participants header button");
@@ -144,7 +143,6 @@ test("topic-list R-2 to R-5 and R-13: newest first, named and dated, the open to
       addShape: add ? [css(add).width, css(add).height, css(add).borderRadius] : null,
       width: list.getBoundingClientRect().width,
       rem: parseFloat(css(document.documentElement).fontSize),
-      ground: [css(list).backgroundColor, css(roster).backgroundColor],
       border: [css(list).borderRightStyle, css(list).borderLeftStyle],
     };
   });
@@ -160,8 +158,24 @@ test("topic-list R-2 to R-5 and R-13: newest first, named and dated, the open to
   if (look.addShape) assert.deepEqual(look.newShape, look.addShape);
   // R-13
   assert.ok(Math.abs(look.width - 16.5 * look.rem) < 1, `width ${look.width}`);
-  // The ground is not compared: in light the two differ (#712).
   assert.deepEqual(look.border, ["solid", "none"]);
+  const grounds = async (colorScheme) => {
+    await page.emulateMedia({ colorScheme });
+    return page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.background = "var(--surface)";
+      document.body.appendChild(probe);
+      const [list, accounts, surface] = [document.querySelector("#history"), document.querySelector("#participants"), probe].map((el) => getComputedStyle(el).backgroundColor);
+      probe.remove();
+      return { list, accounts, surface };
+    });
+  };
+  const light = await grounds("light");
+  assert.equal(light.list, light.surface);
+  assert.notEqual(light.list, light.accounts, "light: the account list has a ground of its own");
+  const dark = await grounds("dark");
+  assert.equal(dark.list, dark.surface);
+  assert.equal(dark.list, dark.accounts, "dark: one ground");
 });
 
 test("topic-list R-6: a row is renamed in place by double-click or the menu; Enter commits, Escape and blur cancel, and an untitled row opens empty", { timeout: 60000 }, async (t) => {

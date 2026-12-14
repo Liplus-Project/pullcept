@@ -434,7 +434,7 @@
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  box-shadow: var(--menu-shadow);
   font-size: 0.85rem;
 }
 

@@ -18,7 +18,7 @@
 }
 
 #account-dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
+  background: var(--backdrop);
 }
 
 #account-dialog[open] {
@@ -238,7 +238,7 @@
   width: 0.975rem;
   height: 0.975rem;
   border-radius: 50%;
-  background: #fff;
+  background: var(--switch-knob);
 }
 
 #account-dialog .launch-check input[type="checkbox"]:checked {

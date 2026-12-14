@@ -1,7 +1,8 @@
 /* ── topics ──────────────────────────────────────────────────────────────── */
 
-/* The other column, and the pair to #participants below: same width, same
-   ground, and the border on the side that faces the conversation. Two panels
+/* The other column, and the pair to #participants below: same width, and
+   the border on the side that faces the conversation. The ground is `--surface`;
+   #participants has its own in light (#529), the same colour in dark. Two panels
    flanking the room read as two panels; one of them a hand's width narrower
    would read as a mistake, and the width was measured for that panel's content
    rather than picked, so it is the one to match (#48).

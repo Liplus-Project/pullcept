@@ -18,7 +18,7 @@
 - **R-10 読み戻した行の描き方** — 読み戻した行は部屋の行と同じ形で描く。色は名前から導き、`own` はどの行にも立てない（画面の人の行だけはアカウントの色、[画面の人の行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/own-posts.md) R-6）。過去であることの印は付けない。最後に描いた行を、床に対する透かし（`last_seen`）にする。描いた `message_id` を残し、拒否が保持窓の全件を返しても同じ行を二重に描かない。
 - **R-11 再読み込みの後** — 画面を再読み込みした後も、開いているトピックの発言を描く。
 - **R-12 空とエラーを分ける** — トピックが無いときは「トピックなし」と出す。読み出しが失敗したときだけ理由を添えて出す。
-- **R-13 アカウントの一覧と対にする** — 幅（既定 `16.5rem`）と地色をアカウントの一覧と揃え、枠は会話面に向く側（右）に置く。選択中の行は `--selected` で塗る。
+- **R-13 アカウントの一覧と対にする** — 幅（既定 `16.5rem`）をアカウントの一覧と揃え、枠は会話面に向く側（右）に置く。地色は `--surface` で、専用の地色を持つアカウントの一覧（[画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md) R-1）とは、ライトでは異なり、ダークでは同じ色になる。選択中の行は `--selected` で塗る。
 
 ## 適用範囲
 
@@ -38,7 +38,7 @@
 ## 確認方法
 
 - **R-1**・**R-10** — `tests/topic-list.browser.test.mjs`「topic-list R-1 and R-10: …」（行を選ぶと部屋がそのトピックへ移って発言を描くこと、読み戻した行は名前の色で `own` が立たないこと、最後の行が `last_seen` になり拒否が返した描画済みの行を二重に描かないこと）。過去の印を付けないことは未（読み戻した行の見出しは `.past` で薄く描かれ、これを印と読むかは判断が要る）。
-- **R-2**〜**R-5**・**R-13** — `tests/topic-list.browser.test.mjs`「topic-list R-2 to R-5 and R-13: …」（新しい順、名前と短い日付・時刻のツールチップ、一行の省略、今のトピックを行にせず「新規」を `--selected` で塗ること、「新規」のツールチップと形、幅と右の枠）。R-13 の地色の一致は未（ライトで揃っていない。#712）。
+- **R-2**〜**R-5**・**R-13** — `tests/topic-list.browser.test.mjs`「topic-list R-2 to R-5 and R-13: …」（新しい順、名前と短い日付・時刻のツールチップ、一行の省略、今のトピックを行にせず「新規」を `--selected` で塗ること、「新規」のツールチップと形、幅と右の枠、ライトとダークの地色）。
 - **R-6** — `tests/topic-list.browser.test.mjs`「topic-list R-6: …」。
 - **R-7**〜**R-9** — `tests/topic-list.browser.test.mjs`「topic-list R-7 to R-9: …」（`✕` の出し方と色、ダイアログの文言・焦点・Escape、走っている印と起動途中の席、「新規」の角の印）。
 - **R-11**・**R-12** — `tests/topic-list.browser.test.mjs`「topic-list R-11 and R-12: …」（再読み込みの後に開いているトピックを描くこと、「トピックなし」）。読み出しが失敗したときの理由の行は「topic-list R-12: a failed read of the index is said with its reason」。
