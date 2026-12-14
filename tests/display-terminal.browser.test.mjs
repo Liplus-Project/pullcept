@@ -242,6 +242,7 @@ test("terminal-pane R-2: folded by default; 端末 opens and ✕ folds without e
   await start(page, "lay");
   assert.equal(await paneOpen(page), false, "▶ does not open it");
   await output(page, "lay", "kept\r\n");
+  await waitWritten(page, "lay");
   await toggle.click();
   assert.equal(await paneOpen(page), true);
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
@@ -422,6 +423,7 @@ test("terminal-pane R-12: an ended terminal's tab carries ✕ and keeps its outp
   const tab = page.locator("#terminal-tabs .tab", { hasText: "Claude Lay" });
   assert.equal(await tab.locator(".close").count(), 0, "running: no ✕");
   await output(page, "lay", "last words\r\n");
+  await waitWritten(page, "lay");
   await exit(page, "lay", 0, false);
   await page.waitForFunction(() => document.querySelector("#terminal-tabs .tab.ended .close"));
   assert.equal(await tab.locator(".close").getAttribute("aria-label"), "Claude Lay の端末を閉じる");
@@ -432,12 +434,18 @@ test("terminal-pane R-12: an ended terminal's tab carries ✕ and keeps its outp
   // Relaunched: one terminal, the new one.
   await start(page, "lay");
   await output(page, "lay", "first run\r\n");
+  await waitWritten(page, "lay");
   await exit(page, "lay", 0, true);
   await page.evaluate(() => { window.handlers.start_session = ({ account }) => ({ pty_id: `pty-${account.id}-2`, started_at: new Date().toISOString(), resumed_from: null, dropped_resume: null, mcp_config: "mcp.json" }); });
   await start(page, "lay");
   assert.equal(await page.locator("#terminal .term").count(), 1);
   assert.equal(await page.locator("#terminal-tabs .tab").count(), 1);
-  assert.doesNotMatch(await screen(page, "lay"), /first run/);
+  // Read once the new run has printed: a screen still blank would pass whatever it held.
+  await output(page, "lay-2", "second run\r\n");
+  await waitWritten(page, "lay");
+  const relaunched = await screen(page, "lay");
+  assert.match(relaunched, /second run/);
+  assert.doesNotMatch(relaunched, /first run/);
   // A launch that fails leaves no terminal behind.
   await page.evaluate(() => { window.handlers.start_session = () => { throw "no such command"; }; });
   await start(page, "lin");
