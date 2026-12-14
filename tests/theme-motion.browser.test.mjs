@@ -125,7 +125,7 @@ test("screen-theme R-7: the picked terminal tab, account row, topic row (and 新
   }
 });
 
-test("screen-theme R-7: the picked terminal tab's words turn from --muted to the participant's colour", { timeout: 60000, todo: "#718: the tab's name is a button that keeps its own colour" }, async (t) => {
+test("screen-theme R-7: the picked terminal tab's words turn from --muted to the participant's colour", { timeout: 60000 }, async (t) => {
   const page = await app.open(t);
   await start(page, "lin");
   await start(page, "lay");
@@ -163,7 +163,7 @@ test("screen-theme R-8: fields are --bg framed in --line; a dialog's worded butt
   assert.notEqual(await bg(page, "#roster .note.badge"), "rgba(0, 0, 0, 0)");
 });
 
-test("screen-theme R-8: the quit question's 取消 is framed like the other dialogs' and its 終了 filled", { timeout: 60000, todo: "#722: #quit-dialog has no rule in end-confirm.css, so its buttons are the browser's" }, async (t) => {
+test("screen-theme R-8: the quit question's 取消 is framed like the other dialogs' and its 終了 filled", { timeout: 60000 }, async (t) => {
   const page = await app.open(t);
   const reference = await dialogButtons(page, "#end-dialog", "#end-cancel", "#end-commit");
   assert.deepEqual(await dialogButtons(page, "#quit-dialog", "#quit-cancel", "#quit-commit"), reference);
@@ -256,7 +256,7 @@ test("motion R-1: with reduced motion nothing moves: no pulse, the room jumps, l
   assert.deepEqual(still, { badge: "none", room: "auto", line: "none", dots: "none", busy: "none", tab: "0s", pane: "none" });
 });
 
-test("motion R-1: every animation and transition in the style sheets is inside prefers-reduced-motion: no-preference", { todo: "#721: .html-preview-open (motion.css) and .todo-card (participants.css) carry transitions outside it" }, () => {
+test("motion R-1: every animation and transition in the style sheets is inside prefers-reduced-motion: no-preference", () => {
   const outside = [];
   for (const [file, css] of sheets()) {
     const rest = css.replace(/@media \(prefers-reduced-motion: no-preference\)\s*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "").replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, "");

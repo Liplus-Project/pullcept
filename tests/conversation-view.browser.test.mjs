@@ -185,7 +185,7 @@ test("participant-colors R-1: one colour for a participant across their circle a
   assert.equal(await row.locator(".avatar").evaluate((e) => getComputedStyle(e).backgroundColor), circle);
 });
 
-test("participant-colors R-1: the selected terminal tab's name is in the participant's colour", { timeout: 60000, todo: "#718: the tab's name is a button that keeps its own colour" }, async (t) => {
+test("participant-colors R-1: the selected terminal tab's name is in the participant's colour", { timeout: 60000 }, async (t) => {
   const page = await app.open(t);
   await run(page, "startSession(accounts.find((one) => one.id === 'lay'))");
   await page.locator("#toggle-diagnostics").click();

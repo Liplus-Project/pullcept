@@ -155,7 +155,7 @@ test("account-dialog-view R-6: the sections are one form: a switch of section ke
   assert.equal(await shown(page), "basic", "its section is brought");
 });
 
-test("account-dialog-view R-6: a refusal about a field out of view leaves the focus on that field", { timeout: 60000, todo: "#720: the form is inert while saving, so the field cannot take the focus and 保存 gets it back" }, async (t) => {
+test("account-dialog-view R-6: a refusal about a field out of view leaves the focus on that field", { timeout: 60000 }, async (t) => {
   const page = await app.open(t);
   await open(page, "lin");
   await page.locator("#dialog-name").fill("");

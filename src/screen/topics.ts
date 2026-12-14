@@ -36,6 +36,9 @@ export function createTopics(deps: Dependencies) {
   const topicDeleteMessageEl = document.getElementById("topic-delete-message") as HTMLElement;
   const topicDeleteSessionsEl = document.getElementById("topic-delete-sessions") as HTMLElement;
 
+  /** Why the index could not be read, until one arrives. */
+  let readFailure: string | null = null;
+
   /**
    * The topics, newest first, with the current one marked.
    *
@@ -71,7 +74,7 @@ export function createTopics(deps: Dependencies) {
     if (listed.length === 0) {
       const empty = document.createElement("li");
       empty.className = "empty";
-      empty.textContent = "トピックなし";
+      empty.textContent = readFailure === null ? "トピックなし" : `トピックを読めませんでした: ${readFailure}`;
       deps.topicListEl.appendChild(empty);
       return;
     }
@@ -490,13 +493,14 @@ export function createTopics(deps: Dependencies) {
     }
   }
 
-  /** Say on the topic list why it has nothing to show. */
-  function topicsFailed(reason: string): void {
-    deps.topicListEl.replaceChildren();
-    const line = document.createElement("li");
-    line.className = "empty";
-    line.textContent = `トピックを読めませんでした: ${reason}`;
-    deps.topicListEl.appendChild(line);
+  /**
+   * Say on the topic list why it has nothing to show, or stop saying it (null)
+   * once the index has arrived. Kept rather than drawn once: the list is redrawn
+   * for reasons that say nothing about the index, the seats among them (#713).
+   */
+  function topicsFailed(reason: string | null): void {
+    readFailure = reason;
+    renderTopics();
   }
 
   return { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, topicsFailed };

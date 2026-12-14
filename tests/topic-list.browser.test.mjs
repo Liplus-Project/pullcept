@@ -289,7 +289,7 @@ test("topic-list R-11 and R-12: after a reload the open topic's posts are drawn,
   assert.match(await page.locator("#room").textContent(), /再読み込みの前の発言/);
 });
 
-test("topic-list R-12: a failed read of the index is said with its reason", { timeout: 60000, todo: "#713: refreshSeats redraws the failed list as empty" }, async (t) => {
+test("topic-list R-12: a failed read of the index is said with its reason", { timeout: 60000 }, async (t) => {
   const failed = await openApp(t, { accounts, topicsError: "索引が読めない", current: { topic_id: "open", created_at: iso(now) } });
   assert.deepEqual((await rows(failed)).map(({ name }) => name), ["トピックを読めませんでした: 索引が読めない"]);
 });
