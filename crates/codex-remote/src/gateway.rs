@@ -751,6 +751,9 @@ fn serve(
     cwd: std::path::PathBuf,
     disabled_hooks: &[String],
 ) -> Result<(), ()> {
+    // On Windows an accepted socket inherits the listener's nonblocking mode,
+    // which would fail the handshake unless the request had already arrived.
+    stream.set_nonblocking(false).map_err(|_| ())?;
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .map_err(|_| ())?;
@@ -911,6 +914,33 @@ fn send(socket: &mut WebSocket<TcpStream>, value: &Value) -> Result<(), ()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn handshake_completes_when_the_request_arrives_after_the_connection() {
+        // The backend never answers: only the seat side handshake is observed.
+        let backend = TcpListener::bind("127.0.0.1:0").unwrap();
+        let gateway = Gateway::start(
+            format!("ws://127.0.0.1:{}", backend.local_addr().unwrap().port()),
+            "backend".into(),
+            "seat-A".into(),
+            "A".into(),
+            std::env::temp_dir(),
+            vec![],
+        )
+        .unwrap();
+        let mut req = gateway.url.as_str().into_client_request().unwrap();
+        req.headers_mut()
+            .insert("Authorization", HeaderValue::from_static("Bearer seat-A"));
+        let stream = TcpStream::connect(gateway.url.trim_start_matches("ws://")).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        // Long enough for the gateway to accept and start reading, and well
+        // within its two second handshake limit.
+        thread::sleep(Duration::from_millis(300));
+        if let Err(error) = tungstenite::client(req, stream) {
+            panic!("late handshake was dropped: {error}");
+        }
+    }
     #[test]
     fn attach_consumes_settings_and_null_clears_in_actual_upstream_message() {
         let params = json!({"threadId":"A", "excludeTurns":true,
