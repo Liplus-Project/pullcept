@@ -23,13 +23,14 @@ jobs:
         with:
           python-version: "3.11"
 
+      # The GNU host, not only the GNU target: the resource compiler is chosen by
+      # the host the build script runs on. tauri-build links the app's resource
+      # into the test binaries too, and the GNU linker does not read what the
+      # MSVC host's rc.exe writes (#646).
       - uses: dtolnay/rust-toolchain@stable
         id: rust
         with:
-          targets: x86_64-pc-windows-gnu
-
-      - name: Set GNU as default host
-        run: rustup set default-host x86_64-pc-windows-gnu
+          toolchain: stable-x86_64-pc-windows-gnu
 
       - uses: actions/cache@v6
         with:

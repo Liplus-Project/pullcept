@@ -75,7 +75,7 @@ webhook の通知（#169）のうち、ブリッジへ書く三つの行、ブ�
 
 追記の順序については、この面に確かめるものは無い——順序は床の判定と同じロックの内側で決まっており、その順序付け自体は既に `crates/room-floor/` が持っている。
 
-CI と CD の Rust は stable に追随し、版を固定しない（#646）。rustc 1.100.0 から build script の `OUT_DIR` が一段深くなり（`build/<pkg>/<hash>/out`）、tauri-build 2.6.3 がその形を扱えなかったため、一時 1.99.1 に固定していた（#589）。tauri-build 2.8.1 は `OUT_DIR` の祖先から `build` を探して target dir を決める（`src/lib.rs` の `target_dir_from_out_dir`）ので、どちらの形でも通る。Rust のキャッシュの鍵は、toolchain の段が出す rustc の版（`steps.rust.outputs.cachekey`）を含み、別の版で作った target を戻さない。
+CI と CD の Rust は stable に追随し、版を固定しない（#646）。rustc 1.100.0 から build script の `OUT_DIR` が一段深くなり（`build/<pkg>/<hash>/out`）、tauri-build 2.6.3 がその形を扱えなかったため、一時 1.99.1 に固定していた（#589）。tauri-build 2.8.1 は `OUT_DIR` の祖先から `build` を探して target dir を決める（`src/lib.rs` の `target_dir_from_out_dir`）ので、どちらの形でも通る。Rust のキャッシュの鍵は、toolchain の段が出す rustc の版（`steps.rust.outputs.cachekey`）を含み、別の版で作った target を戻さない。`check` ジョブは host も GNU の stable（`stable-x86_64-pc-windows-gnu`）を入れる。resource のコンパイラーは build script の host で決まり（`embed-resource`）、MSVC の host の `rc.exe` が書く形を GNU のリンカーは読めないため、resource の付いたテストバイナリのリンクが `file format not recognized` で落ちるからである。手元で GNU ターゲットのテストと harness を走らせるときも、host を GNU にする。
 
 CI が実行するもの:
 

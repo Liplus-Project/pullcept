@@ -153,7 +153,7 @@ test("ci-cd R-4: CI and the release build follow stable Rust, and the Rust cache
     assert.ok(rust.length > 0, `${file} installs Rust`);
     for (const job of rust) {
       inOrder(job, [
-        ["installs stable Rust", (step) => step.uses === "dtolnay/rust-toolchain@stable" && /^ +id: rust$/m.test(step.text) && !/toolchain: /.test(step.text)],
+        ["installs stable Rust", (step) => step.uses === "dtolnay/rust-toolchain@stable" && /^ +id: rust$/m.test(step.text) && !/ toolchain: (?!stable-)/.test(step.text)],
         ["restores the Rust cache of that version", (step) => step.uses?.startsWith("actions/cache@") && /~\/\.cargo\/registry/.test(step.text)],
       ]);
       const caches = job.steps.filter((step) => step.uses?.startsWith("actions/cache@") && /~\/\.cargo\/registry/.test(step.text));
