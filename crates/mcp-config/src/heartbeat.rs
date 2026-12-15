@@ -65,8 +65,8 @@ pub fn start_seconds(value: &str) -> Option<u32> {
 
 /// This PC's local time of day, in seconds after midnight.
 pub fn local_seconds_of_day() -> u32 {
-    use chrono::Timelike;
-    chrono::Local::now().num_seconds_from_midnight()
+    let time = jiff::Zoned::now().time();
+    time.hour() as u32 * 3600 + time.minute() as u32 * 60 + time.second() as u32
 }
 
 /// A stable spread within `SPREAD` for one seat (FNV-1a of its key).

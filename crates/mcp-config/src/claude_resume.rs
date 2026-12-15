@@ -376,9 +376,7 @@ mod tests {
 
     /// The transcript lines the seat writes, read by the #342 state.
     fn line(uuid: &str, secs: i64, reset: Option<i64>) -> serde_json::Value {
-        let ts = chrono::DateTime::from_timestamp(secs, 0)
-            .unwrap()
-            .to_rfc3339();
+        let ts = jiff::Timestamp::from_second(secs).unwrap().to_string();
         match reset {
             Some(reset) => {
                 serde_json::json!({"type":"assistant","isSidechain":false,"sessionId":"p",

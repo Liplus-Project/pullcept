@@ -97,7 +97,7 @@ pub fn snapshot(message: &Value, at: i64) -> Value {
     };
     let latest = match &raw["latest_received_at"] {
         Value::Null => Value::Null,
-        Value::String(s) if s.len() <= 64 && chrono::DateTime::parse_from_rfc3339(s).is_ok() => {
+        Value::String(s) if s.len() <= 64 && s.parse::<jiff::Timestamp>().is_ok() => {
             json!(s)
         }
         _ => return json!({"state":"unobserved","observed_at":at}),

@@ -19,7 +19,7 @@ pub fn code(reply: &serde_json::Value) -> Option<&'static str> {
 pub fn line(reply: &serde_json::Value, now: std::time::SystemTime) -> Option<String> {
     let code = code(reply)?;
     let secs = now.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
-    let at = chrono::DateTime::from_timestamp(secs, 0)?.format("%Y-%m-%dT%H:%M:%SZ");
+    let at = jiff::Timestamp::from_second(secs).ok()?.strftime("%Y-%m-%dT%H:%M:%SZ");
     Some(match reply.get("elapsed_ms").and_then(serde_json::Value::as_u64) {
         Some(elapsed) => format!("{at} {code} elapsed_ms={elapsed}\n"),
         None => format!("{at} {code}\n"),

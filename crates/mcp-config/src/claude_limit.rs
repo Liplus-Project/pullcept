@@ -250,9 +250,11 @@ pub fn report_path(
 }
 
 pub fn timestamp(value: &Value) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(value.as_str()?)
+    value
+        .as_str()?
+        .parse::<jiff::Timestamp>()
         .ok()
-        .map(|t| t.timestamp_millis())
+        .map(|t| t.as_millisecond())
 }
 
 #[derive(Debug, Clone, PartialEq)]

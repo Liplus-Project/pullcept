@@ -27,7 +27,7 @@
 //! observed to arrive as one input (Master, 2026-09-27, #183), and it is that
 //! path which is reproduced here: the text in one write, then `\r` on its own.
 
-use chrono::{DateTime, Local, TimeZone};
+use jiff::{tz::TimeZone, Timestamp};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -236,7 +236,7 @@ pub fn private_app_prompt(sender: &str, delivery_id: &str, at: &str, content: &s
 /// The offset is the one the operating system holds for that instant; on
 /// Windows the `TZ` environment variable is not read.
 pub fn at(ts: &str) -> Option<String> {
-    at_in(ts, &Local)
+    at_in(ts, &TimeZone::system())
 }
 
 /// A Unix time as a notice says it to a person (#294): this PC's local month,
@@ -246,28 +246,22 @@ pub fn at(ts: &str) -> Option<String> {
 ///
 /// `None` for a time that is not one.
 pub fn clock(unix_secs: i64) -> Option<String> {
-    clock_in(unix_secs, &Local)
+    clock_in(unix_secs, &TimeZone::system())
 }
 
-fn clock_in<Tz: TimeZone>(unix_secs: i64, zone: &Tz) -> Option<String>
-where
-    Tz::Offset: std::fmt::Display,
-{
-    let instant = zone.timestamp_opt(unix_secs, 0).single()?;
-    Some(instant.format("%-m月%-d日 %H:%M").to_string())
+fn clock_in(unix_secs: i64, zone: &TimeZone) -> Option<String> {
+    let instant = Timestamp::from_second(unix_secs).ok()?.to_zoned(zone.clone());
+    Some(instant.strftime("%-m月%-d日 %H:%M").to_string())
 }
 
 /// [`at`], read in a given zone rather than this PC's — what lets a test fix
 /// the offset.
-fn at_in<Tz: TimeZone>(ts: &str, zone: &Tz) -> Option<String>
-where
-    Tz::Offset: std::fmt::Display,
-{
-    let instant = DateTime::parse_from_rfc3339(ts).ok()?;
+fn at_in(ts: &str, zone: &TimeZone) -> Option<String> {
+    let instant = ts.parse::<Timestamp>().ok()?;
     Some(
         instant
-            .with_timezone(zone)
-            .format("%Y-%m-%dT%H:%M%:z")
+            .to_zoned(zone.clone())
+            .strftime("%Y-%m-%dT%H:%M%:z")
             .to_string(),
     )
 }
@@ -437,7 +431,8 @@ impl Unsent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{FixedOffset, Utc};
+    use jiff::tz::Offset;
+    const UTC: TimeZone = TimeZone::UTC;
 
     /// Addressees, as the room holds them.
     fn to(names: &[&str]) -> Vec<String> {
@@ -614,8 +609,8 @@ mod tests {
     }
 
     /// The offset of the PC the case pretends to run on.
-    fn east(hours: i32) -> FixedOffset {
-        FixedOffset::east_opt(hours * 3_600).expect("a whole-hour offset")
+    fn east(hours: i8) -> TimeZone {
+        TimeZone::fixed(Offset::constant(hours))
     }
 
     #[test]
@@ -637,7 +632,7 @@ mod tests {
         // Never a bare time, and never `Z`: the form is the same at any
         // offset.
         assert_eq!(
-            at_in("2026-10-01T16:14:05Z", &Utc).as_deref(),
+            at_in("2026-10-01T16:14:05Z", &UTC).as_deref(),
             Some("2026-10-01T16:14+00:00")
         );
     }
@@ -660,12 +655,10 @@ mod tests {
     #[test]
     fn at_on_this_pc_is_the_same_minute_with_an_offset() {
         let written = at("2026-10-01T16:14:05.123Z").expect("a readable time");
-        let read = DateTime::parse_from_str(&written, "%Y-%m-%dT%H:%M%:z")
+        let read = jiff::fmt::strtime::parse("%Y-%m-%dT%H:%M%:z", &written)
+            .and_then(|t| t.to_timestamp())
             .expect("the minute and an offset, nothing else");
-        assert_eq!(
-            read.with_timezone(&Utc),
-            Utc.with_ymd_and_hms(2026, 10, 1, 16, 14, 0).unwrap()
-        );
+        assert_eq!(read, "2026-10-01T16:14:00Z".parse::<Timestamp>().unwrap());
     }
 
     #[test]
@@ -800,8 +793,8 @@ mod tests {
     fn a_reset_time_is_the_local_day_and_minute() {
         // 2026-10-05T13:45:08Z, the 5-hour reset observed on #290.
         assert_eq!(clock_in(1791207908, &east(9)).as_deref(), Some("10月5日 22:45"));
-        assert_eq!(clock_in(1791207908, &Utc).as_deref(), Some("10月5日 13:45"));
-        assert_eq!(clock_in(i64::MAX, &Utc), None);
+        assert_eq!(clock_in(1791207908, &UTC).as_deref(), Some("10月5日 13:45"));
+        assert_eq!(clock_in(i64::MAX, &UTC), None);
     }
 
     fn running<'a>(accounts: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
