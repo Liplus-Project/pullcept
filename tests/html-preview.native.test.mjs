@@ -120,7 +120,6 @@ test("native WebView2 trusted host creation, isolation, reuse and destruction", 
   await invoke(main, doc, false);
   assert.equal(context.pages().length, 1, "source update does not reopen a closed detached window");
   // The side pane's child view (#466): a second webview inside the main window.
-  // Not run locally yet (see docs/5-development.md); the real app check is #466's.
   const paned = context.waitForEvent("page");
   const place = (document, bounds) => main.evaluate(pane => window.__TAURI_INTERNALS__.invoke("html_preview", { document: null, open: false, pane }), { document, bounds });
   await place(doc, { x: 0, y: 0, width: 400, height: 300 });
@@ -143,8 +142,17 @@ test("native WebView2 trusted host creation, isolation, reuse and destruction", 
   const lastHost = await last;
   await lastHost.frameLocator("iframe").locator("h1").waitFor();
   const destroyed = lastHost.waitForEvent("close");
-  await main.evaluate(() => window.__TAURI_INTERNALS__.invoke("preview_test_close_main")).catch(() => {});
-  await destroyed;
-  await new Promise(resolve => child.exitCode !== null ? resolve() : child.once("exit", resolve));
+  const exited = new Promise(resolve => child.exitCode !== null ? resolve() : child.once("exit", resolve));
+  // The app's own way out (src/screen/end-confirm.ts), already allowed to main.
+  // A refusal comes back as a value, so it fails with its reason; an evaluate
+  // that rejects because the window took the reply with it is the expected end.
+  const closing = main.evaluate(async () => {
+    try { await window.__TAURI_INTERNALS__.invoke("plugin:window|destroy", { label: "main" }); return null; }
+    catch (error) { return String(error); }
+  }).catch(error => {
+    if (/has been closed/.test(error.message)) return null;
+    throw error;
+  }).then(refusal => assert.equal(refusal, null, `closing the main window was refused: ${refusal}`));
+  await Promise.all([closing, destroyed, exited]);
   assert.equal(child.exitCode, 0, stderr);
 });
