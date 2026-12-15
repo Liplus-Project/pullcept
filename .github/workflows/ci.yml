@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
 
-# Rust follows stable, here and in cd.yml. Each Rust cache key carries the
+# Rust follows stable. Each Rust cache key carries the
 # installed rustc (the toolchain step's `cachekey`), so a target dir built by
 # another version is never restored.
 jobs:
@@ -228,6 +228,11 @@ jobs:
       # Keep the checked msvc installers for the pre-release real-device check.
       # bundle/ is cleared before the build and check-bundle.mjs has required
       # exactly one of each, so a stale installer cannot ride along.
+      # The release (cd.yml) attaches a push-to-main run's artifact as it is
+      # (#734), so those runs keep it 30 days: long enough for an acceptance check
+      # that waits on a fix or on a weekend, well inside the 90-day limit; the
+      # repository is public, so the storage costs nothing. Pull request runs
+      # are never released and keep it 7 days.
       - name: Keep the installers as a workflow artifact
         uses: actions/upload-artifact@v7
         with:
@@ -235,7 +240,7 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*-setup.exe
             src-tauri/target/release/bundle/msi/*.msi
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
           if-no-files-found: error
 
   # Gate job: single Required status check for branch protection.

@@ -4,7 +4,7 @@
 >
 > - 構成: [開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)（判断を置く crate、画面のコードの分け方、テストの置き場、手で走らせる試験、依存とビルドの手当て、往復が成立しないときの切り分け）
 > - 構成: [画面の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/screen-architecture.md)（窓の枠、アプリのコマンドの権限）
-> - 要求仕様: [CI と配布のビルド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/ci-cd.md)（CI が走らせるもの、Rust の版の固定）
+> - 要求仕様: [CI と配布のビルド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/ci-cd.md)（CI が走らせるもの、Rust の版の固定、受入で確かめた CI のインストーラーでリリースを作ること）
 > - 要求仕様: [第三者のライセンス表記](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/third-party-notices.md)
 > - 要求仕様: [アプリのアイコン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-icon.md)
 > - 要求仕様: [タイトルバー](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/titlebar.md)（窓の枠と窓の題）

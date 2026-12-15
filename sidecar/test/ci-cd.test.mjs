@@ -1,4 +1,4 @@
-// The CI and release builds as the workflows write them (#677). Each test names
+// The CI build and the release as the workflows write them (#677, #734). Each test names
 // the ci-cd requirement it checks. The workflows themselves are not run here
 // (the lock check of R-7 is, on a made-up repository): the test reads .github/workflows/*.yml and checks that the steps the
 // requirement names are there, in order, on the runner and trigger it names.
@@ -151,8 +151,8 @@ test("ci-cd R-3: the CI gate waits on every other job and fails unless each succ
   assert.match(script, /\bexit 1\b/);
 });
 
-test("ci-cd R-4: CI and the release build follow stable Rust, and the Rust caches are keyed by the installed version", () => {
-  for (const [file, workflow] of [["ci.yml", CI], ["cd.yml", CD]]) {
+test("ci-cd R-4: CI follows stable Rust, and the Rust caches are keyed by the installed version", () => {
+  for (const [file, workflow] of [["ci.yml", CI]]) {
     const rust = Object.values(jobs(workflow)).filter((job) => job.steps.some((step) => step.uses?.startsWith("dtolnay/rust-toolchain@")));
     assert.ok(rust.length > 0, `${file} installs Rust`);
     for (const job of rust) {
@@ -176,35 +176,41 @@ test("ci-cd R-4: CI and the release build follow stable Rust, and the Rust cache
   ]);
 });
 
-test("ci-cd R-5: publishing a release builds, checks and only then attaches the installers to that release", () => {
-  assert.match(CD, /^on:\n {2}release:\n {4}types: \[published\]\n/m);
+test("ci-cd R-5: the release is started by hand, builds nothing and runs the verified release script", () => {
+  assert.match(CD, /^on:\n {2}workflow_dispatch:\n {4}inputs:\n/m);
+  const triggers = CD.match(/^on:\n((?: .*\n|\n)*)/m)[1].match(/^ {2}[\w-]+:/gm);
+  assert.deepEqual(triggers, ["  workflow_dispatch:"], "nothing but a dispatch starts it");
+  for (const input of ["tag", "commit", "nsis_sha256", "msi_sha256", "summary"]) {
+    assert.match(CD, new RegExp(`^ {6}${input}:\\n(?: {8}.*\\n)*? {8}required: true$`, "m"), `the ${input} input is required`);
+  }
   const all = jobs(CD);
-  assert.deepEqual(Object.keys(all), ["build"]);
-  const { build } = all;
-  assert.match(build.text, /^ {4}runs-on: windows-latest$/m);
-  assert.match(build.text, /^ {6}contents: write$/m);
-  const [, , , , upload] = inOrder(build, [
-    ["installs with npm ci", runs("npm ci")],
-    ["drops installers restored from the cache", runs("rm -rf src-tauri/target/release/bundle")],
-    ["builds the app", runs("npm run tauri:build")],
-    ["checks the installers", runs("node scripts/check-bundle.mjs")],
-    ["attaches the installers", (step) => /gh release upload/.test(step.run ?? "")],
+  assert.deepEqual(Object.keys(all), ["release"]);
+  const { release } = all;
+  assert.match(release.text, /^ {6}contents: write$/m);
+  assert.match(release.text, /^ {6}actions: read$/m);
+  // No build: the installers come from CI's artifact, never from this run.
+  assert.doesNotMatch(CD, /tauri:build|check-bundle|rust-toolchain|npm ci|gh release upload/);
+  const [, run, cleanup] = inOrder(release, [
+    ["checks out the script", (step) => step.uses?.startsWith("actions/checkout@")],
+    ["runs the verified release", runs("node scripts/release-verified.mjs")],
+    ["deletes a draft a killed run left", runs("node scripts/release-verified.mjs cleanup")],
   ]);
-  assert.equal(SCRIPTS["tauri:build"], "tauri build --config src-tauri/tauri.bundle.conf.json");
-  const bundle = JSON.parse(read("../../src-tauri/tauri.bundle.conf.json")).bundle;
-  assert.deepEqual(bundle.externalBin, ["binaries/node"], "the build puts the pinned Node.js in");
-  assert.equal(bundle.resources["../sidecar/dist/"], "sidecar/", "the build puts the bundled sidecar in");
+  // Inputs reach the script through the environment, never spliced into the command.
+  const step = release.steps[run];
+  for (const [env, input] of [["TAG", "tag"], ["COMMIT", "commit"], ["NSIS_SHA256", "nsis_sha256"], ["MSI_SHA256", "msi_sha256"], ["SUMMARY", "summary"]]) {
+    assert.match(step.text, new RegExp(`^ +${env}: \\$\\{\\{ inputs\\.${input} \\}\\}$`, "m"));
+  }
+  assert.doesNotMatch(step.run, /inputs\./);
+  assert.doesNotMatch(step.text, /continue-on-error|if:/, "a failed match stops the job");
+  assert.match(release.steps[cleanup].text, /if: \$\{\{ failure\(\) \|\| cancelled\(\) \}\}/);
+});
 
-  // The upload goes to the published release's own tag, NSIS and MSI only.
-  const step = build.steps[upload];
-  assert.match(step.text, /TAG: \$\{\{ github\.event\.release\.tag_name \}\}/);
-  assert.match(step.run, /gh release upload "\$TAG"/);
-  assert.match(step.run, /src-tauri\/target\/release\/bundle\/nsis\/\*-setup\.exe/);
-  assert.match(step.run, /src-tauri\/target\/release\/bundle\/msi\/\*\.msi/);
-
-  // A failed check stops the job before the upload.
-  assert.doesNotMatch(CD, /continue-on-error|if: always\(\)|if: failure\(\)/);
-  assert.match(read("../../scripts/check-bundle.mjs"), /const fail = \(message\) => \{\n\s*console\.error\(.*\);\n\s*process\.exit\(1\);/);
+test("ci-cd R-6: push-to-main runs keep the installers artifact longer than pull request runs", () => {
+  const { installer } = jobs(CI);
+  const keep = installer.steps[stepIndex(installer, "keeps the installers", (step) => /uses: actions\/upload-artifact@/.test(step.text))];
+  assert.match(keep.text, /name: pullcept-installers-\$\{\{ github\.sha \}\}/);
+  assert.match(keep.text, /retention-days: \$\{\{ github\.event_name == 'push' && 30 \|\| 7 \}\}/);
+  assert.match(keep.text, /if-no-files-found: error/);
 });
 
 test("ci-cd R-7: CI checks the Cargo.lock files before any other cargo step", () => {
