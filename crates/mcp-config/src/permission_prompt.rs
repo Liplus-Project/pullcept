@@ -371,11 +371,7 @@ impl Press {
 
     /// `<pointer or key>/<detail or ?>/<trusted|untrusted|?>`.
     fn text(&self) -> String {
-        let pointer = if self.pointer.is_empty() {
-            "key"
-        } else {
-            &self.pointer
-        };
+        let pointer = if self.pointer.is_empty() { "key" } else { &self.pointer };
         let detail = self.detail.map_or("?".to_string(), |d| d.to_string());
         let trusted = match self.trusted {
             Some(true) => "trusted",
@@ -420,13 +416,7 @@ pub struct Ended<'a> {
 fn token(text: &str) -> String {
     let cleaned: String = text
         .chars()
-        .map(|c| {
-            if c.is_whitespace() || c.is_control() {
-                '_'
-            } else {
-                c
-            }
-        })
+        .map(|c| if c.is_whitespace() || c.is_control() { '_' } else { c })
         .take(NAME_MAX)
         .collect();
     if cleaned.is_empty() {
@@ -512,10 +502,7 @@ mod tests {
         line.sent = Some(false);
         let text = log_line(&line);
         assert!(text.contains(" agent=agent_7 "), "{text}");
-        assert!(
-            text.contains(" outcome=elsewhere decision=- reason=terminal-key press=- "),
-            "{text}"
-        );
+        assert!(text.contains(" outcome=elsewhere decision=- reason=terminal-key press=- "), "{text}");
         assert!(text.ends_with(" sent=failed"), "{text}");
         line.outcome = "closed";
         line.reason = None;

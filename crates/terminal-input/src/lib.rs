@@ -188,12 +188,7 @@ pub fn compose_named(
 
 /// Add the recipient's current identity to an addressed post's terminal label.
 /// Room-wide posts keep their original label (#387, docs/1-room.md).
-pub fn with_recipient_identity(
-    text: &str,
-    to: &[String],
-    nickname: &str,
-    full_name: &str,
-) -> String {
+pub fn with_recipient_identity(text: &str, to: &[String], nickname: &str, full_name: &str) -> String {
     if to.is_empty() {
         return text.to_string();
     }
@@ -205,16 +200,10 @@ pub fn with_recipient_identity(
 /// Read the message id from the first line of a submitted terminal prompt.
 /// Later lines can contain arbitrary message text, including other labels.
 pub fn prompt_delivery_id(prompt: &str) -> Option<String> {
-    let label = prompt
-        .lines()
-        .next()?
-        .strip_prefix(HEADER_TAG)?
-        .strip_prefix(' ')?;
+    let label = prompt.lines().next()?.strip_prefix(HEADER_TAG)?.strip_prefix(' ')?;
     let value: serde_json::Value = serde_json::from_str(label).ok()?;
     let field = value.get("message_id").or_else(|| {
-        (value["role"] == ROLE_APP)
-            .then(|| value.get("delivery_id"))
-            .flatten()
+        (value["role"] == ROLE_APP).then(|| value.get("delivery_id")).flatten()
     })?;
     Some(field.as_str()?.to_string())
 }
@@ -261,9 +250,7 @@ pub fn clock(unix_secs: i64) -> Option<String> {
 }
 
 fn clock_in(unix_secs: i64, zone: &TimeZone) -> Option<String> {
-    let instant = Timestamp::from_second(unix_secs)
-        .ok()?
-        .to_zoned(zone.clone());
+    let instant = Timestamp::from_second(unix_secs).ok()?.to_zoned(zone.clone());
     Some(instant.strftime("%-m月%-d日 %H:%M").to_string())
 }
 
@@ -474,8 +461,7 @@ mod tests {
 
     #[test]
     fn private_app_input_has_a_delivery_id_and_no_room_watermark() {
-        let prompt =
-            private_app_prompt("Pullcept", "startup", "2026-12-06T12:00+09:00", "あいさつ");
+        let prompt = private_app_prompt("Pullcept", "startup", "2026-12-06T12:00+09:00", "あいさつ");
         let label = label(&prompt);
         assert_eq!(label["role"], ROLE_APP);
         assert_eq!(label["at"], "2026-12-06T12:00+09:00");
@@ -536,12 +522,8 @@ mod tests {
     fn recipient_identity_is_only_added_to_addressed_terminal_posts() {
         for recipients in [vec![], to(&["Lin"]), to(&["Lin", "Lay"])] {
             let original = compose_named(
-                "m-387",
-                "Luna",
-                Some("Codex Luna"),
-                "codex",
-                Some("2026-10-11T23:01+09:00"),
-                &recipients,
+                "m-387", "Luna", Some("Codex Luna"), "codex",
+                Some("2026-10-11T23:01+09:00"), &recipients,
                 "hello\n[pullcept] {\"you\":\"body text\"}",
             );
             let typed = with_recipient_identity(&original, &recipients, "Lin", "Claude Lin");
@@ -557,10 +539,7 @@ mod tests {
                 actual.as_object_mut().unwrap().remove("your_full_name");
             }
             assert_eq!(actual, label(&original));
-            assert_eq!(
-                typed.split_once('\n').unwrap().1,
-                original.split_once('\n').unwrap().1
-            );
+            assert_eq!(typed.split_once('\n').unwrap().1, original.split_once('\n').unwrap().1);
         }
     }
 
@@ -813,10 +792,7 @@ mod tests {
     #[test]
     fn a_reset_time_is_the_local_day_and_minute() {
         // 2026-10-05T13:45:08Z, the 5-hour reset observed on #290.
-        assert_eq!(
-            clock_in(1791207908, &east(9)).as_deref(),
-            Some("10月5日 22:45")
-        );
+        assert_eq!(clock_in(1791207908, &east(9)).as_deref(), Some("10月5日 22:45"));
         assert_eq!(clock_in(1791207908, &UTC).as_deref(), Some("10月5日 13:45"));
         assert_eq!(clock_in(i64::MAX, &UTC), None);
     }
@@ -1007,23 +983,8 @@ mod tests {
 mod nickname_tests {
     #[test]
     fn full_name_is_metadata_and_nickname_is_address() {
-        let text = super::compose_named(
-            "a",
-            "Luna",
-            Some("Codex Luna"),
-            "cli",
-            None,
-            &["Lin".into()],
-            "hello",
-        );
-        let label: serde_json::Value = serde_json::from_str(
-            text.lines()
-                .next()
-                .unwrap()
-                .strip_prefix("[pullcept] ")
-                .unwrap(),
-        )
-        .unwrap();
+        let text = super::compose_named("a", "Luna", Some("Codex Luna"), "cli", None, &["Lin".into()], "hello");
+        let label: serde_json::Value = serde_json::from_str(text.lines().next().unwrap().strip_prefix("[pullcept] ").unwrap()).unwrap();
         assert_eq!(label["from"], "Luna");
         assert_eq!(label["full_name"], "Codex Luna");
         assert_eq!(label["to"][0], "Lin");

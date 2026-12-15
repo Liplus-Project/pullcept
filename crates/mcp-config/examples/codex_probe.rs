@@ -18,12 +18,7 @@ fn main() {
     // caller's environment, as the app sets them for a seat (#297).
     codex::prepare_project(&dir).unwrap();
     let hook_dir = codex::native_hook_dir(&dir, &dir).unwrap();
-    codex::register_hook(
-        &hook_dir,
-        &sidecar.node,
-        &repo.join("sidecar/src/codex-session.mjs"),
-    )
-    .unwrap();
+    codex::register_hook(&hook_dir, &sidecar.node, &repo.join("sidecar/src/codex-session.mjs")).unwrap();
     let mut base = vec![
         "--no-alt-screen".into(),
         "-a".into(),

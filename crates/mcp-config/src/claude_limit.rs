@@ -178,9 +178,7 @@ fn cut_session_id(body: &[u8]) -> Option<String> {
     }
     let mut id = None;
     let read = serde_json::Deserializer::from_slice(body).deserialize_map(Top(&mut id));
-    read.is_err_and(|e| e.is_eof())
-        .then_some(id)?
-        .filter(|id| !id.is_empty())
+    read.is_err_and(|e| e.is_eof()).then_some(id)?.filter(|id| !id.is_empty())
 }
 
 /// What an authenticated `SessionStart` says about the seat's conversation
@@ -211,32 +209,18 @@ pub fn started(
     if v["hook_event_name"] != "SessionStart" || !v["agent_id"].is_null() {
         return None;
     }
-    let id = v["session_id"]
-        .as_str()
-        .filter(|id| super::codex::valid_id(id))?;
-    Some(if id == parent {
-        Started::Same
-    } else {
-        Started::Moved(id.into())
-    })
+    let id = v["session_id"].as_str().filter(|id| super::codex::valid_id(id))?;
+    Some(if id == parent { Started::Same } else { Started::Moved(id.into()) })
 }
 
 /// The conversation another report of this launch names when it is not the
 /// seat's: its `SessionStart` may still be on the way (#725).
-pub fn unmoved(
-    parent: &str,
-    expected_nonce: &str,
-    nonce: Option<&str>,
-    body: &[u8],
-) -> Option<String> {
+pub fn unmoved(parent: &str, expected_nonce: &str, nonce: Option<&str>, body: &[u8]) -> Option<String> {
     if parent.is_empty() || nonce != Some(expected_nonce) {
         return None;
     }
     let v: Value = serde_json::from_slice(body).ok()?;
-    v["session_id"]
-        .as_str()
-        .filter(|id| *id != parent && super::codex::valid_id(id))
-        .map(str::to_string)
+    v["session_id"].as_str().filter(|id| *id != parent && super::codex::valid_id(id)).map(str::to_string)
 }
 
 /// `native` is read by RoomSeats using this launch's PTY, not merely its seat.
@@ -505,30 +489,20 @@ mod tests {
     #[test]
     fn login_file_sits_beside_the_config_directory() {
         let home = Path::new("/h");
-        assert_eq!(
-            login_file(home, &home.join(".claude").join("projects")),
-            Some(home.join(".claude.json"))
-        );
+        assert_eq!(login_file(home, &home.join(".claude").join("projects")),
+            Some(home.join(".claude.json")));
         let other = Path::new("/c/lin");
-        assert_eq!(
-            login_file(home, &other.join("projects")),
-            Some(other.join(".claude.json"))
-        );
+        assert_eq!(login_file(home, &other.join("projects")), Some(other.join(".claude.json")));
     }
     #[test]
     fn login_reads_id_and_email_then_display_name() {
         let text = json!({"oauthAccount": {"accountUuid": "a1", "emailAddress": "x@example.com",
-            "displayName": "X"}})
-        .to_string();
+            "displayName": "X"}}).to_string();
         assert_eq!(login(&text), Some(("a1".into(), "x@example.com".into())));
         let text = json!({"oauthAccount": {"accountUuid": "a1", "emailAddress": "",
-            "displayName": "X"}})
-        .to_string();
+            "displayName": "X"}}).to_string();
         assert_eq!(login(&text), Some(("a1".into(), "X".into())));
-        assert_eq!(
-            login(&json!({"oauthAccount": {"emailAddress": "x@example.com"}}).to_string()),
-            None
-        );
+        assert_eq!(login(&json!({"oauthAccount": {"emailAddress": "x@example.com"}}).to_string()), None);
         assert_eq!(login("{}"), None);
         assert_eq!(login("not json"), None);
     }
@@ -693,9 +667,7 @@ mod tests {
     }
     #[test]
     fn a_cut_body_is_matched_on_the_session_id_read_whole_before_the_cut() {
-        let matches = |parent, nonce, body: &str| {
-            cut_reporter_matches(parent, "launch", nonce, body.as_bytes())
-        };
+        let matches = |parent, nonce, body: &str| cut_reporter_matches(parent, "launch", nonce, body.as_bytes());
         let own = format!(r#""session_id":"{PARENT}""#);
         let whole = format!(
             r#"{{{own},"cwd":"\u3042\\あ","n":[15,true,null],"tool_response":{{"session_id":"other","out":"あ"}}}}"#
@@ -728,11 +700,7 @@ mod tests {
         ] {
             assert!(!matches(PARENT, Some("launch"), &refused), "{refused}");
         }
-        for unnamed in [
-            r#"{"session_id":"","a":"cut"#,
-            r#"{"session_id":7,"a":"cut"#,
-            r#"{"a":"cut"#,
-        ] {
+        for unnamed in [r#"{"session_id":"","a":"cut"#, r#"{"session_id":7,"a":"cut"#, r#"{"a":"cut"#] {
             assert!(!matches("", Some("launch"), unnamed), "{unnamed}");
         }
     }
@@ -740,8 +708,7 @@ mod tests {
     fn only_this_launchs_own_session_start_names_another_conversation() {
         const COPY: &str = "7b31bcbf-129c-4b91-8a05-c53f6c414626";
         let body = |fields: Value| {
-            let mut body =
-                json!({"hook_event_name":"SessionStart","source":"fork","session_id":COPY});
+            let mut body = json!({"hook_event_name":"SessionStart","source":"fork","session_id":COPY});
             for (key, value) in fields.as_object().unwrap() {
                 body[key] = value.clone();
             }
@@ -754,10 +721,7 @@ mod tests {
                 Some(Started::Moved(COPY.into()))
             );
         }
-        assert_eq!(
-            read(Some("launch"), &body(json!({"session_id": PARENT}))),
-            Some(Started::Same)
-        );
+        assert_eq!(read(Some("launch"), &body(json!({"session_id": PARENT}))), Some(Started::Same));
         for nonce in [None, Some(""), Some("previous")] {
             assert_eq!(read(nonce, &body(json!({}))), None, "{nonce:?}");
         }
@@ -772,16 +736,10 @@ mod tests {
             assert_eq!(read(Some("launch"), &body(wrong.clone())), None, "{wrong}");
         }
         assert_eq!(read(Some("launch"), b"{ not json"), None);
-        assert_eq!(
-            started("", "launch", Some("launch"), &body(json!({}))),
-            None
-        );
+        assert_eq!(started("", "launch", Some("launch"), &body(json!({}))), None);
 
         let status = json!({"session_id": COPY}).to_string().into_bytes();
-        assert_eq!(
-            unmoved(PARENT, "launch", Some("launch"), &status),
-            Some(COPY.into())
-        );
+        assert_eq!(unmoved(PARENT, "launch", Some("launch"), &status), Some(COPY.into()));
         assert_eq!(unmoved(PARENT, "launch", Some("previous"), &status), None);
         assert_eq!(unmoved(COPY, "launch", Some("launch"), &status), None);
         assert_eq!(unmoved("", "launch", Some("launch"), &status), None);

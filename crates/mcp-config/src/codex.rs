@@ -4,14 +4,14 @@ use toml_edit::{Document as DocumentMut, Item};
 pub mod activity;
 pub mod admission;
 pub mod app_server;
-mod character;
+pub mod style_setup;
+pub mod style_diagnostic;
 pub mod instructions_diagnostic;
+pub mod remote;
+mod character;
 pub mod limit;
 pub mod prompt_turn;
-pub mod remote;
 pub mod status;
-pub mod style_diagnostic;
-pub mod style_setup;
 pub use character::{check_command_length, instruction_value, transport_options};
 
 pub const LAUNCH_ID_ENV: &str = "PULLCEPT_LAUNCH_ID";
@@ -59,11 +59,7 @@ pub(crate) fn room_server_definition(own: &str, command: &str, args: &[String]) 
         .join(",");
     // The only registration (#297). The whole table, so it works before project trust
     // and an entry left in a trusted project's config cannot override this launch.
-    let args = args
-        .iter()
-        .map(|arg| instruction_value(arg))
-        .collect::<Vec<_>>()
-        .join(",");
+    let args = args.iter().map(|arg| instruction_value(arg)).collect::<Vec<_>>().join(",");
     format!("mcp_servers.{own}={{command={},args=[{args}],env_vars=[{vars}],enabled=true,tools={{say_to_room={{approval_mode='approve'}},read_room_history={{approval_mode='approve'}},list_room_topics={{approval_mode='approve'}},my_usage={{approval_mode='approve'}},status={{approval_mode='approve'}},list_account_sessions={{approval_mode='approve'}},account_session_status={{approval_mode='approve'}},control_account_session={{approval_mode='approve'}},mcp_server_status={{approval_mode='approve'}},restart_mcp_server={{approval_mode='approve'}}}}}}", instruction_value(command))
 }
 
@@ -74,10 +70,7 @@ pub fn sidecar_paths(sidecar: &Sidecar) -> Result<(String, Vec<String>), String>
     let slash = |p: &str| p.replace('\\', "/");
     let command = slash(&crate::plain_path(&sidecar.node).to_string_lossy());
     let args: Vec<String> = sidecar.args().iter().map(|arg| slash(arg)).collect();
-    if std::iter::once(&command)
-        .chain(&args)
-        .any(|p| !console_safe(p) || p.contains("'''"))
-    {
+    if std::iter::once(&command).chain(&args).any(|p| !console_safe(p) || p.contains("'''")) {
         return Err("Codex MCP runner path cannot be carried by the Windows launch line".into());
     }
     Ok((command, args))
@@ -123,8 +116,7 @@ fn sets_alternate_screen(args: &[String]) -> bool {
             i += 1;
             args.get(i).map(String::as_str)
         } else {
-            arg.strip_prefix("--config=")
-                .or_else(|| arg.strip_prefix("-c="))
+            arg.strip_prefix("--config=").or_else(|| arg.strip_prefix("-c="))
         };
         if config
             .and_then(|c| c.split_once('='))
@@ -398,7 +390,10 @@ pub fn prepare_project(dir: &Path) -> Result<(), String> {
     check_write_path(dir, "config.toml")?;
     std::fs::create_dir_all(dir.join(".codex")).map_err(|e| e.to_string())?;
     let mut doc = document(dir)?;
-    let Some(servers) = doc.get_mut("mcp_servers").and_then(Item::as_table_like_mut) else {
+    let Some(servers) = doc
+        .get_mut("mcp_servers")
+        .and_then(Item::as_table_like_mut)
+    else {
         return Ok(());
     };
     let owned: Vec<String> = servers
@@ -437,8 +432,7 @@ pub fn register_hook(dir: &Path, node: &Path, script: &Path) -> Result<(), Strin
     if !console_safe(&script.to_string_lossy()) {
         return Err("Codex hook path contains shell characters".into());
     }
-    let node =
-        line_word(node).ok_or("Codex hook の Node.js のパスを起動の行へ安全に運べません。")?;
+    let node = line_word(node).ok_or("Codex hook の Node.js のパスを起動の行へ安全に運べません。")?;
     // A mapped nested root may not exist yet. Validate its existing ancestry
     // before creating it, then enforce the actual .codex/file write boundary.
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -507,24 +501,13 @@ pub const SESSION_HOOK_LOG_FILE: &str = "codex-session-hook.log";
 /// room=<topic id> account=<account id> at=<time> <reason>`, the shape of
 /// `claude_resume::log_line`.
 pub fn session_hook_log_line(topic_id: &str, account_id: &str, at: &str, reason: &str) -> String {
-    crate::claude_resume::tagged_log_line(
-        "codex-session-hook",
-        "skipped",
-        topic_id,
-        account_id,
-        at,
-        reason,
-    )
+    crate::claude_resume::tagged_log_line("codex-session-hook", "skipped", topic_id, account_id, at, reason)
 }
 
 /// A `SessionStart` handler `register_hook` wrote: one command hook that runs
 /// the sidecar's `codex-session.mjs`, whatever Node.js or folder it names.
 fn is_session_hook(handler: &Value) -> bool {
-    let Some([hook]) = handler
-        .get("hooks")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-    else {
+    let Some([hook]) = handler.get("hooks").and_then(Value::as_array).map(Vec::as_slice) else {
         return false;
     };
     hook.get("type").and_then(Value::as_str) == Some("command")
@@ -851,19 +834,10 @@ PULLCEPT_ACCOUNT_ID = \"not-ours\"
         let doc = document(&dir).unwrap();
         let text = doc.to_string();
         assert!(text.contains("# retained comment"));
-        assert_eq!(
-            doc["developer_instructions"].as_str(),
-            Some("existing identity")
-        );
-        assert_eq!(
-            doc["mcp_servers"]["foreign"]["command"].as_str(),
-            Some("custom")
-        );
+        assert_eq!(doc["developer_instructions"].as_str(), Some("existing identity"));
+        assert_eq!(doc["mcp_servers"]["foreign"]["command"].as_str(), Some("custom"));
         // Prefix without an account id, or an account id without the prefix: not ours.
-        assert_eq!(
-            doc["mcp_servers"]["pullcept-room-hand"]["command"].as_str(),
-            Some("hand-written")
-        );
+        assert_eq!(doc["mcp_servers"]["pullcept-room-hand"]["command"].as_str(), Some("hand-written"));
         assert!(doc["mcp_servers"].get("other-tool").is_some());
         // Every app-owned entry goes, whatever room address it carries.
         assert!(!text.contains("pullcept-room-a-") && !text.contains("pullcept-room-b-"));
@@ -872,17 +846,13 @@ PULLCEPT_ACCOUNT_ID = \"not-ours\"
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
 
         // A table the app made and emptied goes with its entries.
-        std::fs::write(
-            &path,
-            "model = 'kept'
+        std::fs::write(&path, "model = 'kept'
 
 [mcp_servers]
 
 [mcp_servers.pullcept-room-a-0000000a.env]
 PULLCEPT_ACCOUNT_ID = \"a\"
-",
-        )
-        .unwrap();
+").unwrap();
         prepare_project(&dir).unwrap();
         let doc = document(&dir).unwrap();
         assert!(doc.get("mcp_servers").is_none());
@@ -910,23 +880,14 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             }),
         );
         assert!(args.contains(&format!("mcp_servers.{own}.enabled=true")));
-        assert_eq!(
-            args.iter()
-                .filter(|arg| arg.starts_with("mcp_servers."))
-                .count(),
-            1
-        );
+        assert_eq!(args.iter().filter(|arg| arg.starts_with("mcp_servers.")).count(), 1);
         assert!(!args.iter().any(|arg| arg.contains("secret")
             || arg.contains("--settings")
             || arg.contains("--session-id")
             || arg.contains("character")));
         // A Claude seat in the same folder still writes .mcp.json and leaves Codex's file alone.
         let before = std::fs::read_to_string(&path).unwrap();
-        let sidecar = Sidecar {
-            node: "node".into(),
-            runner: None,
-            entry: script.clone(),
-        };
+        let sidecar = Sidecar { node: "node".into(), runner: None, entry: script.clone() };
         let claude = register_sidecar(&dir, &room(&sidecar, "claude", "t")).unwrap();
         assert!(claude.is_file());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
@@ -974,14 +935,8 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         assert_eq!(commands.len(), 3, "{commands:?}");
         assert_eq!(commands[0], "user-hook");
         assert_eq!(commands[1], "echo codex-session.mjs");
-        assert!(
-            commands[2].starts_with("C:/app/node.exe \""),
-            "{commands:?}"
-        );
-        assert!(
-            commands.iter().all(|c| !c.contains("D:/dev")),
-            "{commands:?}"
-        );
+        assert!(commands[2].starts_with("C:/app/node.exe \""), "{commands:?}");
+        assert!(commands.iter().all(|c| !c.contains("D:/dev")), "{commands:?}");
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
@@ -1094,10 +1049,7 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             )
         };
         let dir = scratch();
-        let (day1, day2) = (
-            dir.join("sessions/2026/11/22"),
-            dir.join("sessions/2026/11/23"),
-        );
+        let (day1, day2) = (dir.join("sessions/2026/11/22"), dir.join("sessions/2026/11/23"));
         std::fs::create_dir_all(&day1).unwrap();
         std::fs::create_dir_all(&day2).unwrap();
         let first = day1.join(format!("rollout-2026-11-22T21-18-25-{THREAD}.jsonl"));
@@ -1105,9 +1057,7 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         assert_eq!(transcript(&dir, THREAD), Some(first.clone()));
 
         // Not yet a continuation: empty, then its first line cut short.
-        let next = day2.join(format!(
-            "rollout-2026-11-23T01-00-29-{THREAD}_{OTHER}.jsonl"
-        ));
+        let next = day2.join(format!("rollout-2026-11-23T01-00-29-{THREAD}_{OTHER}.jsonl"));
         std::fs::write(&next, "").unwrap();
         assert_eq!(transcript(&dir, THREAD), Some(first.clone()));
         std::fs::write(&next, &meta(THREAD)[..60]).unwrap();
@@ -1317,11 +1267,7 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             assert_eq!(count(&launch_args(&chosen, "own", &[])), 0, "{chosen:?}");
             // A form the launch refuses (`-c=`) never reaches the line at all.
             if let Ok(normalized) = transport_options(&chosen) {
-                assert_eq!(
-                    count(&launch_args(&normalized, "own", &[])),
-                    0,
-                    "{chosen:?}"
-                );
+                assert_eq!(count(&launch_args(&normalized, "own", &[])), 0, "{chosen:?}");
             }
         }
         let other = launch_args(&["-c".into(), "tui.theme=dark".into()], "own", &[]);
@@ -1363,19 +1309,10 @@ PULLCEPT_ACCOUNT_ID = \"a\"
             own["tools"]["my_usage"]["approval_mode"].as_str(),
             Some("approve")
         );
-        assert_eq!(
-            own["tools"]["status"]["approval_mode"].as_str(),
-            Some("approve")
-        );
+        assert_eq!(own["tools"]["status"]["approval_mode"].as_str(), Some("approve"));
         // #620: reading and restarting the app's own MCP servers are room tools like the rest.
-        assert_eq!(
-            own["tools"]["mcp_server_status"]["approval_mode"].as_str(),
-            Some("approve")
-        );
-        assert_eq!(
-            own["tools"]["restart_mcp_server"]["approval_mode"].as_str(),
-            Some("approve")
-        );
+        assert_eq!(own["tools"]["mcp_server_status"]["approval_mode"].as_str(), Some("approve"));
+        assert_eq!(own["tools"]["restart_mcp_server"]["approval_mode"].as_str(), Some("approve"));
         assert!(own["env_vars"]
             .as_array()
             .unwrap()
@@ -1395,25 +1332,11 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         let args = runtime_args(&[], "own", &[], &sidecar).unwrap();
         let parsed: DocumentMut = args.last().unwrap().parse().unwrap();
         let own = &parsed["mcp_servers"]["own"];
-        assert_eq!(
-            own["command"].as_str(),
-            Some("C:/Users/u/AppData/Local/pullcept/node.exe")
-        );
-        let carried: Vec<&str> = own["args"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|v| v.as_str())
-            .collect();
-        assert_eq!(
-            carried,
-            ["C:/Users/u/AppData/Local/pullcept/sidecar/index.mjs"]
-        );
+        assert_eq!(own["command"].as_str(), Some("C:/Users/u/AppData/Local/pullcept/node.exe"));
+        let carried: Vec<&str> = own["args"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();
+        assert_eq!(carried, ["C:/Users/u/AppData/Local/pullcept/sidecar/index.mjs"]);
         // A Node.js under a directory `cmd.exe` acts on is refused like the entry.
-        let unsafe_node = Sidecar {
-            node: r"C:\Program Files (x86)\p\node.exe".into(),
-            ..sidecar
-        };
+        let unsafe_node = Sidecar { node: r"C:\Program Files (x86)\p\node.exe".into(), ..sidecar };
         assert!(runtime_args(&[], "own", &[], &unsafe_node).is_err());
     }
     #[test]
@@ -1428,19 +1351,13 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         assert!(args.iter().all(|arg| !arg.contains('?')), "{args:?}");
         let parsed: DocumentMut = args.last().unwrap().parse().unwrap();
         let own = &parsed["mcp_servers"]["own"];
-        assert_eq!(
-            own["command"].as_str(),
-            Some("C:/Users/u/AppData/Local/pullcept/node.exe")
-        );
+        assert_eq!(own["command"].as_str(), Some("C:/Users/u/AppData/Local/pullcept/node.exe"));
         let dir = scratch();
         let script = PathBuf::from(format!(r"\\?\{}", dir.join("codex-session.mjs").display()));
         register_hook(&dir, &sidecar.node, &script).unwrap();
         let hooks = std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap();
         assert!(!hooks.contains('?'), "{hooks}");
-        assert!(
-            hooks.contains("C:/Users/u/AppData/Local/pullcept/node.exe"),
-            "{hooks}"
-        );
+        assert!(hooks.contains("C:/Users/u/AppData/Local/pullcept/node.exe"), "{hooks}");
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
@@ -1448,25 +1365,12 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         let dir = scratch();
         let script = dir.join("codex-session.mjs");
         register_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), &script).unwrap();
-        let doc: Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap())
-                .unwrap();
-        let command = doc["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        assert!(
-            command.starts_with("C:/PROGRA~1/pullcept/node.exe \""),
-            "{command}"
-        );
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap()).unwrap();
+        let command = doc["hooks"]["SessionStart"][0]["hooks"][0]["command"].as_str().unwrap().to_string();
+        assert!(command.starts_with("C:/PROGRA~1/pullcept/node.exe \""), "{command}");
         // Unquoted, the program path cannot hold a space: no quoting is read
         // alike by every shell a hook may go through.
-        assert!(register_hook(
-            &dir,
-            Path::new(r"C:\Program Files\pullcept\node.exe"),
-            &script
-        )
-        .is_err());
+        assert!(register_hook(&dir, Path::new(r"C:\Program Files\pullcept\node.exe"), &script).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1476,38 +1380,16 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         let script = dir.join("codex-session.mjs");
         // No 8.3 name to fall back on (#701): the seat launches without the
         // hook rather than being refused.
-        for node in [
-            r"C:\Program Files\pullcept\node.exe",
-            r"C:\ユーザー\pullcept\node.exe",
-        ] {
-            assert_eq!(
-                register_session_hook(&dir, Path::new(node), &script),
-                Ok(false),
-                "{node}"
-            );
+        for node in [r"C:\Program Files\pullcept\node.exe", r"C:\ユーザー\pullcept\node.exe"] {
+            assert_eq!(register_session_hook(&dir, Path::new(node), &script), Ok(false), "{node}");
             assert!(!dir.join(".codex/hooks.json").exists(), "{node}");
         }
-        assert_eq!(
-            register_session_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), &script),
-            Ok(true)
-        );
-        let doc: Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap())
-                .unwrap();
-        let command = doc["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-            .as_str()
-            .unwrap();
-        assert!(
-            command.starts_with("C:/PROGRA~1/pullcept/node.exe \""),
-            "{command}"
-        );
+        assert_eq!(register_session_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), &script), Ok(true));
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap()).unwrap();
+        let command = doc["hooks"]["SessionStart"][0]["hooks"][0]["command"].as_str().unwrap();
+        assert!(command.starts_with("C:/PROGRA~1/pullcept/node.exe \""), "{command}");
         // Refusals other than the Node.js word still stop the launch.
-        assert!(register_session_hook(
-            &dir,
-            Path::new(r"C:\PROGRA~1\pullcept\node.exe"),
-            Path::new("a&b/codex-session.mjs")
-        )
-        .is_err());
+        assert!(register_session_hook(&dir, Path::new(r"C:\PROGRA~1\pullcept\node.exe"), Path::new("a&b/codex-session.mjs")).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1515,18 +1397,11 @@ PULLCEPT_ACCOUNT_ID = \"a\"
     fn a_skipped_session_hook_names_its_node_without_the_verbatim_prefix_and_logs_one_line() {
         // #731: the reason the launch's notice carries in place of 登録済み,
         // and the same reason in the app's log.
-        let reason =
-            session_hook_skip_reason(Path::new(r"\\?\D:\8dot3テスト 用\pullcept\node.exe"));
-        assert!(
-            reason.starts_with(r"Node.js のパス（D:\8dot3テスト 用\pullcept\node.exe）"),
-            "{reason}"
-        );
+        let reason = session_hook_skip_reason(Path::new(r"\\?\D:\8dot3テスト 用\pullcept\node.exe"));
+        assert!(reason.starts_with(r"Node.js のパス（D:\8dot3テスト 用\pullcept\node.exe）"), "{reason}");
         assert!(!reason.contains(r"\\?\"), "{reason}");
         assert!(reason.contains("会話 id は記録されず"), "{reason}");
-        assert!(
-            !reason.ends_with('。'),
-            "the notice closes the bracket it sits in"
-        );
+        assert!(!reason.ends_with('。'), "the notice closes the bracket it sits in");
         let line = session_hook_log_line("topic-1", "luna", "2026-12-12T19:11:00+09:00", &reason);
         assert_eq!(
             line,

@@ -47,10 +47,7 @@ fn resume_notice_missing_is_on_and_explicit_off_survives_save() {
         let value = json!({"id":"a", "name":"A", "command":command, "args":[], "kind":kind});
         let loaded: Account = serde_json::from_value(value.clone()).unwrap();
         assert!(loaded.resume_notice);
-        assert_eq!(
-            serde_json::to_value(&loaded).unwrap()["resume_notice"],
-            true
-        );
+        assert_eq!(serde_json::to_value(&loaded).unwrap()["resume_notice"], true);
         let mut off = value;
         off["resume_notice"] = json!(false);
         let loaded: Account = serde_json::from_value(off).unwrap();

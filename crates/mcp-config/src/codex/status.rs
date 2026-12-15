@@ -216,15 +216,12 @@ impl Tail {
                     if let Some(end) = super::limit::turn_end(&value) {
                         self.turn_end = Some(end);
                     }
-                    self.turn_started |=
-                        value["type"] == "event_msg" && value["payload"]["type"] == "task_started";
+                    self.turn_started |= value["type"] == "event_msg" && value["payload"]["type"] == "task_started";
                     if let Some(reset) = super::limit::rollout_reset(&value) {
                         self.resets_at = Some(reset);
                     }
                     self.limits_read |= rate_limits(&value).is_some();
-                    self.context_read |= value["type"] == "event_msg"
-                        && value["payload"]["type"] == "token_count"
-                        && value["payload"]["info"].is_object();
+                    self.context_read |= value["type"] == "event_msg" && value["payload"]["type"] == "token_count" && value["payload"]["info"].is_object();
                 }
             }
             self.line.clear();
@@ -322,9 +319,7 @@ mod tests {
         assert!(!status.model_reported);
         status.apply(&serde_json::json!({"type":"event_msg","payload":{"type":"token_count","rate_limits":{}}}));
         assert!(!status.model_reported);
-        status.apply(
-            &serde_json::json!({"type":"turn_context","payload":{"model":"m","effort":"high"}}),
-        );
+        status.apply(&serde_json::json!({"type":"turn_context","payload":{"model":"m","effort":"high"}}));
         assert!(status.model_reported);
         status.apply(&serde_json::json!({"type":"turn_context","payload":{"model":"no-effort"}}));
         assert!(status.model_reported);
@@ -510,10 +505,7 @@ mod tests {
         assert_eq!(tail.status.model.as_deref(), Some("gpt-6.1-sol"));
         assert_eq!(tail.status.five_hour, Some(85.0));
         assert!(tail.take_limits_read());
-        assert_eq!(
-            tail.take_turn_end(),
-            Some(super::super::limit::TurnEnd::UsageLimit)
-        );
+        assert_eq!(tail.take_turn_end(), Some(super::super::limit::TurnEnd::UsageLimit));
         assert!(!tail.read(&new).unwrap());
         let _ = std::fs::remove_dir_all(old.parent().unwrap());
     }
@@ -562,11 +554,7 @@ mod tests {
             r#"{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"usage_limit_exceeded"}}}"#,
         ])
         .as_bytes());
-        assert_eq!(
-            tail.resets_at,
-            Some(1791613577),
-            "93 is the fuller window in TOKENS"
-        );
+        assert_eq!(tail.resets_at, Some(1791613577), "93 is the fuller window in TOKENS");
         assert_eq!(tail.take_turn_end(), Some(TurnEnd::UsageLimit));
         assert_eq!(tail.take_turn_end(), None);
         assert!(!tail.take_turn_started());
@@ -580,10 +568,7 @@ mod tests {
         let mut tail = Tail::new(0);
         assert!(!tail.take_limits_read());
         tail.feed(lines(&[TURN]).as_bytes());
-        assert!(
-            !tail.take_limits_read(),
-            "a turn_context carries no rate limits"
-        );
+        assert!(!tail.take_limits_read(), "a turn_context carries no rate limits");
         tail.feed(lines(&[TOKENS]).as_bytes());
         assert!(tail.take_limits_read());
         assert!(!tail.take_limits_read(), "taken once");

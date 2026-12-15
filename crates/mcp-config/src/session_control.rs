@@ -327,14 +327,8 @@ mod tests {
         use StartupDelivery::{Submit, Wait};
         let waiting = Duration::from_secs(2);
         assert_eq!(startup_delivery(true, waiting, None), Wait);
-        assert_eq!(
-            startup_delivery(true, waiting, Some(Duration::from_millis(999))),
-            Wait
-        );
-        assert_eq!(
-            startup_delivery(true, waiting, Some(Duration::from_secs(1))),
-            Submit
-        );
+        assert_eq!(startup_delivery(true, waiting, Some(Duration::from_millis(999))), Wait);
+        assert_eq!(startup_delivery(true, waiting, Some(Duration::from_secs(1))), Submit);
     }
 
     #[test]
