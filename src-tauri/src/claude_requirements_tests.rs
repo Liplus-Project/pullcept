@@ -5,19 +5,17 @@
 //! typed into it, and the tests then report to the room's port exactly as the
 //! CLI's hooks and status line do. Its config directory, its working directory
 //! and the app's data directory are all temporary.
-use crate::codex_requirement_tests::{wait_for, wait_within, Scratch, TestApp};
+use crate::codex_requirement_tests::{wait_for, wait_within, Events, Scratch, TestApp};
 use crate::config::Account;
 use crate::room::{RoomState, UsageBook};
 use crate::session::{start_session_with_policy, LaunchPolicy, RoomSeats, StartedSession};
-use parking_lot::Mutex;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Listener, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio_tungstenite::tungstenite::{self, stream::MaybeTlsStream, Message, WebSocket};
 
 /// How long a fixture CLI may take to start and to take in what is typed: the
@@ -288,13 +286,8 @@ impl Claude {
     }
 
     /// Every payload of one app event from now on.
-    pub(crate) fn events(&self, name: &str) -> Arc<Mutex<Vec<Value>>> {
-        let heard = Arc::new(Mutex::new(Vec::new()));
-        let into = Arc::clone(&heard);
-        self.app().listen(name.to_string(), move |event| {
-            into.lock().push(serde_json::from_str(event.payload()).unwrap());
-        });
-        heard
+    pub(crate) fn events(&self, name: &str) -> Events {
+        Events::of(self.app(), name, Duration::ZERO)
     }
 
     pub(crate) fn usage(&self) -> Value {
@@ -445,7 +438,7 @@ fn a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one()
     let claude = Claude::new();
     let heard = claude.events("session-stats");
     let run = claude.start(LaunchPolicy::Fresh);
-    let last = || heard.lock().last().cloned().unwrap();
+    let last = || heard.read().last().cloned().unwrap();
     let full = json!({
         "model": {"id": "claude-fixture-1", "display_name": "Fixture One"}, "effort": {"level": "high"},
         "rate_limits": {"five_hour": {"used_percentage": 12.5, "resets_at": 2000000200},
@@ -459,9 +452,9 @@ fn a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one()
     let body = claude.body(&run, full.clone()).to_string();
     let (status, _) = read_answer(claude.send_as("not-the-token", &run, &target, body.as_bytes()));
     assert_eq!(status, 401);
-    let seen = heard.lock().len();
-    wait_for("the repeats after the refusal", || (heard.lock().len() > seen + 1).then_some(()));
-    assert!(heard.lock().iter().all(|stats| figures(stats) == nothing));
+    let seen = heard.read().len();
+    wait_for("the repeats after the refusal", || (heard.read().len() > seen + 1).then_some(()));
+    assert!(heard.read().iter().all(|stats| figures(stats) == nothing));
     assert!(claude.usage()["five_hour"].is_null());
 
     assert_eq!(claude.status(&run, full.clone()), (200, "{}".into()));
@@ -473,9 +466,9 @@ fn a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one()
     assert_eq!(usage["context"], 56.0);
 
     // Repeated every second with nothing new arriving, and not received again.
-    let seen = heard.lock().len();
+    let seen = heard.read().len();
     std::thread::sleep(Duration::from_millis(3300));
-    let repeats = heard.lock()[seen..].to_vec();
+    let repeats = heard.read()[seen..].to_vec();
     assert!((2..=4).contains(&repeats.len()), "{} repeats", repeats.len());
     assert!(repeats.iter().all(|stats| figures(stats) == read && stats["pty_id"] == run.pty()));
     assert_eq!(claude.usage()["received_at"], usage["received_at"]);
@@ -509,14 +502,9 @@ fn a_status_report_is_read_field_by_field_kept_and_repeated_until_the_next_one()
 #[test]
 fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_nothing() {
     let claude = Claude::new();
-    let heard = Arc::new(Mutex::new(Vec::<Value>::new()));
-    let into = Arc::clone(&heard);
-    claude.app().listen("seat-activity", move |event| {
-        // Slow enough that an answer sent before the state changed arrives first.
-        std::thread::sleep(Duration::from_millis(200));
-        into.lock().push(serde_json::from_str(event.payload()).unwrap());
-    });
-    let last = || heard.lock().last().cloned().unwrap();
+    // Slow enough that an answer sent before the state changed arrives first.
+    let heard = Events::of(claude.app(), "seat-activity", Duration::from_millis(200));
+    let last = || heard.read().last().cloned().unwrap();
     let line = || last()["line"].as_str().unwrap().to_string();
     let run = claude.start(LaunchPolicy::Fresh);
     let tool = |id: &str, name: &str| json!({"tool_name": name, "tool_use_id": id, "tool_input": {}});
@@ -524,12 +512,12 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
     let asked = Instant::now();
     assert_eq!(claude.hook(&run, "PreToolUse", tool("a", "Bash")), (200, "{}".into()));
     assert!(asked.elapsed() < Duration::from_secs(5), "{:?}", asked.elapsed());
-    assert_eq!(heard.lock().len(), 1);
+    assert_eq!(heard.read().len(), 1);
     assert_eq!(last()["pty_id"], run.pty());
     assert!(line().contains("Bash"), "{}", line());
     // The same word again is not another event.
     claude.hook(&run, "PreToolUse", tool("a", "Bash"));
-    assert_eq!(heard.lock().len(), 1);
+    assert_eq!(heard.read().len(), 1);
 
     // 4 MiB is read whole; past it the rest is drained and the hook answered.
     let target = claude.target("activity/PreToolUse");
@@ -544,7 +532,7 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
     let whole = claude.send(&run, &target, padded("b", "Grep", cap).as_bytes());
     assert_eq!(read_answer(whole), (200, "{}".into()));
     assert!(line().contains("Grep"), "{}", line());
-    let before = heard.lock().len();
+    let before = heard.read().len();
     let body = padded("c", "Glob", cap * 2);
     let token = claude.app().state::<RoomState>().token();
     let mut over = claude.open(&token, &run, &target, body.len());
@@ -556,15 +544,15 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
     over.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
     over.write_all(&body.as_bytes()[cap + cap / 2..]).unwrap();
     assert_eq!(read_answer(over), (200, "{}".into()));
-    assert_eq!(heard.lock().len(), before, "a body past the cap was read whole");
+    assert_eq!(heard.read().len(), before, "a body past the cap was read whole");
 
     // No terminal runs under the seat: the hook is not kept.
     claude.end(&run);
     claude.hook(&run, "PreToolUse", tool("d", "Read"));
-    assert_eq!(heard.lock().len(), before);
+    assert_eq!(heard.read().len(), before);
     let next = claude.start(LaunchPolicy::Fresh);
     claude.hook(&next, "PreToolUse", tool("e", "Edit"));
-    assert_eq!(heard.lock().len(), before + 1);
+    assert_eq!(heard.read().len(), before + 1);
     assert_eq!(last()["pty_id"], next.pty());
     assert!(line().contains("Edit"), "{}", line());
     for old in ["Bash", "Grep", "Glob", "Read"] {
@@ -572,7 +560,7 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
     }
     // A hook of the launch before is not this one's.
     claude.hook(&run, "PreToolUse", tool("f", "Write"));
-    assert_eq!(heard.lock().len(), before + 1);
+    assert_eq!(heard.read().len(), before + 1);
 }
 
 /// seat-activity R-6 and claude-hooks R-6: a body past the cap (#659).
@@ -580,7 +568,7 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
 fn a_cut_body_clears_the_seat_only_when_it_names_the_seats_own_conversation() {
     let claude = Claude::new();
     let heard = claude.events("seat-activity");
-    let line = || heard.lock().last().unwrap()["line"].clone();
+    let line = || heard.read().last().unwrap()["line"].clone();
     let mut run = claude.start(LaunchPolicy::Fresh);
     let cut = |run: &Run, event: &str, head: String| {
         let body = format!(
@@ -615,6 +603,25 @@ fn a_cut_body_clears_the_seat_only_when_it_names_the_seats_own_conversation() {
     claude.end(&run);
 }
 
+/// An event emitted while another is being handed out stays in tauri's queue
+/// (#763), and a test reading its events hears it all the same.
+#[test]
+fn an_event_left_in_the_queue_is_heard_when_the_events_are_read() {
+    let app = TestApp::new();
+    let app = app.handle();
+    let events = Events::of(app, "fixture-queued", Duration::ZERO);
+    // The filter runs while tauri hands the event out. Taking no listener, the
+    // event hands no queue on when it is through.
+    app.emit_filter("fixture-queued", "held back", |_| {
+        std::thread::scope(|scope| {
+            scope.spawn(|| app.emit("fixture-queued", "queued").unwrap());
+        });
+        false
+    })
+    .unwrap();
+    assert_eq!(events.read(), ["queued"]);
+}
+
 /// permission-prompts R-3, R-5 and R-6, as far as the app's side of them.
 #[test]
 fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_else() {
@@ -633,17 +640,17 @@ fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_el
         if let Some(agent) = agent {
             merge(&mut fields, json!({"agent_id": agent, "agent_type": "general-purpose"}));
         }
-        let shown = cards.lock().len();
+        let shown = cards.read().len();
         let stream = claude.ask(run, fields);
-        let card = wait_for("the permission card", || cards.lock().get(shown).cloned());
+        let card = wait_for("the permission card", || cards.read().get(shown).cloned());
         (stream, card["id"].as_str().unwrap().to_string(), card)
     };
     let press = |id: &str, decision: &str| {
         crate::hook_activity::permission_answer(app.clone(), id.into(), decision.into(), None)
     };
-    let ended = |id: &str| {
-        wait_for("the end of the request", || {
-            let resolved = resolved.lock();
+    let ended = |id: &str, how: &str| {
+        wait_for(&format!("the end of the request {how}"), || {
+            let resolved = resolved.read();
             let one = resolved.iter().find(|one| one["id"] == id)?;
             Some(one["outcome"].as_str().unwrap().to_string())
         })
@@ -668,7 +675,7 @@ fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_el
     socket.send(Message::text(json!({"type": "usage", "request_id": "after"}).to_string())).unwrap();
     frame(&mut socket, |frame| frame["request_id"] == "after");
     assert_eq!(held().len(), 1);
-    assert!(resolved.lock().is_empty());
+    assert!(resolved.read().is_empty());
 
     // On no floor, in no log, typed into no terminal.
     let posts = claude.posts();
@@ -695,7 +702,7 @@ fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_el
     claude.press(&run, "1");
     for (stream, id) in [(first, first_id), (second, second_id)] {
         assert_eq!(read_answer(stream), (200, "{}".into()));
-        assert_eq!(ended(&id), "elsewhere");
+        assert_eq!(ended(&id, "answered in the terminal"), "elsewhere");
         assert_eq!(press(&id, "allow"), Ok(false));
     }
 
@@ -703,12 +710,12 @@ fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_el
     let (stream, id, _) = ask(&run, None);
     claude.hook(&run, "PostToolUse", json!({"tool_name": "Bash", "tool_use_id": "b"}));
     assert_eq!(read_answer(stream), (200, "{}".into()));
-    assert_eq!(ended(&id), "elsewhere");
+    assert_eq!(ended(&id, "whose prompt was answered"), "elsewhere");
 
     // The CLI closed the connection.
     let (stream, id, _) = ask(&run, None);
     drop(stream);
-    assert_eq!(ended(&id), "closed");
+    assert_eq!(ended(&id, "whose connection closed"), "closed");
     assert!(held().is_empty());
 
     // The seat was launched again.
@@ -717,7 +724,7 @@ fn a_permission_request_waits_for_the_screens_one_answer_and_is_shown_nowhere_el
     let next = claude.start(LaunchPolicy::Fresh);
     claude.hook(&next, "PreToolUse", json!({"tool_name": "Read", "tool_use_id": "c", "tool_input": {}}));
     assert_eq!(read_answer(stream), (200, "{}".into()));
-    assert_eq!(ended(&id), "elsewhere");
+    assert_eq!(ended(&id, "of a seat launched again"), "elsewhere");
     assert!(held().is_empty());
     for run in [&run, &next] {
         assert!(!run.typed().contains(MARK));

@@ -308,7 +308,7 @@ fn a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there() {
     assert_eq!(conversation(&claude, &run), at(&first));
     // Its own launch and a compaction name the conversation it is in.
     assert_eq!(claude.session_start(&run, "startup"), 200);
-    assert!(activity.lock().last().unwrap()["line"].as_str().unwrap().contains("Bash"));
+    assert!(activity.read().last().unwrap()["line"].as_str().unwrap().contains("Bash"));
 
     let (copy, _) = copied(&claude, run);
     run = copy;
@@ -325,13 +325,13 @@ fn a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there() {
     let moved = claude.session_start(&run, "fork");
     assert_eq!(conversation(&claude, &run), at(&run.parent));
     assert_eq!(moved, 200);
-    assert_eq!(stats.lock().last().unwrap()["context"], 20.0);
+    assert_eq!(stats.read().last().unwrap()["context"], 20.0);
     assert_eq!(claude.usage()["context"], 20.0);
-    assert!(activity.lock().last().unwrap()["line"].is_null(), "{:?}", activity.lock().last());
+    assert!(activity.read().last().unwrap()["line"].is_null(), "{:?}", activity.read().last());
     claude.status(&run, figures(30));
-    assert_eq!(stats.lock().last().unwrap()["context"], 30.0);
+    assert_eq!(stats.read().last().unwrap()["context"], 30.0);
     claude.hook(&run, "PreToolUse", tool("c", "Read"));
-    assert!(activity.lock().last().unwrap()["line"].as_str().unwrap().contains("Read"));
+    assert!(activity.read().last().unwrap()["line"].as_str().unwrap().contains("Read"));
 
     // What the conversation left behind still reports is not the seat's.
     let copy = std::mem::replace(&mut run.parent, first.clone());
@@ -339,7 +339,7 @@ fn a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there() {
     append(&claude.transcript(&run), rejection(&run, unix_now() + 7200));
     pause(2500);
     assert!(!limited(&claude, &run));
-    assert_eq!(stats.lock().last().unwrap()["context"], 30.0);
+    assert_eq!(stats.read().last().unwrap()["context"], 30.0);
     run.parent = copy;
     append(&claude.transcript(&run), rejection(&run, unix_now() + 7200));
     wait_for("the copy's stop", || limited(&claude, &run).then_some(()));
