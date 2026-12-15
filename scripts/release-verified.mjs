@@ -1,6 +1,7 @@
 // Creates a release from the installers the candidate commit's main CI built and
-// checked, after matching them against the SHA-256 the acceptance record holds
-// (#734). Nothing is built here, and nothing is published before every match.
+// checked, after matching them against the acceptance result comment (#734): the
+// commit and both SHA-256 are read from that comment, never taken as inputs.
+// Nothing is built here, and nothing is published before every match.
 //
 // The release is created as a draft, the installers are attached to it, and it is
 // published as Latest only once both are attached. Any failure deletes the draft
@@ -9,7 +10,7 @@
 // Run by .github/workflows/cd.yml:
 //   node scripts/release-verified.mjs           create, attach, publish
 //   node scripts/release-verified.mjs cleanup   delete the draft a killed run left
-// Inputs come from the environment: TAG, COMMIT, NSIS_SHA256, MSI_SHA256, SUMMARY,
+// Inputs come from the environment: TAG, ACCEPTANCE_RECORD, SUMMARY,
 // GITHUB_REPOSITORY, RUNNER_TEMP. `gh` reads GH_TOKEN itself.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -24,19 +25,72 @@ const fail = (message) => {
 };
 
 /** Validates the dispatch inputs and returns them normalized. */
-export function readInputs({ tag, commit, nsisSha256, msiSha256, summary }) {
-  const sha = (value, label) => {
-    const hex = String(value ?? "").trim().toLowerCase().replace(/^sha256:/, "");
-    if (!/^[0-9a-f]{64}$/.test(hex)) fail(`${label} is not a SHA-256 (64 hex digits): "${value ?? ""}"`);
-    return hex;
-  };
+export function readInputs({ tag, record, summary }) {
   tag = String(tag ?? "").trim();
-  commit = String(commit ?? "").trim().toLowerCase();
   if (!/^v\d+\.\d+\.\d+$/.test(tag)) fail(`the tag is not vMAJOR.MINOR.PATCH: "${tag}"`);
-  if (!/^[0-9a-f]{40}$/.test(commit)) fail(`the commit is not a full 40-digit SHA: "${commit}"`);
+  record = String(record ?? "").trim();
+  const url = record.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/\d+#issuecomment-(\d+)$/);
+  const commentId = url ? url[2] : /^\d+$/.test(record) ? record : fail(`the acceptance record is neither a comment URL nor a comment id: "${record}"`);
   summary = String(summary ?? "").trim();
   if (!summary) fail("the release summary is empty");
-  return { tag, version: tag.slice(1), commit, nsisSha256: sha(nsisSha256, "the NSIS SHA-256"), msiSha256: sha(msiSha256, "the MSI SHA-256"), summary };
+  return { tag, version: tag.slice(1), commentId, commentRepo: url?.[1], summary };
+}
+
+const RECORD_AUTHORS = ["OWNER", "MEMBER", "COLLABORATOR"];
+
+/**
+ * The acceptance result in a comment body: one line each of
+ *   commit: <40-digit SHA>
+ *   nsis: <file name> <SHA-256>
+ *   msi: <file name> <SHA-256>
+ *   verdict: passed
+ * (docs/requirements/ci-cd.md R-8). A key missing or written twice fails.
+ */
+export function parseRecord(body) {
+  const text = String(body ?? "").replace(/\r\n?/g, "\n");
+  const field = (key) => {
+    const hits = [...text.matchAll(new RegExp(`^${key}:[ \\t]*(.*?)[ \\t]*$`, "gm"))];
+    if (hits.length !== 1) fail(`the acceptance record must have exactly one "${key}:" line (found ${hits.length})`);
+    return hits[0][1];
+  };
+  const commit = field("commit").toLowerCase();
+  if (!/^[0-9a-f]{40}$/.test(commit)) fail(`the record's commit is not a full 40-digit SHA: "${commit}"`);
+  const file = (key) => {
+    const match = field(key).match(/^(\S+)\s+(?:sha256:)?([0-9a-fA-F]{64})$/);
+    if (!match) fail(`the record's "${key}:" line is not "<file name> <SHA-256>"`);
+    return { name: match[1], sha256: match[2].toLowerCase() };
+  };
+  const nsis = file("nsis");
+  const msi = file("msi");
+  if (field("verdict") !== "passed") fail(`the record's verdict is not "passed"`);
+  return { commit, nsis, msi };
+}
+
+/**
+ * Reads the acceptance result comment, checks it sits on an `acceptance` issue of
+ * this repository, written by a member, for the candidate the issue body names now.
+ */
+export function readRecord(gh, repo, { commentId, commentRepo }) {
+  if (commentRepo && commentRepo.toLowerCase() !== repo.toLowerCase()) fail(`the acceptance record is in ${commentRepo}, not ${repo}`);
+  let comment;
+  try {
+    comment = JSON.parse(gh(["api", `repos/${repo}/issues/comments/${commentId}`]));
+  } catch (error) {
+    fail(`the acceptance record comment ${commentId} could not be read in ${repo}: ${error.message}`);
+  }
+  if (!RECORD_AUTHORS.includes(comment.author_association)) fail(`the acceptance record comment ${commentId} was not written by a member of the repository (${comment.author_association})`);
+  const issueUrl = String(comment.issue_url ?? "");
+  if (!issueUrl.toLowerCase().startsWith(`https://api.github.com/repos/${repo.toLowerCase()}/issues/`)) fail(`the acceptance record comment ${commentId} is not on an issue of ${repo}`);
+  const issue = JSON.parse(gh(["api", issueUrl.replace(/^https:\/\/api\.github\.com\//, "")]));
+  if (issue.pull_request) fail(`the acceptance record comment ${commentId} is on a pull request, not an issue`);
+  if (!(issue.labels ?? []).some((label) => (label.name ?? label) === "acceptance")) fail(`issue #${issue.number}, which holds the acceptance record, is not labelled acceptance`);
+  const parsed = parseRecord(comment.body);
+  // The issue body names the current candidate; a pass recorded for an earlier one does not publish.
+  const candidates = [...String(issue.body ?? "").replace(/\r\n?/g, "\n").matchAll(/^candidate:[ \t]*([0-9a-fA-F]{40})[ \t]*$/gm)];
+  if (candidates.length !== 1) fail(`issue #${issue.number} must name the current candidate in exactly one "candidate: <40-digit SHA>" line (found ${candidates.length})`);
+  const candidate = candidates[0][1].toLowerCase();
+  if (parsed.commit !== candidate) fail(`the acceptance record is for ${parsed.commit}, but issue #${issue.number}'s current candidate is ${candidate}`);
+  return { ...parsed, issue: issue.number, url: comment.html_url };
 }
 
 /** Every file under `dir`, recursively. */
@@ -54,7 +108,10 @@ const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest(
  */
 export function release({ gh, repo, workDir, log = console.log, ...raw }) {
   const input = readInputs(raw);
-  const { tag, version, commit } = input;
+  const { tag, version } = input;
+  const record = readRecord(gh, repo, input);
+  const { commit } = record;
+  log(`acceptance record: ${record.url ?? input.commentId} (issue #${record.issue}), commit ${commit}`);
   const artifactName = `pullcept-installers-${commit}`;
 
   // 1. The tag is new: no git tag and no release (drafts included) carries it.
@@ -87,11 +144,13 @@ export function release({ gh, repo, workDir, log = console.log, ...raw }) {
     fail(`the artifact must hold one NSIS (*-setup.exe) and one MSI, and nothing else; it holds: ${files.map((file) => basename(file)).join(", ") || "nothing"}`);
   }
   const installers = [
-    { kind: "NSIS", path: nsis[0], expected: input.nsisSha256 },
-    { kind: "MSI", path: msi[0], expected: input.msiSha256 },
+    { kind: "NSIS", path: nsis[0], recorded: record.nsis },
+    { kind: "MSI", path: msi[0], recorded: record.msi },
   ];
   for (const installer of installers) {
     installer.name = basename(installer.path);
+    installer.expected = installer.recorded.sha256;
+    if (installer.name !== installer.recorded.name) fail(`the artifact's ${installer.kind} is ${installer.name}, the acceptance record names ${installer.recorded.name}`);
     if (!installer.name.includes(`_${version}_`)) fail(`the ${installer.kind} ${installer.name} is not version ${version}`);
     const actual = sha256(installer.path);
     if (actual !== installer.expected) fail(`the ${installer.kind} ${installer.name} has SHA-256 ${actual}, the acceptance record says ${installer.expected}`);
@@ -152,7 +211,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     if (!options.repo || !options.workDir) fail("GITHUB_REPOSITORY and RUNNER_TEMP are required");
     if (process.argv[2] === "cleanup") cleanup(options);
-    else release({ ...options, tag: env.TAG, commit: env.COMMIT, nsisSha256: env.NSIS_SHA256, msiSha256: env.MSI_SHA256, summary: env.SUMMARY });
+    else release({ ...options, tag: env.TAG, record: env.ACCEPTANCE_RECORD, summary: env.SUMMARY });
   } catch (error) {
     console.error(`::error::${error.message}`);
     process.exit(1);

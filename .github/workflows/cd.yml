@@ -1,12 +1,14 @@
 name: Release
 
-# Started by hand after the acceptance check passes (#734). It builds nothing: it
-# takes the installers the candidate commit's main CI built and checked
-# (`pullcept-installers-<commit>`), matches them against the SHA-256 the
-# acceptance issue records, and only then creates the release as a draft,
-# attaches them, and publishes it as Latest. A missing or failed run, an expired
-# artifact, a missing file or a SHA-256 mismatch fails the run with the reason
-# and publishes nothing; there is no fallback to a fresh build.
+# Started by hand after the acceptance check passes (#734). It builds nothing.
+# The candidate commit and both installers' SHA-256 are read from the acceptance
+# result comment (format: docs/requirements/ci-cd.md R-8), which must sit on an
+# `acceptance` issue whose body names that same commit as its current candidate.
+# It takes that commit's push-to-main CI artifact (`pullcept-installers-<commit>`),
+# matches it against the record, and only then creates the release as a draft at
+# that commit, attaches the installers, and publishes it as Latest. Any missing or
+# mismatching piece fails the run with the reason and publishes nothing; there is
+# no fallback to a fresh build.
 on:
   workflow_dispatch:
     inputs:
@@ -14,16 +16,8 @@ on:
         description: "Release tag (vMAJOR.MINOR.PATCH)"
         required: true
         type: string
-      commit:
-        description: "Candidate commit on main (full 40-digit SHA) the acceptance check ran on"
-        required: true
-        type: string
-      nsis_sha256:
-        description: "SHA-256 of the NSIS installer (*-setup.exe) in the acceptance record"
-        required: true
-        type: string
-      msi_sha256:
-        description: "SHA-256 of the MSI installer in the acceptance record"
+      acceptance_record:
+        description: "The acceptance result comment on the acceptance issue (its URL or id)"
         required: true
         type: string
       summary:
@@ -53,9 +47,7 @@ jobs:
       - name: Match the CI installers against the acceptance record, attach them and publish
         env:
           TAG: ${{ inputs.tag }}
-          COMMIT: ${{ inputs.commit }}
-          NSIS_SHA256: ${{ inputs.nsis_sha256 }}
-          MSI_SHA256: ${{ inputs.msi_sha256 }}
+          ACCEPTANCE_RECORD: ${{ inputs.acceptance_record }}
           SUMMARY: ${{ inputs.summary }}
         run: node scripts/release-verified.mjs
 

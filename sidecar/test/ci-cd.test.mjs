@@ -180,7 +180,7 @@ test("ci-cd R-5: the release is started by hand, builds nothing and runs the ver
   assert.match(CD, /^on:\n {2}workflow_dispatch:\n {4}inputs:\n/m);
   const triggers = CD.match(/^on:\n((?: .*\n|\n)*)/m)[1].match(/^ {2}[\w-]+:/gm);
   assert.deepEqual(triggers, ["  workflow_dispatch:"], "nothing but a dispatch starts it");
-  for (const input of ["tag", "commit", "nsis_sha256", "msi_sha256", "summary"]) {
+  for (const input of ["tag", "acceptance_record", "summary"]) {
     assert.match(CD, new RegExp(`^ {6}${input}:\\n(?: {8}.*\\n)*? {8}required: true$`, "m"), `the ${input} input is required`);
   }
   const all = jobs(CD);
@@ -197,10 +197,12 @@ test("ci-cd R-5: the release is started by hand, builds nothing and runs the ver
   ]);
   // Inputs reach the script through the environment, never spliced into the command.
   const step = release.steps[run];
-  for (const [env, input] of [["TAG", "tag"], ["COMMIT", "commit"], ["NSIS_SHA256", "nsis_sha256"], ["MSI_SHA256", "msi_sha256"], ["SUMMARY", "summary"]]) {
+  for (const [env, input] of [["TAG", "tag"], ["ACCEPTANCE_RECORD", "acceptance_record"], ["SUMMARY", "summary"]]) {
     assert.match(step.text, new RegExp(`^ +${env}: \\$\\{\\{ inputs\\.${input} \\}\\}$`, "m"));
   }
   assert.doesNotMatch(step.run, /inputs\./);
+  // The commit and the SHA-256 come from the acceptance record, never from whoever starts the run.
+  assert.doesNotMatch(CD, /^ {6}(commit|\w*sha256\w*):/m);
   assert.doesNotMatch(step.text, /continue-on-error|if:/, "a failed match stops the job");
   assert.match(release.steps[cleanup].text, /if: \$\{\{ failure\(\) \|\| cancelled\(\) \}\}/);
 });
