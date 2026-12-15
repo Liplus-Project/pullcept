@@ -33,20 +33,20 @@
 
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
-pub mod codex;
-pub mod heartbeat;
-pub mod hook_activity;
 pub mod claude_limit;
 pub mod claude_notice;
 pub mod claude_resume;
+pub mod codex;
+pub mod heartbeat;
+pub mod hook_activity;
+pub mod mcp_observer;
 pub mod permission_prompt;
 pub mod prompt_hold;
-pub mod usage;
 pub mod room_status;
-pub mod work_status;
-pub mod status_projection;
-pub mod mcp_observer;
 pub mod session_control;
+pub mod status_projection;
+pub mod usage;
+pub mod work_status;
 
 /// Prefix of the name the sidecar is registered under in `.mcp.json`.
 ///
@@ -259,7 +259,10 @@ pub fn plain_path(path: &Path) -> PathBuf {
         return PathBuf::from(format!(r"\\{rest}"));
     }
     match text.strip_prefix(r"\\?\") {
-        Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.as_bytes()[0].is_ascii_alphabetic() => {
+        Some(rest)
+            if rest.as_bytes().get(1) == Some(&b':')
+                && rest.as_bytes()[0].is_ascii_alphabetic() =>
+        {
             PathBuf::from(rest)
         }
         _ => path.to_path_buf(),
@@ -704,7 +707,11 @@ pub fn session_id_launch_args(base: &[String], cli: Option<Cli>) -> Vec<String> 
 /// its launch (#156, 決定5).
 pub fn resume_launch_args(resume: &[String], options: &[String], cli: Cli) -> Vec<String> {
     let mut args = resume.to_vec();
-    let carried = if cli == Cli::CodexCli { options } else { carried_launch_options(options) };
+    let carried = if cli == Cli::CodexCli {
+        options
+    } else {
+        carried_launch_options(options)
+    };
     args.extend(cli.without_session_id_args(carried));
     args
 }
@@ -1127,13 +1134,16 @@ pub fn activity_hook_settings(port: u16, room_id: &str, account_id: &str) -> Val
             }]),
         );
     }
-    hooks.insert("StopFailure".into(), json!([{
-        "matcher": "rate_limit",
-        "hooks": [{"type": "http", "url": claude_notice::url(port, room_id, account_id),
-            "headers": {"Authorization": format!("Bearer ${{{ROOM_TOKEN_ENV}}}"),
-                "X-Pullcept-Claude-Launch": format!("${{{}}}", claude_limit::LAUNCH_ENV)},
-            "allowedEnvVars": [ROOM_TOKEN_ENV, claude_limit::LAUNCH_ENV], "timeout": 5}]
-    }]));
+    hooks.insert(
+        "StopFailure".into(),
+        json!([{
+            "matcher": "rate_limit",
+            "hooks": [{"type": "http", "url": claude_notice::url(port, room_id, account_id),
+                "headers": {"Authorization": format!("Bearer ${{{ROOM_TOKEN_ENV}}}"),
+                    "X-Pullcept-Claude-Launch": format!("${{{}}}", claude_limit::LAUNCH_ENV)},
+                "allowedEnvVars": [ROOM_TOKEN_ENV, claude_limit::LAUNCH_ENV], "timeout": 5}]
+        }]),
+    );
     Value::Object(hooks)
 }
 
@@ -1176,7 +1186,10 @@ impl SeatReport {
         hooks["SessionStart"] = json!([{"hooks": [
             {"type": "command", "command": started, "timeout": ACTIVITY_HOOK_TIMEOUT_SECS}
         ]}]);
-        Some(Self { status_command, hooks })
+        Some(Self {
+            status_command,
+            hooks,
+        })
     }
 }
 
@@ -1635,7 +1648,10 @@ pub fn split_launch_options(text: &str) -> Vec<String> {
 /// or `node` by name in a development tree. `.mcp.json` is read by the CLI and
 /// spawned without a shell, so a path holding a space is carried as it is.
 fn spawn_form(sidecar: &Sidecar) -> (String, Vec<String>) {
-    (plain_path(&sidecar.node).to_string_lossy().to_string(), sidecar.args())
+    (
+        plain_path(&sidecar.node).to_string_lossy().to_string(),
+        sidecar.args(),
+    )
 }
 
 /// The `.mcp.json` at `dir`, parsed, or an empty object when there is none.
@@ -1856,8 +1872,7 @@ mod tests {
     fn registers_the_room_server_when_no_config_exists() {
         let scratch = Scratch::new();
         let sidecar = dev_sidecar();
-        let path =
-            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
 
         let json = read(&path);
         let server = &json["mcpServers"][server_name_for(LIN, ROOM)];
@@ -1915,7 +1930,10 @@ mod tests {
         let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         let server = &read(&path)["mcpServers"][server_name_for(LIN, ROOM)];
         assert_eq!(server["command"], r"C:\Program Files\pullcept\node.exe");
-        assert_eq!(server["args"], json!([r"C:\Program Files\pullcept\sidecar\index.mjs"]));
+        assert_eq!(
+            server["args"],
+            json!([r"C:\Program Files\pullcept\sidecar\index.mjs"])
+        );
         assert_eq!(
             sidecar.beside("status.mjs"),
             PathBuf::from(r"C:\Program Files\pullcept\sidecar\status.mjs")
@@ -1945,13 +1963,20 @@ mod tests {
             // Not a drive and not UNC: there is no plain form to write.
             (r"\\?\Volume{0}\a", r"\\?\Volume{0}\a"),
         ] {
-            assert_eq!(plain_path(Path::new(given)), PathBuf::from(plain), "{given}");
+            assert_eq!(
+                plain_path(Path::new(given)),
+                PathBuf::from(plain),
+                "{given}"
+            );
         }
-        assert_eq!(verbatim_sidecar().plain(), Sidecar {
-            node: PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\node.exe"),
-            runner: None,
-            entry: PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"),
-        });
+        assert_eq!(
+            verbatim_sidecar().plain(),
+            Sidecar {
+                node: PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\node.exe"),
+                runner: None,
+                entry: PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"),
+            }
+        );
     }
 
     #[test]
@@ -1964,10 +1989,19 @@ mod tests {
         let written = std::fs::read_to_string(&path).expect("read");
         assert!(!written.contains(r"\\\\?"), "{written}");
         let server = &read(&path)["mcpServers"][server_name_for(LIN, ROOM)];
-        assert_eq!(server["command"], r"C:\Users\smile\AppData\Local\pullcept\node.exe");
-        assert_eq!(server["args"], json!([r"C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"]));
+        assert_eq!(
+            server["command"],
+            r"C:\Users\smile\AppData\Local\pullcept\node.exe"
+        );
+        assert_eq!(
+            server["args"],
+            json!([r"C:\Users\smile\AppData\Local\pullcept\sidecar\index.mjs"])
+        );
         let status = sidecar.beside("status.mjs");
-        assert_eq!(status, PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\sidecar\status.mjs"));
+        assert_eq!(
+            status,
+            PathBuf::from(r"C:\Users\smile\AppData\Local\pullcept\sidecar\status.mjs")
+        );
         let url = status_hook_url(1234, ROOM, LIN);
         assert_eq!(
             status_line_command(&sidecar.node, &status, &url),
@@ -1990,8 +2024,7 @@ mod tests {
         let scratch = Scratch::new();
         let sidecar = dev_sidecar();
 
-        let path =
-            register_sidecar(scratch.path(), &registration(&sidecar)).expect("no history");
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("no history");
         let json = read(&path);
         assert!(
             !json["mcpServers"][server_name_for(LIN, ROOM)]["env"]
@@ -2014,8 +2047,7 @@ mod tests {
 
         // And back again, on the same file: the entry is rewritten whole, so
         // the key goes when the state does.
-        let path =
-            register_sidecar(scratch.path(), &registration(&sidecar)).expect("no history");
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("no history");
         let json = read(&path);
         assert!(
             !json["mcpServers"][server_name_for(LIN, ROOM)]["env"]
@@ -2038,8 +2070,7 @@ mod tests {
         .expect("seed");
 
         let sidecar = dev_sidecar();
-        let path =
-            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
 
         let json = read(&path);
         assert_eq!(json["mcpServers"]["theirs"]["command"], "their-server");
@@ -2163,8 +2194,7 @@ mod tests {
         .expect("seed");
 
         let sidecar = dev_sidecar();
-        let path =
-            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
 
         let json = read(&path);
         let servers = json["mcpServers"].as_object().expect("servers");
@@ -2199,7 +2229,10 @@ mod tests {
         // slug alike still get two. The uniqueness lives in the hash, and the
         // ids the app mints do not lean on the slug for it.
         assert!(server_name_for("マスター", ROOM).starts_with("pullcept-room-"));
-        assert_ne!(server_name_for("マスター", ROOM), server_name_for("ますたー", ROOM));
+        assert_ne!(
+            server_name_for("マスター", ROOM),
+            server_name_for("ますたー", ROOM)
+        );
         assert_ne!(server_name_for("Lin", ROOM), server_name_for("lin!", ROOM));
         // Nothing outside the set a console and a JSON key both leave alone.
         assert!(server_name_for("Lin さん / 2", "部屋 1")
@@ -2299,7 +2332,10 @@ mod tests {
         .map(|s| s.to_string())
         .collect();
         assert_eq!(reject_incompatible_flags(&theirs), Ok(()));
-        assert_eq!(reject_incompatible_flags(&["--channels".to_string()]), Ok(()));
+        assert_eq!(
+            reject_incompatible_flags(&["--channels".to_string()]),
+            Ok(())
+        );
         let line = launch_args(&theirs, None, &server_name_for(LIN, ROOM), None, &[], None);
         assert_eq!(&line[..3], theirs.as_slice());
         assert_eq!(
@@ -2310,7 +2346,9 @@ mod tests {
         );
         let bare = launch_args(&[], None, &server_name_for(LIN, ROOM), None, &[], None);
         assert!(
-            !bare.iter().any(|arg| arg.starts_with("server:") || arg.contains("channels")),
+            !bare
+                .iter()
+                .any(|arg| arg.starts_with("server:") || arg.contains("channels")),
             "{bare:?}"
         );
     }
@@ -2370,7 +2408,10 @@ mod tests {
             assert_eq!(settled["enabledMcpjsonServers"], json!([own()]));
         }
         // The set is `line_safe_text`'s, so a name holding a space is carried.
-        assert_eq!(declared_character(Some("character Lay")), Some("character Lay"));
+        assert_eq!(
+            declared_character(Some("character Lay")),
+            Some("character Lay")
+        );
     }
 
     #[test]
@@ -2402,7 +2443,8 @@ mod tests {
         // Absent and blank are one state: a cleared field must not launch
         // `{"outputStyle":""}`, which names no style at all.
         for character in [None, Some(""), Some("   ")] {
-            let args = settings_launch_args(&["--verbose".to_string()], character, &own(), &[], None);
+            let args =
+                settings_launch_args(&["--verbose".to_string()], character, &own(), &[], None);
             let settled: Value = serde_json::from_str(&args[2]).expect("valid JSON");
             assert!(settled.get("outputStyle").is_none(), "{character:?}");
         }
@@ -2416,9 +2458,15 @@ mod tests {
         // before the approval was added runs the same after it.
         let base = vec![SETTINGS_FLAG.to_string(), r#"{"model":"x"}"#.to_string()];
         assert_eq!(settings_launch_args(&base, None, &own(), &[], None), base);
-        assert_eq!(settings_launch_args(&base, Some("  "), &own(), &[], None), base);
+        assert_eq!(
+            settings_launch_args(&base, Some("  "), &own(), &[], None),
+            base
+        );
         let written = vec!["--settings=C:/x/settings.json".to_string()];
-        assert_eq!(settings_launch_args(&written, None, &own(), &[], None), written);
+        assert_eq!(
+            settings_launch_args(&written, None, &own(), &[], None),
+            written
+        );
     }
 
     #[test]
@@ -2477,9 +2525,12 @@ mod tests {
         )
         .expect("seed");
 
-        let others =
-            other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
-                .expect("read");
+        let others = other_room_servers(
+            scratch.path(),
+            "ws://127.0.0.1:1234",
+            &server_name_for(LIN, ROOM),
+        )
+        .expect("read");
         assert_eq!(
             others,
             vec![
@@ -2495,8 +2546,12 @@ mod tests {
         let sidecar = dev_sidecar();
         register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         assert_eq!(
-            other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
-                .expect("read"),
+            other_room_servers(
+                scratch.path(),
+                "ws://127.0.0.1:1234",
+                &server_name_for(LIN, ROOM)
+            )
+            .expect("read"),
             others
         );
     }
@@ -2505,18 +2560,26 @@ mod tests {
     fn a_directory_with_no_registrations_names_nothing() {
         let scratch = Scratch::new();
         assert!(
-            other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
-                .expect("read")
-                .is_empty(),
+            other_room_servers(
+                scratch.path(),
+                "ws://127.0.0.1:1234",
+                &server_name_for(LIN, ROOM)
+            )
+            .expect("read")
+            .is_empty(),
             "no file is not a failure: it is a directory nothing has been registered in yet"
         );
 
         let sidecar = dev_sidecar();
         register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         assert!(
-            other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
-                .expect("read")
-                .is_empty(),
+            other_room_servers(
+                scratch.path(),
+                "ws://127.0.0.1:1234",
+                &server_name_for(LIN, ROOM)
+            )
+            .expect("read")
+            .is_empty(),
             "the only entry is this account's own, and disabling it would leave it roomless"
         );
     }
@@ -2525,8 +2588,12 @@ mod tests {
     fn a_config_that_is_not_json_is_refused_before_anything_is_written() {
         let scratch = Scratch::new();
         std::fs::write(scratch.path().join(".mcp.json"), "{ not json").expect("seed");
-        let err = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &server_name_for(LIN, ROOM))
-            .expect_err("must refuse");
+        let err = other_room_servers(
+            scratch.path(),
+            "ws://127.0.0.1:1234",
+            &server_name_for(LIN, ROOM),
+        )
+        .expect_err("must refuse");
         assert!(err.contains("not valid JSON"), "{err}");
     }
 
@@ -2535,7 +2602,9 @@ mod tests {
         // `=` form included: the launch refuses the pair rather than spawning a
         // line whose two `--settings` are read in an order nobody declared.
         assert!(declares_settings(&[SETTINGS_FLAG.to_string()]));
-        assert!(declares_settings(&["--settings=C:/x/settings.json".to_string()]));
+        assert!(declares_settings(&[
+            "--settings=C:/x/settings.json".to_string()
+        ]));
         assert!(!declares_settings(&["--verbose".to_string()]));
     }
 
@@ -2554,7 +2623,9 @@ mod tests {
         );
         // The person's own options, then what the kind's conventions carry
         // (#156 / #147), then the room's settings.
-        let told = Cli::ClaudeCode.room_system_prompt(&room).expect("a safe text");
+        let told = Cli::ClaudeCode
+            .room_system_prompt(&room)
+            .expect("a safe text");
         assert_eq!(
             line[..6],
             [
@@ -2611,17 +2682,28 @@ mod tests {
         // `.mcp.json`, so the CLI does not start its sidecar at all.
         let scratch = Scratch::new();
         let sidecar = dev_sidecar();
-        let lay = RoomRegistration { account_id: LAY, agent_name: "Lay", ..registration(&sidecar) };
+        let lay = RoomRegistration {
+            account_id: LAY,
+            agent_name: "Lay",
+            ..registration(&sidecar)
+        };
         register_sidecar(scratch.path(), &lay).expect("register Lay");
         register_sidecar(scratch.path(), &registration(&sidecar)).expect("register Lin");
-        let siblings = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own())
-            .expect("siblings");
+        let siblings =
+            other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own()).expect("siblings");
         assert_eq!(siblings, vec![server_name_for(LAY, ROOM)]);
         for cli in [None, Some(Cli::ClaudeCode)] {
             let line = launch_args(&[], cli, &own(), None, &siblings, None);
-            let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+            let at = line
+                .iter()
+                .position(|arg| arg == SETTINGS_FLAG)
+                .expect("settings");
             let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
-            assert_eq!(settled["disabledMcpjsonServers"], json!(siblings), "{cli:?}");
+            assert_eq!(
+                settled["disabledMcpjsonServers"],
+                json!(siblings),
+                "{cli:?}"
+            );
         }
     }
 
@@ -2635,11 +2717,20 @@ mod tests {
             }
         });
         let limits = &line["rate_limits"];
-        assert_eq!(epoch_seconds(&limits["five_hour"]["resets_at"]), Some(1738425600));
-        assert_eq!(epoch_seconds(&limits["seven_day"]["resets_at"]), Some(1738857600));
+        assert_eq!(
+            epoch_seconds(&limits["five_hour"]["resets_at"]),
+            Some(1738425600)
+        );
+        assert_eq!(
+            epoch_seconds(&limits["seven_day"]["resets_at"]),
+            Some(1738857600)
+        );
         // A window the CLI did not send, or dropped once its reset passed.
         assert_eq!(epoch_seconds(&limits["spend_limit"]["resets_at"]), None);
-        assert_eq!(epoch_seconds(&json!({})["rate_limits"]["five_hour"]["resets_at"]), None);
+        assert_eq!(
+            epoch_seconds(&json!({})["rate_limits"]["five_hour"]["resets_at"]),
+            None
+        );
         // A fraction is taken down to its second.
         assert_eq!(epoch_seconds(&json!(1738425600.9)), Some(1738425600));
         // Nothing that is not a time.
@@ -2674,7 +2765,10 @@ mod tests {
         assert_eq!(parse_status_hook_target("/hooks/status/a/b/c"), None);
         assert_eq!(parse_status_hook_target("/hooks/status/%zz/b"), None);
         // The query form #151 shipped is not read back as a seat (#152).
-        assert_eq!(parse_status_hook_target("/hooks/status?room=a&account=b"), None);
+        assert_eq!(
+            parse_status_hook_target("/hooks/status?room=a&account=b"),
+            None
+        );
     }
 
     #[test]
@@ -2714,7 +2808,10 @@ mod tests {
             &[],
             Some(&report()),
         );
-        let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+        let at = line
+            .iter()
+            .position(|arg| arg == SETTINGS_FLAG)
+            .expect("settings");
         let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
         let hooks = settled["hooks"].as_object().expect("hooks");
         assert_eq!(
@@ -2751,7 +2848,10 @@ mod tests {
             );
         }
         assert_eq!(hooks["StopFailure"][0]["matcher"], "rate_limit");
-        assert_eq!(hooks["StopFailure"][0]["hooks"][0]["url"], claude_notice::url(1234, ROOM, LIN));
+        assert_eq!(
+            hooks["StopFailure"][0]["hooks"][0]["url"],
+            claude_notice::url(1234, ROOM, LIN)
+        );
         assert!(!hooks.contains_key("Notification"));
         // A command, for `SessionStart` takes no HTTP hook (#725). No matcher:
         // whatever started it, the conversation it names is the question.
@@ -2771,7 +2871,9 @@ mod tests {
     #[test]
     fn the_session_address_names_the_seat_and_no_other_path_does() {
         let url = session_hook_url(1234, ROOM, LIN);
-        let target = url.strip_prefix("http://127.0.0.1:1234").expect("the room's own port");
+        let target = url
+            .strip_prefix("http://127.0.0.1:1234")
+            .expect("the room's own port");
         let seat = Some((ROOM.to_string(), LIN.to_string()));
         assert_eq!(parse_session_hook_target(target), seat);
         assert_eq!(parse_status_hook_target(target), None);
@@ -2793,7 +2895,10 @@ mod tests {
         let target = url
             .strip_prefix("http://127.0.0.1:1234")
             .expect("the address is the room's own port on loopback");
-        assert_eq!(target, format!("{ACTIVITY_HOOK_PATH}/PreToolUse/{ROOM}/{LIN}"));
+        assert_eq!(
+            target,
+            format!("{ACTIVITY_HOOK_PATH}/PreToolUse/{ROOM}/{LIN}")
+        );
         assert_eq!(
             parse_activity_hook_target(target),
             Some(("PreToolUse", ROOM.to_string(), LIN.to_string()))
@@ -2814,8 +2919,14 @@ mod tests {
     fn a_target_that_is_not_a_declared_event_names_nothing() {
         let seat = format!("{ROOM}/{LIN}");
         // An event the line does not declare is not taken off the path.
-        assert_eq!(parse_activity_hook_target(&format!("/hooks/activity/StopFailure/{seat}")), None);
-        assert_eq!(parse_activity_hook_target(&format!("/hooks/activity/Notification/{seat}")), None);
+        assert_eq!(
+            parse_activity_hook_target(&format!("/hooks/activity/StopFailure/{seat}")),
+            None
+        );
+        assert_eq!(
+            parse_activity_hook_target(&format!("/hooks/activity/Notification/{seat}")),
+            None
+        );
         for event in ACTIVITY_HOOK_EVENTS {
             assert_eq!(
                 parse_activity_hook_target(&format!("/hooks/activity/{event}/{seat}")),
@@ -2826,10 +2937,22 @@ mod tests {
             parse_activity_hook_target(&format!("/hooks/activity/pretooluse/{seat}")),
             None
         );
-        assert_eq!(parse_activity_hook_target("/hooks/activity/PreToolUse"), None);
-        assert_eq!(parse_activity_hook_target("/hooks/activity/PreToolUse/a"), None);
-        assert_eq!(parse_activity_hook_target("/hooks/activity/PreToolUse/a/b/c"), None);
-        assert_eq!(parse_activity_hook_target(&format!("/hooks/status/{seat}")), None);
+        assert_eq!(
+            parse_activity_hook_target("/hooks/activity/PreToolUse"),
+            None
+        );
+        assert_eq!(
+            parse_activity_hook_target("/hooks/activity/PreToolUse/a"),
+            None
+        );
+        assert_eq!(
+            parse_activity_hook_target("/hooks/activity/PreToolUse/a/b/c"),
+            None
+        );
+        assert_eq!(
+            parse_activity_hook_target(&format!("/hooks/status/{seat}")),
+            None
+        );
         assert_eq!(
             parse_activity_hook_target(&format!("/hooks/activityX/PreToolUse/{seat}")),
             None
@@ -2909,13 +3032,18 @@ mod tests {
         let short_script = PathBuf::from(r"C:\PROGRA~1\pullcept\sidecar\status.mjs");
         assert_eq!(
             status_line_command(&short, &short_script, &url),
-            Some(format!("C:/PROGRA~1/pullcept/node.exe C:/PROGRA~1/pullcept/sidecar/status.mjs {url}"))
+            Some(format!(
+                "C:/PROGRA~1/pullcept/node.exe C:/PROGRA~1/pullcept/sidecar/status.mjs {url}"
+            ))
         );
         // The long form of either is still refused, not quoted: Git Bash and
         // PowerShell share no quoting for a program path.
         let spaced = PathBuf::from(r"C:\Program Files\pullcept\node.exe");
         assert_eq!(status_line_command(&spaced, &short_script, &url), None);
-        assert_eq!(status_line_command(&short, &PathBuf::from("C:/ゆーざ/status.mjs"), &url), None);
+        assert_eq!(
+            status_line_command(&short, &PathBuf::from("C:/ゆーざ/status.mjs"), &url),
+            None
+        );
     }
 
     #[test]
@@ -2927,7 +3055,15 @@ mod tests {
         );
         // At the start Bash would expand it to a home directory.
         assert_eq!(line_word(Path::new("~/x.mjs")), None);
-        for hazard in ["C:/a b/x", "C:/a(b)/x", "C:/a&b/x", "C:/a%b/x", "C:/ゆ/x", "C:/a\"b/x", ""] {
+        for hazard in [
+            "C:/a b/x",
+            "C:/a(b)/x",
+            "C:/a&b/x",
+            "C:/a%b/x",
+            "C:/ゆ/x",
+            "C:/a\"b/x",
+            "",
+        ] {
             assert_eq!(line_word(Path::new(hazard)), None, "{hazard}");
         }
     }
@@ -2940,12 +3076,18 @@ mod tests {
             .expect("a path with nothing to escape");
         // Forward slashes: Git Bash eats an unquoted `\` before the script is
         // ever run (Claude Code docs, `statusline`, read 2026-09-17).
-        assert_eq!(command, format!("node C:/pullcept/sidecar/src/status.mjs {url}"));
+        assert_eq!(
+            command,
+            format!("node C:/pullcept/sidecar/src/status.mjs {url}")
+        );
         let report =
             SeatReport::for_seat(Path::new("node"), &script, 1234, ROOM, LIN).expect("safe path");
         assert_eq!(report.status_command, command);
         let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &[], Some(&report));
-        let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+        let at = line
+            .iter()
+            .position(|arg| arg == SETTINGS_FLAG)
+            .expect("settings");
         let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
         assert_eq!(settled["statusLine"]["type"], json!("command"));
         assert_eq!(settled["statusLine"]["command"], json!(command));
@@ -2985,7 +3127,10 @@ mod tests {
             std::slice::from_ref(&lay),
             Some(&report),
         );
-        let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+        let at = line
+            .iter()
+            .position(|arg| arg == SETTINGS_FLAG)
+            .expect("settings");
         let settings = &line[at + 1];
         for ch in ['&', '|', '<', '>', '^', '(', ')'] {
             assert!(
@@ -3007,7 +3152,10 @@ mod tests {
         let script = PathBuf::from(r"C:\Program Files (x86)\pullcept\status.mjs");
         assert_eq!(status_line_command(Path::new("node"), &script, &url), None);
         let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &[], None);
-        let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+        let at = line
+            .iter()
+            .position(|arg| arg == SETTINGS_FLAG)
+            .expect("settings");
         let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
         assert!(settled.get("statusLine").is_none());
     }
@@ -3056,8 +3204,7 @@ mod tests {
         // found" prompt, with no `say_to_room` to answer through.
         let scratch = Scratch::new();
         let sidecar = dev_sidecar();
-        let path =
-            register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
+        let path = register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
         let registered = read(&path)["mcpServers"]
             .as_object()
             .expect("servers")
@@ -3074,7 +3221,10 @@ mod tests {
             &[],
             None,
         );
-        assert_eq!(args[..2], ["--verbose".to_string(), SETTINGS_FLAG.to_string()]);
+        assert_eq!(
+            args[..2],
+            ["--verbose".to_string(), SETTINGS_FLAG.to_string()]
+        );
         let settled: Value = serde_json::from_str(&args[2]).expect("valid JSON");
         assert_eq!(settled["enabledMcpjsonServers"], json!([registered]));
     }
@@ -3122,8 +3272,8 @@ mod tests {
         std::fs::write(&local, &written).expect("write");
         let sidecar = dev_sidecar();
         register_sidecar(scratch.path(), &registration(&sidecar)).expect("register");
-        let disabled = other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own())
-            .expect("siblings");
+        let disabled =
+            other_room_servers(scratch.path(), "ws://127.0.0.1:1234", &own()).expect("siblings");
         let line = launch_args(&[], Some(Cli::ClaudeCode), &own(), None, &disabled, None);
         assert!(line.iter().any(|arg| arg == SETTINGS_FLAG));
         assert_eq!(std::fs::read_to_string(&local).expect("read"), written);
@@ -3170,11 +3320,21 @@ mod tests {
         let home = PathBuf::from(r"C:\Users\smile");
         assert_eq!(
             transcript_path(&home, Path::new(r"C:\Users\smile\Code"), "0f5a-uuid"),
-            Some(home.join(".claude").join("projects").join("C--Users-smile-Code").join("0f5a-uuid.jsonl"))
+            Some(
+                home.join(".claude")
+                    .join("projects")
+                    .join("C--Users-smile-Code")
+                    .join("0f5a-uuid.jsonl")
+            )
         );
         assert_eq!(
             transcript_path(&home, Path::new(r"C:\Users\smile\Claude"), "0f5a-uuid"),
-            Some(home.join(".claude").join("projects").join("C--Users-smile-Claude").join("0f5a-uuid.jsonl"))
+            Some(
+                home.join(".claude")
+                    .join("projects")
+                    .join("C--Users-smile-Claude")
+                    .join("0f5a-uuid.jsonl")
+            )
         );
     }
 
@@ -3235,7 +3395,10 @@ mod tests {
             Cli::of_command(r"C:\Users\smile\AppData\claude.exe"),
             Some(Cli::ClaudeCode)
         );
-        assert_eq!(Cli::of_command("/usr/local/bin/claude"), Some(Cli::ClaudeCode));
+        assert_eq!(
+            Cli::of_command("/usr/local/bin/claude"),
+            Some(Cli::ClaudeCode)
+        );
         assert_eq!(Cli::of_command("  claude  "), Some(Cli::ClaudeCode));
         // Not the word wherever it appears: a different program is a different
         // program, and the kind it gets is the one that assumes nothing.
@@ -3252,13 +3415,19 @@ mod tests {
         let line = session_id_launch_args(&base, Some(Cli::ClaudeCode));
         assert_eq!(
             line,
-            vec!["--dangerously-skip-permissions", "--session-id", "{session_id}"]
+            vec![
+                "--dangerously-skip-permissions",
+                "--session-id",
+                "{session_id}"
+            ]
         );
         // And it is the placeholder that lands there, so the one substitution
         // over the composed line fills it.
         assert!(declares_session_id(&line));
         assert_eq!(
-            substitute_session_id(&line, "0f5a-uuid").last().map(String::as_str),
+            substitute_session_id(&line, "0f5a-uuid")
+                .last()
+                .map(String::as_str),
             Some("0f5a-uuid")
         );
     }
@@ -3271,7 +3440,10 @@ mod tests {
         assert_eq!(session_id_launch_args(&base, None), base);
 
         let line = launch_args(&base, None, &own(), None, &[], Some(&report()));
-        let at = line.iter().position(|arg| arg == SETTINGS_FLAG).expect("settings");
+        let at = line
+            .iter()
+            .position(|arg| arg == SETTINGS_FLAG)
+            .expect("settings");
         let settled: Value = serde_json::from_str(&line[at + 1]).expect("valid JSON");
         // The room's own approval still rides: that is what every session in
         // the room needs, whatever CLI it is (#143).
@@ -3281,7 +3453,10 @@ mod tests {
         // And neither is it told what the room's tool is called: the flag that
         // would carry it is Claude Code's, and an unknown flag ends a launch
         // (#147).
-        assert!(!line.iter().any(|arg| arg == APPEND_SYSTEM_PROMPT_FLAG), "{line:?}");
+        assert!(
+            !line.iter().any(|arg| arg == APPEND_SYSTEM_PROMPT_FLAG),
+            "{line:?}"
+        );
     }
 
     /// The failure #167 observed: a resumed session came back without
@@ -3308,8 +3483,14 @@ mod tests {
         // Still the one place for an id, so the composition hands the CLI no
         // `--session-id` beside `--resume`.
         let composed = launch_args(&line, Some(Cli::ClaudeCode), &own(), None, &[], None);
-        assert!(!composed.iter().any(|arg| arg == "--session-id"), "{composed:?}");
-        assert_eq!(&composed[..3], &["--resume", "{session_id}", "--dangerously-skip-permissions"]);
+        assert!(
+            !composed.iter().any(|arg| arg == "--session-id"),
+            "{composed:?}"
+        );
+        assert_eq!(
+            &composed[..3],
+            &["--resume", "{session_id}", "--dangerously-skip-permissions"]
+        );
     }
 
     /// 制約: the convention's own flag names an id, and the resume words
@@ -3321,9 +3502,12 @@ mod tests {
             "--verbose --session-id {session_id}",
             "--verbose --session-id={session_id}",
         ] {
-            let line =
-                resume_launch_args(&resume, &split_launch_options(written), Cli::ClaudeCode);
-            assert_eq!(line, vec!["--resume", "{session_id}", "--verbose"], "{written}");
+            let line = resume_launch_args(&resume, &split_launch_options(written), Cli::ClaudeCode);
+            assert_eq!(
+                line,
+                vec!["--resume", "{session_id}", "--verbose"],
+                "{written}"
+            );
         }
     }
 
@@ -3343,7 +3527,11 @@ mod tests {
     /// given a second one. Both are what the migration takes back out.
     #[test]
     fn a_line_that_already_names_the_flag_is_not_given_a_second_one() {
-        for written in ["--session-id {session_id}", "--session-id=abc", "--session-id abc"] {
+        for written in [
+            "--session-id {session_id}",
+            "--session-id=abc",
+            "--session-id abc",
+        ] {
             let base = split_launch_options(written);
             assert_eq!(
                 session_id_launch_args(&base, Some(Cli::ClaudeCode)),
@@ -3494,7 +3682,8 @@ mod tests {
     /// Rewriting the list would drop the element that says why.
     #[test]
     fn an_argument_that_is_not_a_string_is_left_where_it_is() {
-        let root = migrated(r#"{"accounts":[{"id":"a","command":"claude","args":["--session-id",7]}]}"#);
+        let root =
+            migrated(r#"{"accounts":[{"id":"a","command":"claude","args":["--session-id",7]}]}"#);
         assert_eq!(root["accounts"][0]["kind"], json!("claude_code"));
         assert_eq!(root["accounts"][0]["args"], json!(["--session-id", 7]));
     }
@@ -3508,14 +3697,22 @@ mod tests {
         // never arrive, and it answers into its terminal (#147). A name it can
         // call before either has arrived is what this puts on the line.
         let room = server_name_for(LIN, ROOM);
-        let told = Cli::ClaudeCode.room_system_prompt(&room).expect("a safe text");
-        assert!(told.contains(&format!("mcp__{room}__say_to_room")), "{told}");
+        let told = Cli::ClaudeCode
+            .room_system_prompt(&room)
+            .expect("a safe text");
+        assert!(
+            told.contains(&format!("mcp__{room}__say_to_room")),
+            "{told}"
+        );
         // The room's tool, not the channel that delivered the post: a room
         // reached some other way does not make the text wrong (#147, 決定4).
         assert!(!told.contains("channel"), "{told}");
         // And the fact the terminal is not a way of being heard, which is the
         // half that says why the tool has to be called at all.
-        assert!(told.contains("Terminal output does not reach the room"), "{told}");
+        assert!(
+            told.contains("Terminal output does not reach the room"),
+            "{told}"
+        );
         // The rules themselves stay in one place, the room server's
         // `instructions`; this only points there (#301), on both kinds.
         assert!(told.contains(&format!("The detailed rules of the room are in the instructions of the room MCP server mcp__{room}. Follow them once they arrive.")), "{told}");
@@ -3525,7 +3722,9 @@ mod tests {
         // the longest server name this app composes still leaves the rest of
         // the line to the person's own options.
         let longest = server_name_for(&"a".repeat(64), &"b".repeat(64));
-        let long = Cli::ClaudeCode.room_system_prompt(&longest).expect("a safe text");
+        let long = Cli::ClaudeCode
+            .room_system_prompt(&longest)
+            .expect("a safe text");
         assert!(long.len() < 512, "{} characters", long.len());
     }
 
@@ -3557,7 +3756,10 @@ mod tests {
             .room_system_prompt(&server_name_for(LIN, ROOM))
             .expect("a safe text");
         for ch in ['&', '|', '<', '>', '^', '(', ')', '"', '%'] {
-            assert!(!told.contains(ch), "{ch:?} must not reach the launch line: {told}");
+            assert!(
+                !told.contains(ch),
+                "{ch:?} must not reach the launch line: {told}"
+            );
         }
     }
 
@@ -3607,8 +3809,16 @@ mod tests {
         let base = split_launch_options("--add-dir C:/Program(1) --dangerously-skip-permissions");
         assert_eq!(carried_launch_options(&base), &[] as &[String]);
         let line = launch_args(&base, Some(Cli::ClaudeCode), &own(), None, &[], None);
-        assert!(!line.iter().any(|arg| arg.contains("Program(1)")), "{line:?}");
-        assert!(!line.iter().any(|arg| arg == "--dangerously-skip-permissions"), "{line:?}");
+        assert!(
+            !line.iter().any(|arg| arg.contains("Program(1)")),
+            "{line:?}"
+        );
+        assert!(
+            !line
+                .iter()
+                .any(|arg| arg == "--dangerously-skip-permissions"),
+            "{line:?}"
+        );
         // What the room itself needs is still on it: the launch is not what is
         // lost here, and the app's own additions were never the person's to
         // break.
@@ -3644,7 +3854,9 @@ mod tests {
 
     #[test]
     fn the_resume_line_of_a_kind_names_where_the_id_goes() {
-        let line = Cli::ClaudeCode.resume_command().expect("Claude Code resumes");
+        let line = Cli::ClaudeCode
+            .resume_command()
+            .expect("Claude Code resumes");
         assert!(line.contains(SESSION_ID_PLACEHOLDER), "{line}");
         let mut parts = split_launch_options(line);
         assert_eq!(parts.remove(0), "claude");
@@ -3654,7 +3866,10 @@ mod tests {
 
 /// Account addressing is the optional nickname, falling back for legacy/blank settings.
 pub fn address_name<'a>(name: &'a str, nickname: Option<&'a str>) -> &'a str {
-    nickname.map(str::trim).filter(|name| !name.is_empty()).unwrap_or_else(|| name.trim())
+    nickname
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| name.trim())
 }
 
 #[cfg(test)]

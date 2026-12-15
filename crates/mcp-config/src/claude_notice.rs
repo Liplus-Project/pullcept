@@ -221,9 +221,13 @@ pub fn stopped(name: &str, stop: &Stop, clock: Option<&str>, resume: bool) -> St
         .map(|c| format!("解除予定は {c} です。"))
         .unwrap_or_else(|| "解除予定は不明です。".into());
     let action = match (stop.subject == "parent", clock.is_some()) {
-        (true, true) if resume => "解除予定時刻を過ぎたら、Pullcept が端末へ再開の指示を一度打ちます。",
+        (true, true) if resume => {
+            "解除予定時刻を過ぎたら、Pullcept が端末へ再開の指示を一度打ちます。"
+        }
         (true, true) => RESUME_OFF,
-        (true, false) => "解除予定が分からないため、自動では再開を試しません。端末で手動再開できます。",
+        (true, false) => {
+            "解除予定が分からないため、自動では再開を試しません。端末で手動再開できます。"
+        }
         (false, _) => "子の停止だけでは親の停止・回復を判定しません。",
     };
     format!("{who} は利用上限で停止しました。{reset}{action}")
@@ -504,7 +508,12 @@ mod tests {
         // of holding posts (#401).
         let known = stopped("seat", &parent, Some("10月10日 01:20"), true);
         // The stop itself is still told to the whole room (#401 item 5).
-        assert!(known.starts_with("seat の親セッション は利用上限で停止しました。解除予定は 10月10日 01:20 です。"), "{known}");
+        assert!(
+            known.starts_with(
+                "seat の親セッション は利用上限で停止しました。解除予定は 10月10日 01:20 です。"
+            ),
+            "{known}"
+        );
         assert!(known.contains("再開の指示を一度打ちます"));
         let unknown = stopped(
             "seat",
@@ -516,14 +525,26 @@ mod tests {
             true,
         );
         assert!(unknown.contains("自動では再開を試しません"));
-        assert!(reset_known("seat", &parent, "10月10日 01:20", true).contains("再開の指示を一度打ちます"));
+        assert!(reset_known("seat", &parent, "10月10日 01:20", true)
+            .contains("再開の指示を一度打ちます"));
         // Switched off (#475): the stop and its reset are still told, the
         // attempt is not promised.
         let off = stopped("seat", &parent, Some("10月10日 01:20"), false);
-        assert!(off.starts_with("seat の親セッション は利用上限で停止しました。解除予定は 10月10日 01:20 です。"), "{off}");
-        assert!(off.contains("打たない設定") && !off.contains("一度打ちます"), "{off}");
+        assert!(
+            off.starts_with(
+                "seat の親セッション は利用上限で停止しました。解除予定は 10月10日 01:20 です。"
+            ),
+            "{off}"
+        );
+        assert!(
+            off.contains("打たない設定") && !off.contains("一度打ちます"),
+            "{off}"
+        );
         let off_known = reset_known("seat", &parent, "10月10日 01:20", false);
-        assert!(off_known.contains("10月10日 01:20") && off_known.contains("打たない設定"), "{off_known}");
+        assert!(
+            off_known.contains("10月10日 01:20") && off_known.contains("打たない設定"),
+            "{off_known}"
+        );
         let child = Stop {
             subject: "child:a".into(),
             ..parent
@@ -531,13 +552,27 @@ mod tests {
         assert!(!reset_known("seat", &child, "10月10日 01:20", true).contains("再開の指示"));
         let child_stop = stopped("seat", &child, None, true);
         assert!(typed("seat", false).contains("再開の指示を打ちます"));
-        assert!(typed("seat", true).contains("まだ利用上限") && typed("seat", true).contains("もう一度"));
+        assert!(
+            typed("seat", true).contains("まだ利用上限")
+                && typed("seat", true).contains("もう一度")
+        );
         let other = other_cause("seat");
-        assert!(other.contains("利用上限以外の理由") && other.contains("打ち直しません") && other.contains("端末を見て"));
+        assert!(
+            other.contains("利用上限以外の理由")
+                && other.contains("打ち直しません")
+                && other.contains("端末を見て")
+        );
         let back = back_after_other_cause("seat");
         assert!(back.contains("再開しました") && back.contains("解消"));
         assert!(!back.contains("返信は不要") && !back.contains("保留"));
-        for text in [known, unknown, child_stop, typed("seat", false), typed("seat", true), other.clone()] {
+        for text in [
+            known,
+            unknown,
+            child_stop,
+            typed("seat", false),
+            typed("seat", true),
+            other.clone(),
+        ] {
             assert!(!text.contains("保留"), "{text}");
         }
         // The unified format (#356) is added once by the app's notice layer.
@@ -549,9 +584,19 @@ mod tests {
     #[test]
     fn a_waiting_parents_resume_is_told_without_claiming_the_parent_stopped() {
         let told = child_resume("10月13日 11:40");
-        assert!(told.contains("10月13日 11:40") && told.contains("待機したままなら") && told.contains("一度打ちます"), "{told}");
+        assert!(
+            told.contains("10月13日 11:40")
+                && told.contains("待機したままなら")
+                && told.contains("一度打ちます"),
+            "{told}"
+        );
         let typed = typed_child("seat");
-        assert!(typed.starts_with("seat のサブエージェント") && typed.contains("待機したまま") && typed.contains("再開の指示を打ちます"), "{typed}");
+        assert!(
+            typed.starts_with("seat のサブエージェント")
+                && typed.contains("待機したまま")
+                && typed.contains("再開の指示を打ちます"),
+            "{typed}"
+        );
         for text in [told, typed] {
             assert!(!text.contains("親セッション は利用上限で停止"), "{text}");
             assert!(!text.contains("返信は不要"), "{text}");

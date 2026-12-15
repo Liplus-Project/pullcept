@@ -9,7 +9,10 @@ fn main() {
     if let Some(text) = data["instructions"].as_str() {
         args.extend([
             "-c".into(),
-            format!("developer_instructions={}", mcp_config::codex::instruction_value(text)),
+            format!(
+                "developer_instructions={}",
+                mcp_config::codex::instruction_value(text)
+            ),
         ]);
     }
     println!("{}", serde_json::to_string(&args).unwrap());

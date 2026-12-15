@@ -89,7 +89,10 @@ pub fn plan(options: &[String]) -> Result<Plan, String> {
                         "model_reasoning_effort" => plan.thread.effort = string_value(raw),
                         _ => {}
                     }
-                    if !matches!(key, "model" | "approval_policy" | "sandbox_mode" | "model_reasoning_effort") {
+                    if !matches!(
+                        key,
+                        "model" | "approval_policy" | "sandbox_mode" | "model_reasoning_effort"
+                    ) {
                         plan.server.extend(["-c".into(), pair.clone()]);
                     }
                 }
@@ -142,10 +145,7 @@ pub fn hook_override(keys: &[String]) -> Result<Option<String>, String> {
     }
     let mut entries = Vec::new();
     for key in keys {
-        if key.is_empty()
-            || key.contains(['\'', '%'])
-            || !crate::console_safe(key)
-        {
+        if key.is_empty() || key.contains(['\'', '%']) || !crate::console_safe(key) {
             return Err("Codex の output style hook の名前を app-server の起動行で指定できません。起動を止めました。".into());
         }
         entries.push(format!("'{key}'={{enabled=false}}"));
@@ -164,7 +164,10 @@ pub fn server_args(
 ) -> Result<Vec<String>, String> {
     let (command, sidecar_args) = super::sidecar_paths(sidecar)?;
     let mut args = plan.server.clone();
-    args.extend(["-c".into(), super::room_server_definition(own, &command, &sidecar_args)]);
+    args.extend([
+        "-c".into(),
+        super::room_server_definition(own, &command, &sidecar_args),
+    ]);
     args.extend(["-c".into(), "features.codex_hooks=true".into()]);
     if let Some(off) = hook_override(hook_keys)? {
         args.extend(["-c".into(), off]);
@@ -186,38 +189,74 @@ pub fn server_args(
 
 /// Split per-thread config from genuinely process-wide options for the pool.
 pub fn shared_options(plan: &Plan) -> Result<(Vec<String>, Value), String> {
-    let mut process = Vec::new(); let mut config = Map::new();
+    let mut process = Vec::new();
+    let mut config = Map::new();
     let mut i = 0;
     while i < plan.server.len() {
         if plan.server[i] == "-c" {
-            let pair = plan.server.get(i+1).ok_or("Codex 設定の値がありません。")?;
-            let (key,raw) = pair.split_once('=').ok_or("Codex 設定が不正です。")?;
-            if key.starts_with("hooks.") || key == "hooks" || key.starts_with("tools.") || key == "tools" || key.starts_with("mcp_servers.") || key == "mcp_servers" {
-                let value = raw.parse::<TomlValue>().map_err(|_| "Codex thread 設定が不正です。")?;
+            let pair = plan
+                .server
+                .get(i + 1)
+                .ok_or("Codex 設定の値がありません。")?;
+            let (key, raw) = pair.split_once('=').ok_or("Codex 設定が不正です。")?;
+            if key.starts_with("hooks.")
+                || key == "hooks"
+                || key.starts_with("tools.")
+                || key == "tools"
+                || key.starts_with("mcp_servers.")
+                || key == "mcp_servers"
+            {
+                let value = raw
+                    .parse::<TomlValue>()
+                    .map_err(|_| "Codex thread 設定が不正です。")?;
                 config.insert(key.into(), toml_json(&value)?);
-            } else { process.extend(["-c".into(),pair.clone()]); }
+            } else {
+                process.extend(["-c".into(), pair.clone()]);
+            }
             i += 2;
-        } else { process.push(plan.server[i].clone()); i += 1; }
+        } else {
+            process.push(plan.server[i].clone());
+            i += 1;
+        }
     }
     Ok((process, Value::Object(config)))
 }
 fn toml_json(value: &TomlValue) -> Result<Value, String> {
     Ok(match value {
-        TomlValue::String(s) => json!(s.value()), TomlValue::Boolean(v) => json!(v.value()),
-        TomlValue::Integer(v) => json!(v.value()), TomlValue::Float(v) => json!(v.value()),
-        TomlValue::Array(a) => Value::Array(a.iter().map(toml_json).collect::<Result<_,_>>()?),
-        TomlValue::InlineTable(t) => Value::Object(t.iter().map(|(k,v)| Ok((k.into(),toml_json(v)?))).collect::<Result<_,String>>()?),
+        TomlValue::String(s) => json!(s.value()),
+        TomlValue::Boolean(v) => json!(v.value()),
+        TomlValue::Integer(v) => json!(v.value()),
+        TomlValue::Float(v) => json!(v.value()),
+        TomlValue::Array(a) => Value::Array(a.iter().map(toml_json).collect::<Result<_, _>>()?),
+        TomlValue::InlineTable(t) => Value::Object(
+            t.iter()
+                .map(|(k, v)| Ok((k.into(), toml_json(v)?)))
+                .collect::<Result<_, String>>()?,
+        ),
         _ => return Err("この Codex thread 設定値は共有接続へ渡せません。".into()),
     })
 }
 
 pub fn shared_server_args(options: Vec<String>, digest: &str) -> Vec<String> {
     let mut args = options;
-    if !args.windows(2).any(|pair| pair[0]=="-c" && pair[1].split('=').next()==Some("thread_unload_delay_secs")) {
-        args.extend(["-c".into(),"thread_unload_delay_secs=0".into()]);
+    if !args.windows(2).any(|pair| {
+        pair[0] == "-c" && pair[1].split('=').next() == Some("thread_unload_delay_secs")
+    }) {
+        args.extend(["-c".into(), "thread_unload_delay_secs=0".into()]);
     }
     args.extend(["-c".into(), "features.codex_hooks=true".into()]);
-    args.extend(["app-server","--listen",LISTEN,"--ws-auth","capability-token","--ws-token-sha256",digest].map(String::from));
+    args.extend(
+        [
+            "app-server",
+            "--listen",
+            LISTEN,
+            "--ws-auth",
+            "capability-token",
+            "--ws-token-sha256",
+            digest,
+        ]
+        .map(String::from),
+    );
     args
 }
 
@@ -245,10 +284,20 @@ pub const HOLD_LOG_FILE: &str = "codex-thread-hold.log";
 fn hold_token(text: &str) -> String {
     let cleaned: String = text
         .chars()
-        .map(|c| if c.is_whitespace() || c.is_control() { '_' } else { c })
+        .map(|c| {
+            if c.is_whitespace() || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
         .take(120)
         .collect();
-    if cleaned.is_empty() { "-".into() } else { cleaned }
+    if cleaned.is_empty() {
+        "-".into()
+    } else {
+        cleaned
+    }
 }
 
 fn hold_flag(seen: Option<bool>) -> &'static str {
@@ -264,7 +313,14 @@ fn hold_flag(seen: Option<bool>) -> &'static str {
 /// in the rows whose `process_uuid` starts `pid:<backend_pid>:`. This line
 /// pins those rows and the time, and counts the Pullcept gateway connections
 /// still open to the thread. No token and no conversation text.
-pub fn held_log_line(thread: &str, status: &Value, backend_pid: u32, gateway: usize, sqlite_home: Option<&str>, at: &str) -> String {
+pub fn held_log_line(
+    thread: &str,
+    status: &Value,
+    backend_pid: u32,
+    gateway: usize,
+    sqlite_home: Option<&str>,
+    at: &str,
+) -> String {
     format!(
         "[codex-thread-hold] held thread={} at={} status={} pid={} gateway={} sqlite_home={}",
         hold_token(thread),
@@ -279,7 +335,13 @@ pub fn held_log_line(thread: &str, status: &Value, backend_pid: u32, gateway: us
 /// A stopped shared seat's observer has left `thread` (#592): whether the
 /// interrupt's answer (the turn's end) and the unsubscribe's answer were seen.
 /// `-` = not attempted.
-pub fn left_log_line(thread: &str, turn: Option<&str>, turn_ended: Option<bool>, unsubscribed: Option<bool>, at: &str) -> String {
+pub fn left_log_line(
+    thread: &str,
+    turn: Option<&str>,
+    turn_ended: Option<bool>,
+    unsubscribed: Option<bool>,
+    at: &str,
+) -> String {
     format!(
         "[codex-thread-hold] left thread={} at={} turn={} turn_ended={} unsubscribed={}",
         hold_token(thread),
@@ -292,14 +354,42 @@ pub fn left_log_line(thread: &str, turn: Option<&str>, turn_ended: Option<bool>,
 
 /// `bootstrap` (`shared-seat.mjs`) runs on the sidecar's Node.js and then
 /// runs the sidecar's own arguments in that process (#699).
-pub fn shared_room_config(config: &mut Value, own: &str, bootstrap: &std::path::Path, credential: &std::path::Path, sidecar: &crate::Sidecar, hook_keys: &[String]) {
+pub fn shared_room_config(
+    config: &mut Value,
+    own: &str,
+    bootstrap: &std::path::Path,
+    credential: &std::path::Path,
+    sidecar: &crate::Sidecar,
+    hook_keys: &[String],
+) {
     let mut tools = Map::new();
-    for name in ["say_to_room","read_room_history","list_room_topics","my_usage","status","list_account_sessions","account_session_status","control_account_session","mcp_server_status","restart_mcp_server"] { tools.insert(name.into(),json!({"approval_mode":"approve"})); }
-    let args: Vec<String> = [bootstrap, credential].into_iter().map(|p| crate::plain_path(p).to_string_lossy().to_string()).chain(sidecar.args()).collect();
+    for name in [
+        "say_to_room",
+        "read_room_history",
+        "list_room_topics",
+        "my_usage",
+        "status",
+        "list_account_sessions",
+        "account_session_status",
+        "control_account_session",
+        "mcp_server_status",
+        "restart_mcp_server",
+    ] {
+        tools.insert(name.into(), json!({"approval_mode":"approve"}));
+    }
+    let args: Vec<String> = [bootstrap, credential]
+        .into_iter()
+        .map(|p| crate::plain_path(p).to_string_lossy().to_string())
+        .chain(sidecar.args())
+        .collect();
     config[format!("mcp_servers.{own}")] = json!({"command":crate::plain_path(&sidecar.node), "args":args, "env_vars":[], "enabled":true, "tools":tools});
     if !hook_keys.is_empty() {
-        if !config["hooks.state"].is_object() { config["hooks.state"] = json!({}); }
-        for key in hook_keys { config["hooks.state"][key]["enabled"] = json!(false); }
+        if !config["hooks.state"].is_object() {
+            config["hooks.state"] = json!({});
+        }
+        for key in hook_keys {
+            config["hooks.state"][key]["enabled"] = json!(false);
+        }
     }
 }
 
@@ -418,7 +508,8 @@ pub fn resume_params(
 /// The text the new thread is given so it has a rollout before the terminal
 /// attaches (an empty thread cannot be resumed). Developer, so it puts no
 /// words in the character's mouth or in a room member's; model-free.
-pub const SEAT_OPENED: &str = "Pullcept opened this conversation as a seat in a room. Room posts arrive as user input.";
+pub const SEAT_OPENED: &str =
+    "Pullcept opened this conversation as a seat in a room. Room posts arrive as user input.";
 
 pub fn inject_params(thread_id: &str) -> Value {
     json!({
@@ -491,7 +582,9 @@ pub fn check_hooks(result: &Value, disabled: &[String]) -> Result<(), String> {
     let style_on = hooks.iter().any(|h| {
         h["eventName"] == json!("sessionStart")
             && h["enabled"] == json!(true)
-            && h["command"].as_str().is_some_and(|c| c.contains(STYLE_HELPER))
+            && h["command"]
+                .as_str()
+                .is_some_and(|c| c.contains(STYLE_HELPER))
     });
     if style_on {
         return Err("Codex app-server に止めていない Li+ の output style hook が残っています。キャラクターが二重に届くため起動を止めました。".into());
@@ -522,7 +615,14 @@ mod tests {
         );
         let server = &config["mcp_servers.own"];
         assert_eq!(server["command"], r"C:\p\node.exe");
-        assert_eq!(server["args"], json!([r"C:\p\sidecar\shared-seat.mjs", r"C:\data\seat.json", r"C:\p\sidecar\index.mjs"]));
+        assert_eq!(
+            server["args"],
+            json!([
+                r"C:\p\sidecar\shared-seat.mjs",
+                r"C:\data\seat.json",
+                r"C:\p\sidecar\index.mjs"
+            ])
+        );
         assert!(!config.to_string().contains('?'), "{config}");
     }
 
@@ -541,12 +641,24 @@ mod tests {
     }
     #[test]
     fn hold_lines_pin_the_native_log_rows_and_carry_no_free_text() {
-        let held = held_log_line("T 1", &json!({"type":"idle"}), 23956, 0, Some("C:/app data/codex-seat-sqlite/ab"), "2026-11-22T12:41:23Z");
+        let held = held_log_line(
+            "T 1",
+            &json!({"type":"idle"}),
+            23956,
+            0,
+            Some("C:/app data/codex-seat-sqlite/ab"),
+            "2026-11-22T12:41:23Z",
+        );
         assert_eq!(held, "[codex-thread-hold] held thread=T_1 at=2026-11-22T12:41:23Z status=idle pid=23956 gateway=0 sqlite_home=\"C:/app data/codex-seat-sqlite/ab\"");
-        assert!(held_log_line("T", &Value::Null, 1, 2, None, "t").ends_with("status=- pid=1 gateway=2 sqlite_home=-"));
+        assert!(held_log_line("T", &Value::Null, 1, 2, None, "t")
+            .ends_with("status=- pid=1 gateway=2 sqlite_home=-"));
         let left = left_log_line("T", Some("turn-1"), Some(true), Some(false), "t");
-        assert_eq!(left, "[codex-thread-hold] left thread=T at=t turn=turn-1 turn_ended=yes unsubscribed=no");
-        assert!(left_log_line("T", None, None, Some(true), "t").ends_with("turn=- turn_ended=- unsubscribed=yes"));
+        assert_eq!(
+            left,
+            "[codex-thread-hold] left thread=T at=t turn=turn-1 turn_ended=yes unsubscribed=no"
+        );
+        assert!(left_log_line("T", None, None, Some(true), "t")
+            .ends_with("turn=- turn_ended=- unsubscribed=yes"));
         for line in [held, left] {
             assert_eq!(line.lines().count(), 1);
         }
@@ -561,22 +673,50 @@ mod tests {
 
     #[test]
     fn yolo_effort_and_model_reach_the_thread_and_flags_beat_config() {
-        let p = planned(&["--yolo", "-c", "model_reasoning_effort=high", "-c", "model=gpt-a", "-m", "gpt-b"]).unwrap();
-        assert_eq!(p.thread, ThreadSettings {
-            model: Some("gpt-b".into()),
-            approval_policy: Some("never".into()),
-            sandbox: Some("danger-full-access".into()),
-            effort: Some("high".into()),
-        });
+        let p = planned(&[
+            "--yolo",
+            "-c",
+            "model_reasoning_effort=high",
+            "-c",
+            "model=gpt-a",
+            "-m",
+            "gpt-b",
+        ])
+        .unwrap();
+        assert_eq!(
+            p.thread,
+            ThreadSettings {
+                model: Some("gpt-b".into()),
+                approval_policy: Some("never".into()),
+                sandbox: Some("danger-full-access".into()),
+                effort: Some("high".into()),
+            }
+        );
         // Thread options do not prevent sharing a native process.
         assert!(p.server.is_empty());
         let p = planned(&["--dangerously-bypass-approvals-and-sandbox"]).unwrap();
         assert_eq!(p.thread.sandbox.as_deref(), Some("danger-full-access"));
-        let p = planned(&["-a", "on-request", "-s", "workspace-write", "--enable", "x", "-C", "sub"]).unwrap();
+        let p = planned(&[
+            "-a",
+            "on-request",
+            "-s",
+            "workspace-write",
+            "--enable",
+            "x",
+            "-C",
+            "sub",
+        ])
+        .unwrap();
         assert_eq!(p.thread.approval_policy.as_deref(), Some("on-request"));
         assert_eq!(p.thread.sandbox.as_deref(), Some("workspace-write"));
         assert_eq!(p.server, s(&["--enable", "x"]));
-        let p = planned(&["-c", "approval_policy=never", "-c", "sandbox_mode=read-only"]).unwrap();
+        let p = planned(&[
+            "-c",
+            "approval_policy=never",
+            "-c",
+            "sandbox_mode=read-only",
+        ])
+        .unwrap();
         assert_eq!(p.thread.approval_policy.as_deref(), Some("never"));
         assert_eq!(p.thread.sandbox.as_deref(), Some("read-only"));
     }
@@ -604,22 +744,62 @@ mod tests {
         let p = planned(&["-c", "tui.theme=dark"]).unwrap();
         assert!(p.server.is_empty());
         let tui = tui_args(&p, ID, "ws://127.0.0.1:5");
-        assert_eq!(&tui[..6], &["resume", ID, "--remote", "ws://127.0.0.1:5", "--remote-auth-token-env", REMOTE_TOKEN_ENV]);
-        assert_eq!(tui.last().map(String::as_str), Some(crate::codex::NO_ALT_SCREEN));
+        assert_eq!(
+            &tui[..6],
+            &[
+                "resume",
+                ID,
+                "--remote",
+                "ws://127.0.0.1:5",
+                "--remote-auth-token-env",
+                REMOTE_TOKEN_ENV
+            ]
+        );
+        assert_eq!(
+            tui.last().map(String::as_str),
+            Some(crate::codex::NO_ALT_SCREEN)
+        );
         let chosen = planned(&["-c", "tui.alternate_screen=always"]).unwrap();
         assert!(!tui_args(&chosen, ID, "ws://x").contains(&crate::codex::NO_ALT_SCREEN.to_string()));
         let own = planned(&["--no-alt-screen"]).unwrap();
-        assert_eq!(tui_args(&own, ID, "ws://x").iter().filter(|a| *a == crate::codex::NO_ALT_SCREEN).count(), 1);
+        assert_eq!(
+            tui_args(&own, ID, "ws://x")
+                .iter()
+                .filter(|a| *a == crate::codex::NO_ALT_SCREEN)
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn server_line_carries_room_hooks_and_auth_but_never_the_token() {
         let p = planned(&["-c", "model_reasoning_effort=low"]).unwrap();
         let key = r"D:\proj\.codex\hooks.json:session_start:0:1".to_string();
-        let sidecar = crate::Sidecar { node: "node".into(), runner: Some("C:/r/cli.mjs".into()), entry: "C:/r/sidecar.ts".into() };
+        let sidecar = crate::Sidecar {
+            node: "node".into(),
+            runner: Some("C:/r/cli.mjs".into()),
+            entry: "C:/r/sidecar.ts".into(),
+        };
         let args = server_args(&p, "own", &sidecar, &[key.clone()], "ab12").unwrap();
-        let tail: Vec<&str> = args.iter().rev().take(7).rev().map(String::as_str).collect();
-        assert_eq!(tail, ["app-server", "--listen", LISTEN, "--ws-auth", "capability-token", "--ws-token-sha256", "ab12"]);
+        let tail: Vec<&str> = args
+            .iter()
+            .rev()
+            .take(7)
+            .rev()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            tail,
+            [
+                "app-server",
+                "--listen",
+                LISTEN,
+                "--ws-auth",
+                "capability-token",
+                "--ws-token-sha256",
+                "ab12"
+            ]
+        );
         assert!(args.iter().any(|a| a.starts_with("mcp_servers.own=")));
         assert!(args.contains(&"features.codex_hooks=true".to_string()));
         let off = args.iter().find(|a| a.starts_with("hooks.state=")).unwrap();
@@ -627,7 +807,17 @@ mod tests {
         let value: TomlValue = off.split_once('=').unwrap().1.parse().unwrap();
         let table = value.as_inline_table().unwrap();
         assert_eq!(table.len(), 1);
-        assert_eq!(table.get(&key).unwrap().as_inline_table().unwrap().get("enabled").unwrap().as_bool(), Some(false));
+        assert_eq!(
+            table
+                .get(&key)
+                .unwrap()
+                .as_inline_table()
+                .unwrap()
+                .get("enabled")
+                .unwrap()
+                .as_bool(),
+            Some(false)
+        );
         assert!(!args.iter().any(|a| a.contains(NO_TOKEN)));
         assert!(args.iter().all(|a| !a.contains('%')));
         assert_eq!(hook_override(&[]).unwrap(), None);
@@ -638,7 +828,12 @@ mod tests {
 
     #[test]
     fn requests_carry_the_character_every_time() {
-        let settings = ThreadSettings { model: Some("m".into()), approval_policy: Some("never".into()), sandbox: Some("danger-full-access".into()), effort: Some("high".into()) };
+        let settings = ThreadSettings {
+            model: Some("m".into()),
+            approval_policy: Some("never".into()),
+            sandbox: Some("danger-full-access".into()),
+            effort: Some("high".into()),
+        };
         let start = start_params("C:/w", Some("CHAR"), &settings);
         assert_eq!(start["developerInstructions"], "CHAR");
         assert_eq!(start["approvalPolicy"], "never");
@@ -661,7 +856,10 @@ mod tests {
             .room_system_prompt("pullcept-room-lin-r1")
             .expect("a safe text");
         // The same text a Claude seat is handed on its launch line.
-        assert_eq!(Some(room.clone()), crate::Cli::ClaudeCode.room_system_prompt("pullcept-room-lin-r1"));
+        assert_eq!(
+            Some(room.clone()),
+            crate::Cli::ClaudeCode.room_system_prompt("pullcept-room-lin-r1")
+        );
         assert!(room.contains("mcp__pullcept-room-lin-r1__say_to_room"));
         assert!(room.contains("instructions of the room MCP server mcp__pullcept-room-lin-r1."));
         let character = "# ルナ\n口調は柔らかく。\n";
@@ -670,40 +868,78 @@ mod tests {
         // the loader checked are still the character's own.
         assert!(both.starts_with(character));
         assert_eq!(&both[character.len()..], format!("\n\n{room}"));
-        assert_eq!(developer_instructions(None, Some(&room)).as_deref(), Some(room.as_str()));
-        assert_eq!(developer_instructions(Some("x"), None).as_deref(), Some("x"));
+        assert_eq!(
+            developer_instructions(None, Some(&room)).as_deref(),
+            Some(room.as_str())
+        );
+        assert_eq!(
+            developer_instructions(Some("x"), None).as_deref(),
+            Some("x")
+        );
         assert_eq!(developer_instructions(Some(""), None), None);
         assert_eq!(developer_instructions(None, None), None);
         let start = start_params("C:/w", Some(&both), &ThreadSettings::default());
         let resume = resume_params(ID, "C:/w", Some(&both), &ThreadSettings::default());
-        assert_eq!(start["developerInstructions"], resume["developerInstructions"]);
-        assert!(resume["developerInstructions"].as_str().unwrap().ends_with(&room));
+        assert_eq!(
+            start["developerInstructions"],
+            resume["developerInstructions"]
+        );
+        assert!(resume["developerInstructions"]
+            .as_str()
+            .unwrap()
+            .ends_with(&room));
     }
 
     #[test]
     fn file_seats_keep_common_character_and_room_on_start_and_resume() {
         let common = "共通指示\r\n引用 \" & %PATH% 😀";
         let character = "# ルナ\r\n本文\r\n";
-        let room = crate::Cli::CodexCli.room_system_prompt("pullcept-room-luna-r1").unwrap();
-        let text = seat_instructions("file", Some(character), Some(&room), || Ok(Some(common.into()))).unwrap().unwrap();
+        let room = crate::Cli::CodexCli
+            .room_system_prompt("pullcept-room-luna-r1")
+            .unwrap();
+        let text = seat_instructions("file", Some(character), Some(&room), || {
+            Ok(Some(common.into()))
+        })
+        .unwrap()
+        .unwrap();
         assert_eq!(text, format!("{common}\n\n{character}\n\n{room}"));
         let start = start_params("C:/w", Some(&text), &ThreadSettings::default());
         let resume = resume_params(ID, "C:/w", Some(&text), &ThreadSettings::default());
         assert_eq!(start["developerInstructions"], text);
         assert_eq!(resume["developerInstructions"], text);
         for common in [None, Some(String::new())] {
-            assert_eq!(seat_instructions("file", Some(character), Some(&room), || Ok(common)).unwrap(),
-                Some(format!("{character}\n\n{room}")));
+            assert_eq!(
+                seat_instructions("file", Some(character), Some(&room), || Ok(common)).unwrap(),
+                Some(format!("{character}\n\n{room}"))
+            );
         }
-        assert_eq!(seat_instructions("file", Some(character), None, || Err("discovery failed".into())), Err("discovery failed".into()));
+        assert_eq!(
+            seat_instructions("file", Some(character), None, || Err(
+                "discovery failed".into()
+            )),
+            Err("discovery failed".into())
+        );
     }
 
     #[test]
     fn characterless_seat_keeps_the_effective_instructions() {
-        assert_eq!(seat_instructions("disabled", None, Some("ROOM"), || Ok(Some("COMMON".into()))).unwrap(), Some("COMMON\n\nROOM".into()));
-        assert_eq!(seat_instructions("disabled", None, Some("ROOM"), || Ok(None)).unwrap(), Some("ROOM".into()));
-        assert!(seat_instructions("disabled", None, Some("ROOM"), || Err("discovery failed".into())).is_err());
-        assert_eq!(seat_instructions("disabled", None, None, || panic!("no override needed")).unwrap(), None);
+        assert_eq!(
+            seat_instructions("disabled", None, Some("ROOM"), || Ok(Some("COMMON".into())))
+                .unwrap(),
+            Some("COMMON\n\nROOM".into())
+        );
+        assert_eq!(
+            seat_instructions("disabled", None, Some("ROOM"), || Ok(None)).unwrap(),
+            Some("ROOM".into())
+        );
+        assert!(seat_instructions("disabled", None, Some("ROOM"), || Err(
+            "discovery failed".into()
+        ))
+        .is_err());
+        assert_eq!(
+            seat_instructions("disabled", None, None, || panic!("no override needed")).unwrap(),
+            None
+        );
     }
 
     #[test]
@@ -711,15 +947,35 @@ mod tests {
         // Shapes as Codex 0.160.1 answered thread/start (measured 2026-10-06).
         let result = json!({"thread":{"id":ID,"path":"C:/h/sessions/r.jsonl"},"model":"gpt-5.2","approvalPolicy":"never",
             "sandbox":{"type":"dangerFullAccess"},"reasoningEffort":"low"});
-        assert_eq!(thread_of(&result).unwrap(), (ID.to_string(), Some("C:/h/sessions/r.jsonl".into())));
-        let asked = ThreadSettings { model: Some("gpt-5.2".into()), approval_policy: Some("never".into()), sandbox: Some("danger-full-access".into()), effort: Some("low".into()) };
+        assert_eq!(
+            thread_of(&result).unwrap(),
+            (ID.to_string(), Some("C:/h/sessions/r.jsonl".into()))
+        );
+        let asked = ThreadSettings {
+            model: Some("gpt-5.2".into()),
+            approval_policy: Some("never".into()),
+            sandbox: Some("danger-full-access".into()),
+            effort: Some("low".into()),
+        };
         assert!(check_settings(&result, &asked).is_ok());
         assert!(check_settings(&result, &ThreadSettings::default()).is_ok());
         for wrong in [
-            ThreadSettings { sandbox: Some("read-only".into()), ..Default::default() },
-            ThreadSettings { effort: Some("high".into()), ..Default::default() },
-            ThreadSettings { approval_policy: Some("on-request".into()), ..Default::default() },
-            ThreadSettings { model: Some("other".into()), ..Default::default() },
+            ThreadSettings {
+                sandbox: Some("read-only".into()),
+                ..Default::default()
+            },
+            ThreadSettings {
+                effort: Some("high".into()),
+                ..Default::default()
+            },
+            ThreadSettings {
+                approval_policy: Some("on-request".into()),
+                ..Default::default()
+            },
+            ThreadSettings {
+                model: Some("other".into()),
+                ..Default::default()
+            },
         ] {
             assert!(check_settings(&result, &wrong).is_err());
         }
@@ -729,10 +985,12 @@ mod tests {
     #[test]
     fn hooks_list_must_show_the_style_hook_off_and_no_other_style_handler_on() {
         let key = "C:\\p\\.codex\\hooks.json:session_start:0:1";
-        let list = |enabled: bool, extra: Value| json!({"data":[{"cwd":"C:/p","hooks":[
+        let list = |enabled: bool, extra: Value| {
+            json!({"data":[{"cwd":"C:/p","hooks":[
             {"key":"C:\\p\\.codex\\hooks.json:session_start:0:0","eventName":"sessionStart","command":"bash on-session-start.sh","enabled":true},
             {"key":key,"eventName":"sessionStart","command":"python \"C:/p/.codex/hooks/codex-output-style.py\" hook --root \"C:/p\"","enabled":enabled},
-            extra]}]});
+            extra]}]})
+        };
         let other = json!({"key":"k","eventName":"userPromptSubmit","command":"x","enabled":true});
         assert!(check_hooks(&list(false, other.clone()), &[key.into()]).is_ok());
         assert!(check_hooks(&list(true, other.clone()), &[key.into()]).is_err());
@@ -743,8 +1001,14 @@ mod tests {
 
     #[test]
     fn the_bound_port_is_read_from_the_banner() {
-        assert_eq!(listening_port("  listening on: ws://127.0.0.1:57367"), Some(57367));
-        assert_eq!(listening_port("  readyz: http://127.0.0.1:57367/readyz"), None);
+        assert_eq!(
+            listening_port("  listening on: ws://127.0.0.1:57367"),
+            Some(57367)
+        );
+        assert_eq!(
+            listening_port("  readyz: http://127.0.0.1:57367/readyz"),
+            None
+        );
         assert_eq!(listening_port("  listening on: ws://127.0.0.1:0"), None);
     }
 }

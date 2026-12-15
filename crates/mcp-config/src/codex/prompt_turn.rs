@@ -111,7 +111,9 @@ impl PromptTurns {
                 return;
             }
         }
-        if message["method"] == "turn/completed" && message["params"]["threadId"].as_str() == Some(thread_id) {
+        if message["method"] == "turn/completed"
+            && message["params"]["threadId"].as_str() == Some(thread_id)
+        {
             let Some(turn) = message["params"]["turn"]["id"].as_str() else {
                 return;
             };
@@ -164,8 +166,15 @@ mod tests {
         let mut turns = PromptTurns::default();
         assert!(turns.free());
         assert!(turns.offer("hello".into()));
-        assert!(!turns.offer("second".into()), "one prompt in flight at a time");
-        assert_eq!(turns.take(false), None, "a turn the terminal runs is not stepped on");
+        assert!(
+            !turns.offer("second".into()),
+            "one prompt in flight at a time"
+        );
+        assert_eq!(
+            turns.take(false),
+            None,
+            "a turn the terminal runs is not stepped on"
+        );
         let (id, text) = turns.take(true).expect("sent once idle");
         assert_eq!((id, text.as_str()), (FIRST_ID, "hello"));
         assert_eq!(turns.take(true), None);

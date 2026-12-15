@@ -247,14 +247,31 @@ pub fn log_line(action: &str, topic_id: &str, account_id: &str, at: &str, detail
 
 /// [`log_line`] under another bracketed tag: a Codex seat's resume log
 /// (`codex::limit::log_line`, #405) keeps the same shape.
-pub fn tagged_log_line(tag: &str, action: &str, topic_id: &str, account_id: &str, at: &str, detail: &str) -> String {
+pub fn tagged_log_line(
+    tag: &str,
+    action: &str,
+    topic_id: &str,
+    account_id: &str,
+    at: &str,
+    detail: &str,
+) -> String {
     let token = |text: &str| -> String {
         let cleaned: String = text
             .chars()
-            .map(|c| if c.is_whitespace() || c.is_control() { '_' } else { c })
+            .map(|c| {
+                if c.is_whitespace() || c.is_control() {
+                    '_'
+                } else {
+                    c
+                }
+            })
             .take(120)
             .collect();
-        if cleaned.is_empty() { "-".to_string() } else { cleaned }
+        if cleaned.is_empty() {
+            "-".to_string()
+        } else {
+            cleaned
+        }
     };
     let line = format!(
         "[{}] {} room={} account={} at={}",
@@ -314,7 +331,10 @@ mod tests {
                 next: 5032 + BACKOFF[0]
             }
         );
-        assert_eq!(r.tick(5032 + BACKOFF[0]), Some(Action::Type { retry: true }));
+        assert_eq!(
+            r.tick(5032 + BACKOFF[0]),
+            Some(Action::Type { retry: true })
+        );
         let second = r.rejected((5032 + BACKOFF[0] + 2) * 1000, None, 5032 + BACKOFF[0] + 2);
         assert_eq!(second.unwrap().next, 5032 + BACKOFF[0] + 2 + BACKOFF[1]);
         // A later reset (weekly after 5-hour) waits for that reset instead.
@@ -376,9 +396,7 @@ mod tests {
 
     /// The transcript lines the seat writes, read by the #342 state.
     fn line(uuid: &str, secs: i64, reset: Option<i64>) -> serde_json::Value {
-        let ts = chrono::DateTime::from_timestamp(secs, 0)
-            .unwrap()
-            .to_rfc3339();
+        let ts = jiff::Timestamp::from_second(secs).unwrap().to_string();
         match reset {
             Some(reset) => {
                 serde_json::json!({"type":"assistant","isSidechain":false,"sessionId":"p",
@@ -419,7 +437,10 @@ mod tests {
         );
         assert_eq!(still.map(|s| s.next), Some(5031 + BACKOFF[0]));
         assert!(state.limited);
-        assert_eq!(resume.tick(5031 + BACKOFF[0]), Some(Action::Type { retry: true }));
+        assert_eq!(
+            resume.tick(5031 + BACKOFF[0]),
+            Some(Action::Type { retry: true })
+        );
         // The seat's normal answer is what recovers it.
         assert_eq!(
             read(&mut state, &mut resume, line("answer", 5092, None), 5092),
@@ -438,7 +459,7 @@ mod tests {
         assert_eq!(r.tick(9001), None);
         assert_eq!(r.tick(9000 + ANSWER_WAIT), Some(Action::OtherCause));
         assert_eq!(r.tick(100_000), None); // Still one prompt in all.
-        // A rejection that answers it schedules as before.
+                                           // A rejection that answers it schedules as before.
         let mut r = Resume::restored(Some(5000), 9000);
         assert_eq!(r.tick(9000), Some(Action::Type { retry: false }));
         assert_eq!(
@@ -505,7 +526,10 @@ mod tests {
             log_line("pending", "a b", "", "t", "x\ny"),
             "[claude-resume] pending room=a_b account=- at=t x y"
         );
-        assert_eq!(log_line("recovered", "t", "a", "now", ""), "[claude-resume] recovered room=t account=a at=now");
+        assert_eq!(
+            log_line("recovered", "t", "a", "now", ""),
+            "[claude-resume] recovered room=t account=a at=now"
+        );
     }
 
     #[test]
@@ -538,7 +562,10 @@ mod tests {
 
     #[test]
     fn a_child_stop_takes_its_own_reset_else_the_earliest_window_ahead() {
-        assert_eq!(Child::reset(Some(700), &[Some(500), Some(900)], 100), Some(700));
+        assert_eq!(
+            Child::reset(Some(700), &[Some(500), Some(900)], 100),
+            Some(700)
+        );
         assert_eq!(Child::reset(None, &[Some(900), Some(500)], 100), Some(500));
         // A window already past is not waited on.
         assert_eq!(Child::reset(None, &[Some(50), Some(900)], 100), Some(900));

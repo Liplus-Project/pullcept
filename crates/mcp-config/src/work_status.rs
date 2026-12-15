@@ -316,14 +316,18 @@ impl ClaudePlan {
         match p["tool_name"].as_str()? {
             "TodoWrite" => {
                 let todos = p["tool_input"]["todos"].as_array()?;
-                let steps = todos.iter().map(|t| json!({"step":t["content"],"status":status(&t["status"])})).collect::<Vec<_>>();
+                let steps = todos
+                    .iter()
+                    .map(|t| json!({"step":t["content"],"status":status(&t["status"])}))
+                    .collect::<Vec<_>>();
                 return plan_steps(&json!(steps)).ok();
             }
             "TaskCreate" => {
                 let id = p["tool_response"]["task"]["id"].as_str()?;
                 let subject = p["tool_input"]["subject"].as_str()?;
                 self.tasks.retain(|t| t.0 != id);
-                self.tasks.push((id.into(), subject.into(), "pending".into()));
+                self.tasks
+                    .push((id.into(), subject.into(), "pending".into()));
             }
             "TaskUpdate" => {
                 if p["tool_response"]["success"] != true {
@@ -345,7 +349,11 @@ impl ClaudePlan {
             }
             _ => return None,
         }
-        let steps = self.tasks.iter().map(|t| json!({"step":t.1,"status":status(&json!(t.2))})).collect::<Vec<_>>();
+        let steps = self
+            .tasks
+            .iter()
+            .map(|t| json!({"step":t.1,"status":status(&json!(t.2))}))
+            .collect::<Vec<_>>();
         plan_steps(&json!(steps)).ok()
     }
 }
@@ -496,24 +504,46 @@ mod tests {
         assert!(p.feed("parent", &plan).is_none());
         let hook = json!({"hook_event_name":"PostToolUse","tool_name":"TodoWrite","tool_input":{"todos":[{"content":"task","status":"in_progress"}]}});
         assert_eq!(
-            ClaudePlan::default().feed("PostToolUse", &serde_json::to_vec(&hook).unwrap()).unwrap()[0]["status"],
+            ClaudePlan::default()
+                .feed("PostToolUse", &serde_json::to_vec(&hook).unwrap())
+                .unwrap()[0]["status"],
             "inProgress"
         );
-        assert!(ClaudePlan::default().feed("PostToolUseFailure", &serde_json::to_vec(&hook).unwrap()).is_none());
+        assert!(ClaudePlan::default()
+            .feed("PostToolUseFailure", &serde_json::to_vec(&hook).unwrap())
+            .is_none());
         let mut child = hook;
         child["agent_id"] = "child".into();
-        assert!(ClaudePlan::default().feed("PostToolUse", &serde_json::to_vec(&child).unwrap()).is_none());
-        assert!(ClaudePlan::default().feed("PostToolUse", b"malformed").is_none());
+        assert!(ClaudePlan::default()
+            .feed("PostToolUse", &serde_json::to_vec(&child).unwrap())
+            .is_none());
+        assert!(ClaudePlan::default()
+            .feed("PostToolUse", b"malformed")
+            .is_none());
         let mut c = ClaudePlan::default();
-        let hear = |c: &mut ClaudePlan, v: Value| c.feed("PostToolUse", &serde_json::to_vec(&v).unwrap());
+        let hear =
+            |c: &mut ClaudePlan, v: Value| c.feed("PostToolUse", &serde_json::to_vec(&v).unwrap());
         let create = |id: &str, s: &str| json!({"hook_event_name":"PostToolUse","tool_name":"TaskCreate","tool_input":{"subject":s},"tool_response":{"task":{"id":id,"subject":s}}});
         hear(&mut c, create("1", "A"));
-        assert_eq!(hear(&mut c, create("2", "B")).unwrap(), json!([{"step":"A","status":"pending"},{"step":"B","status":"pending"}]));
-        let update = |id: &str, input: Value, ok: bool| { let mut i = input; i["taskId"] = id.into(); json!({"hook_event_name":"PostToolUse","tool_name":"TaskUpdate","tool_input":i,"tool_response":{"success":ok}}) };
-        assert_eq!(hear(&mut c, update("1", json!({"status":"in_progress"}), true)).unwrap()[0]["status"], "inProgress");
+        assert_eq!(
+            hear(&mut c, create("2", "B")).unwrap(),
+            json!([{"step":"A","status":"pending"},{"step":"B","status":"pending"}])
+        );
+        let update = |id: &str, input: Value, ok: bool| {
+            let mut i = input;
+            i["taskId"] = id.into();
+            json!({"hook_event_name":"PostToolUse","tool_name":"TaskUpdate","tool_input":i,"tool_response":{"success":ok}})
+        };
+        assert_eq!(
+            hear(&mut c, update("1", json!({"status":"in_progress"}), true)).unwrap()[0]["status"],
+            "inProgress"
+        );
         assert!(hear(&mut c, update("1", json!({"status":"completed"}), false)).is_none());
         assert!(hear(&mut c, update("9", json!({"status":"completed"}), true)).is_none());
-        assert_eq!(hear(&mut c, update("1", json!({"status":"deleted"}), true)).unwrap(), json!([{"step":"B","status":"pending"}]));
+        assert_eq!(
+            hear(&mut c, update("1", json!({"status":"deleted"}), true)).unwrap(),
+            json!([{"step":"B","status":"pending"}])
+        );
         let mut sub = create("3", "C");
         sub["agent_id"] = "child".into();
         assert!(hear(&mut c, sub).is_none());

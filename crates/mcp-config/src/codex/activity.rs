@@ -301,7 +301,8 @@ impl Activity {
         match status["type"].as_str() {
             Some("active") => {
                 let flags = status["activeFlags"].as_array();
-                let has = |flag: &str| flags.is_some_and(|f| f.iter().any(|v| v.as_str() == Some(flag)));
+                let has =
+                    |flag: &str| flags.is_some_and(|f| f.iter().any(|v| v.as_str() == Some(flag)));
                 self.approval = has("waitingOnApproval");
                 self.input = has("waitingOnUserInput");
                 self.state = ThreadState::Active;
@@ -311,7 +312,11 @@ impl Activity {
                 // is a thread waiting for its next turn; the other two are not
                 // read as either (#329).
                 self.clear();
-                self.state = if kind == "idle" { ThreadState::Idle } else { ThreadState::Unknown };
+                self.state = if kind == "idle" {
+                    ThreadState::Idle
+                } else {
+                    ThreadState::Unknown
+                };
             }
             None => {}
         }
@@ -341,17 +346,29 @@ impl Activity {
             return None;
         }
         if self.approval {
-            return Some(Display { word: "許可待ち", line: "許可待ち".into(), waiting: true });
+            return Some(Display {
+                word: "許可待ち",
+                line: "許可待ち".into(),
+                waiting: true,
+            });
         }
         if self.input {
-            return Some(Display { word: "答え待ち", line: "答え待ち".into(), waiting: true });
+            return Some(Display {
+                word: "答え待ち",
+                line: "答え待ち".into(),
+                waiting: true,
+            });
         }
         let (_, kind) = self.items.last()?;
         let mut line = kind.line();
         if self.items.len() > 1 {
             line.push_str(&format!("ほか {} 件", self.items.len() - 1));
         }
-        Some(Display { word: kind.word(), line, waiting: false })
+        Some(Display {
+            word: kind.word(),
+            line,
+            waiting: false,
+        })
     }
 }
 
@@ -382,7 +399,11 @@ impl Reporter {
     /// first call always sends, so the screen learns the seat is connected
     /// before anything happens.
     pub fn next(&mut self, activity: &Activity) -> Option<Value> {
-        let now = (activity.connected(), activity.thread_state(), activity.display());
+        let now = (
+            activity.connected(),
+            activity.thread_state(),
+            activity.display(),
+        );
         if self.sent.as_ref() == Some(&now) {
             return None;
         }
@@ -432,7 +453,13 @@ pub fn probe_of(message: &Value) -> Option<(String, Option<String>)> {
 /// One line of `logs/codex-activity-probe.log`, in the shape of the hook
 /// probe's (#325): `[codex-activity-probe] <method> room=<topic id>
 /// account=<account id> thread=<status or -> at=<UTC time>`.
-pub fn probe_line(method: &str, status: Option<&str>, topic_id: &str, account_id: &str, at: &str) -> String {
+pub fn probe_line(
+    method: &str,
+    status: Option<&str>,
+    topic_id: &str,
+    account_id: &str,
+    at: &str,
+) -> String {
     format!(
         "[codex-activity-probe] {method} room={topic_id} account={account_id} thread={} at={at}",
         status.unwrap_or("-")
@@ -459,7 +486,10 @@ mod tests {
     fn started(id: &str, item: Value) -> Value {
         let mut item = item;
         item["id"] = json!(id);
-        note("item/started", json!({"threadId": T, "turnId": "turn-1", "startedAtMs": 1, "item": item}))
+        note(
+            "item/started",
+            json!({"threadId": T, "turnId": "turn-1", "startedAtMs": 1, "item": item}),
+        )
     }
 
     fn completed(id: &str) -> Value {
@@ -470,7 +500,10 @@ mod tests {
     }
 
     fn status(value: Value) -> Value {
-        note("thread/status/changed", json!({"threadId": T, "status": value}))
+        note(
+            "thread/status/changed",
+            json!({"threadId": T, "status": value}),
+        )
     }
 
     fn command() -> Value {
@@ -486,7 +519,10 @@ mod tests {
         let mut a = seat();
         a.feed(&started("c1", command()));
         let d = a.display().unwrap();
-        assert_eq!((d.word, d.line.as_str(), d.waiting), ("実行中", "コマンド実行中", false));
+        assert_eq!(
+            (d.word, d.line.as_str(), d.waiting),
+            ("実行中", "コマンド実行中", false)
+        );
         assert!(!d.line.contains("rm"));
     }
 
@@ -494,7 +530,9 @@ mod tests {
     fn approval_flag_outranks_an_item_started_before_approval() {
         let mut a = seat();
         a.feed(&started("c1", command()));
-        a.feed(&status(json!({"type": "active", "activeFlags": ["waitingOnApproval"]})));
+        a.feed(&status(
+            json!({"type": "active", "activeFlags": ["waitingOnApproval"]}),
+        ));
         let d = a.display().unwrap();
         assert_eq!((d.word, d.waiting), ("許可待ち", true));
         // Approved: the flag goes down and the command is what is running.
@@ -505,7 +543,9 @@ mod tests {
     #[test]
     fn user_input_flag_says_waiting_for_an_answer() {
         let mut a = seat();
-        a.feed(&status(json!({"type": "active", "activeFlags": ["waitingOnUserInput"]})));
+        a.feed(&status(
+            json!({"type": "active", "activeFlags": ["waitingOnUserInput"]}),
+        ));
         assert_eq!(words(&a), Some(("答え待ち", "答え待ち".into())));
         assert!(a.display().unwrap().waiting);
     }
@@ -514,10 +554,19 @@ mod tests {
     fn parallel_items_are_a_set() {
         let mut a = seat();
         a.feed(&started("t1", json!({"type": "mcpToolCall", "server": "room", "tool": "say_to_room", "arguments": {"text": "hello"}, "status": "inProgress"})));
-        a.feed(&started("f1", json!({"type": "fileChange", "changes": [], "status": "inProgress"})));
-        assert_eq!(words(&a), Some(("編集中", "ファイル変更中ほか 1 件".into())));
+        a.feed(&started(
+            "f1",
+            json!({"type": "fileChange", "changes": [], "status": "inProgress"}),
+        ));
+        assert_eq!(
+            words(&a),
+            Some(("編集中", "ファイル変更中ほか 1 件".into()))
+        );
         a.feed(&completed("f1"));
-        assert_eq!(words(&a), Some(("ツール", "ツール使用中（room/say_to_room）".into())));
+        assert_eq!(
+            words(&a),
+            Some(("ツール", "ツール使用中（room/say_to_room）".into()))
+        );
         assert!(!a.display().unwrap().line.contains("hello"));
         a.feed(&completed("t1"));
         assert_eq!(a.display(), None);
@@ -540,14 +589,20 @@ mod tests {
         assert_eq!(words(&a).unwrap().1, "ツール使用中（solo）ほか 1 件");
         a.feed(&started("k1", json!({"type": "contextCompaction"})));
         assert_eq!(words(&a).unwrap().0, "要約中");
-        a.feed(&started("w1", json!({"type": "webSearch", "query": "private words"})));
+        a.feed(&started(
+            "w1",
+            json!({"type": "webSearch", "query": "private words"}),
+        ));
         assert_eq!(words(&a).unwrap(), ("検索中", "Web 検索中ほか 3 件".into()));
     }
 
     #[test]
     fn messages_and_reasoning_are_not_shown() {
         let mut a = seat();
-        a.feed(&started("m1", json!({"type": "agentMessage", "text": "hi"})));
+        a.feed(&started(
+            "m1",
+            json!({"type": "agentMessage", "text": "hi"}),
+        ));
         a.feed(&started("r1", json!({"type": "reasoning"})));
         a.feed(&started("s1", json!({"type": "subAgentActivity", "agentPath": "x", "agentThreadId": "y", "kind": "started"})));
         assert_eq!(a.display(), None);
@@ -562,11 +617,17 @@ mod tests {
         let mut a = seat();
         a.feed(&started("g1", collab("spawnAgent")));
         let d = a.display().unwrap();
-        assert_eq!((d.word, d.line.as_str(), d.waiting), ("委任中", "サブエージェント実行中（spawnAgent）", false));
+        assert_eq!(
+            (d.word, d.line.as_str(), d.waiting),
+            ("委任中", "サブエージェント実行中（spawnAgent）", false)
+        );
         assert!(!d.line.contains("secret"));
         a.feed(&completed("g1"));
         assert_eq!(a.display(), None);
-        a.feed(&started("g2", json!({"type": "collabAgentToolCall", "status": "inProgress"})));
+        a.feed(&started(
+            "g2",
+            json!({"type": "collabAgentToolCall", "status": "inProgress"}),
+        ));
         assert_eq!(words(&a), Some(("委任中", "サブエージェント実行中".into())));
     }
 
@@ -574,10 +635,15 @@ mod tests {
     fn approval_outranks_a_sub_agent_call() {
         let mut a = seat();
         a.feed(&started("g1", collab("wait")));
-        a.feed(&status(json!({"type": "active", "activeFlags": ["waitingOnApproval"]})));
+        a.feed(&status(
+            json!({"type": "active", "activeFlags": ["waitingOnApproval"]}),
+        ));
         assert_eq!(words(&a), Some(("許可待ち", "許可待ち".into())));
         a.feed(&status(json!({"type": "active", "activeFlags": []})));
-        assert_eq!(words(&a), Some(("委任中", "サブエージェント実行中（wait）".into())));
+        assert_eq!(
+            words(&a),
+            Some(("委任中", "サブエージェント実行中（wait）".into()))
+        );
     }
 
     #[test]
@@ -585,7 +651,10 @@ mod tests {
         let mut a = seat();
         let mut item = collab("spawnAgent");
         item["id"] = json!("g9");
-        a.feed(&note("item/started", json!({"threadId": "sub-1", "turnId": "x", "startedAtMs": 1, "item": item})));
+        a.feed(&note(
+            "item/started",
+            json!({"threadId": "sub-1", "turnId": "x", "startedAtMs": 1, "item": item}),
+        ));
         assert_eq!(a.display(), None);
     }
 
@@ -605,8 +674,13 @@ mod tests {
         let mut a = seat();
         a.feed(&started("c1", command()));
         a.feed(&started("c2", command()));
-        a.feed(&status(json!({"type": "active", "activeFlags": ["waitingOnApproval"]})));
-        a.feed(&note("turn/completed", json!({"threadId": T, "turn": {"id": "turn-1", "items": [], "status": "interrupted"}})));
+        a.feed(&status(
+            json!({"type": "active", "activeFlags": ["waitingOnApproval"]}),
+        ));
+        a.feed(&note(
+            "turn/completed",
+            json!({"threadId": T, "turn": {"id": "turn-1", "items": [], "status": "interrupted"}}),
+        ));
         assert_eq!(a.display(), None);
     }
 
@@ -624,7 +698,9 @@ mod tests {
     #[test]
     fn disconnect_is_unknown_and_stays_so() {
         let mut a = seat();
-        a.feed(&status(json!({"type": "active", "activeFlags": ["waitingOnApproval"]})));
+        a.feed(&status(
+            json!({"type": "active", "activeFlags": ["waitingOnApproval"]}),
+        ));
         a.feed(&started("c1", command()));
         a.disconnect();
         assert_eq!(a.display(), None);
@@ -685,13 +761,21 @@ mod tests {
         let mut r = reporter();
         assert_eq!(
             r.next(&a),
-            Some(json!({"topic_id": "topic", "account_id": "acct", "pty_id": "pty-1", "connected": true, "thread_status": null, "word": null, "line": null, "waiting": false}))
+            Some(
+                json!({"topic_id": "topic", "account_id": "acct", "pty_id": "pty-1", "connected": true, "thread_status": null, "word": null, "line": null, "waiting": false})
+            )
         );
         assert_eq!(r.next(&a), None);
     }
 
     /// The whole event for this seat, so a test reads every field it sends.
-    fn event(connected: bool, thread: Option<&str>, word: Option<&str>, line: Option<&str>, waiting: bool) -> Option<Value> {
+    fn event(
+        connected: bool,
+        thread: Option<&str>,
+        word: Option<&str>,
+        line: Option<&str>,
+        waiting: bool,
+    ) -> Option<Value> {
         Some(json!({
             "topic_id": "topic", "account_id": "acct", "pty_id": "pty-1",
             "connected": connected, "thread_status": thread,
@@ -720,7 +804,16 @@ mod tests {
         r.next(&a);
         a.feed(&status(json!({"type": "active", "activeFlags": []})));
         a.feed(&started("c1", command()));
-        assert_eq!(r.next(&a), event(true, Some("active"), Some("実行中"), Some("コマンド実行中"), false));
+        assert_eq!(
+            r.next(&a),
+            event(
+                true,
+                Some("active"),
+                Some("実行中"),
+                Some("コマンド実行中"),
+                false
+            )
+        );
         a.disconnect();
         assert_eq!(r.next(&a), event(false, None, None, None, false));
     }
@@ -759,16 +852,25 @@ mod tests {
         a.snapshot(&json!({"type": "idle"}));
         let mut r = reporter();
         assert_eq!(r.next(&a), event(true, Some("idle"), None, None, false));
-        a.feed(&note("turn/started", json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}})));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}}),
+        ));
         assert_eq!(r.next(&a), event(true, Some("active"), None, None, false));
-        a.feed(&note("turn/completed", json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "completed"}})));
+        a.feed(&note(
+            "turn/completed",
+            json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "completed"}}),
+        ));
         assert_eq!(r.next(&a), event(true, Some("idle"), None, None, false));
     }
 
     #[test]
     fn a_completed_turn_alone_is_idle() {
         let mut a = seat();
-        a.feed(&note("turn/completed", json!({"threadId": T, "turn": {"id": "turn-1", "items": [], "status": "completed"}})));
+        a.feed(&note(
+            "turn/completed",
+            json!({"threadId": T, "turn": {"id": "turn-1", "items": [], "status": "completed"}}),
+        ));
         assert_eq!(a.thread_state(), ThreadState::Idle);
     }
 
@@ -778,9 +880,15 @@ mod tests {
         let mut a = seat();
         let mut r = reporter();
         r.next(&a);
-        a.feed(&note("turn/started", json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}})));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}}),
+        ));
         a.feed(&started("r1", json!({"type": "reasoning"})));
-        a.feed(&started("m1", json!({"type": "agentMessage", "text": "hi"})));
+        a.feed(&started(
+            "m1",
+            json!({"type": "agentMessage", "text": "hi"}),
+        ));
         assert_eq!(a.thread_state(), ThreadState::Active);
         assert_eq!(r.next(&a), event(true, Some("active"), None, None, false));
         a.feed(&status(json!({"type": "active", "activeFlags": []})));
@@ -792,7 +900,10 @@ mod tests {
         let mut a = seat();
         a.feed(&started("c1", command()));
         a.feed(&completed("c1"));
-        a.feed(&note("item/agentMessage/delta", json!({"threadId": T, "itemId": "m1", "delta": "x"})));
+        a.feed(&note(
+            "item/agentMessage/delta",
+            json!({"threadId": T, "itemId": "m1", "delta": "x"}),
+        ));
         assert_eq!(a.thread_state(), ThreadState::Unknown);
         // Before the thread is known, nothing is read at all.
         let mut early = Activity::new();
@@ -806,10 +917,25 @@ mod tests {
     fn a_completed_turn_is_idle() {
         let mut a = seat();
         let mut r = reporter();
-        a.feed(&note("turn/started", json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}})));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}}),
+        ));
         a.feed(&started("c1", command()));
-        assert_eq!(r.next(&a), event(true, Some("active"), Some("実行中"), Some("コマンド実行中"), false));
-        a.feed(&note("turn/completed", json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "completed"}})));
+        assert_eq!(
+            r.next(&a),
+            event(
+                true,
+                Some("active"),
+                Some("実行中"),
+                Some("コマンド実行中"),
+                false
+            )
+        );
+        a.feed(&note(
+            "turn/completed",
+            json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "completed"}}),
+        ));
         assert_eq!(a.thread_state(), ThreadState::Idle);
         assert_eq!(r.next(&a), event(true, Some("idle"), None, None, false));
     }
@@ -851,27 +977,53 @@ mod tests {
         let mut a = seat();
         a.snapshot(&json!({"type": "idle"}));
         // A sub-agent's turn does not move this thread's status.
-        a.feed(&note("turn/started", json!({"threadId": "sub", "turn": {"id": "x", "items": [], "status": "inProgress"}})));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": "sub", "turn": {"id": "x", "items": [], "status": "inProgress"}}),
+        ));
         assert_eq!(a.thread_state(), ThreadState::Idle);
-        a.feed(&note("turn/started", json!({"threadId": T, "turn": {"id": "y", "items": [], "status": "inProgress"}})));
-        a.feed(&note("turn/completed", json!({"threadId": T, "turn": {"id": "y", "items": [], "status": "completed"}})));
-        a.feed(&note("turn/started", json!({"threadId": "sub", "turn": {"id": "z", "items": [], "status": "inProgress"}})));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": T, "turn": {"id": "y", "items": [], "status": "inProgress"}}),
+        ));
+        a.feed(&note(
+            "turn/completed",
+            json!({"threadId": T, "turn": {"id": "y", "items": [], "status": "completed"}}),
+        ));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": "sub", "turn": {"id": "z", "items": [], "status": "inProgress"}}),
+        ));
         assert_eq!(a.thread_state(), ThreadState::Idle);
     }
 
     #[test]
     fn the_probe_keeps_the_method_and_status_only() {
         let changed = status(json!({"type": "active", "activeFlags": ["waitingOnApproval"]}));
-        assert_eq!(probe_of(&changed), Some(("thread/status/changed".into(), Some("active".into()))));
+        assert_eq!(
+            probe_of(&changed),
+            Some(("thread/status/changed".into(), Some("active".into())))
+        );
         let item = started("c1", command());
         assert_eq!(probe_of(&item), Some(("item/started".into(), None)));
         // Answers and requests are not notifications.
-        assert_eq!(probe_of(&json!({"id": 7, "method": "item/commandExecution/requestApproval", "params": {"threadId": T}})), None);
+        assert_eq!(
+            probe_of(
+                &json!({"id": 7, "method": "item/commandExecution/requestApproval", "params": {"threadId": T}})
+            ),
+            None
+        );
         assert_eq!(probe_of(&json!({"id": 3, "result": {}})), None);
         // A method that is not a plain name cannot carry anything onto the line.
         let odd = json!({"method": "x\n[codex-activity-probe] forged y", "params": {}});
         assert_eq!(probe_of(&odd).unwrap().0, "x[codex-activity-probe]forgedy");
-        let line = probe_line("item/started", None, "topic", "acct", "2026-10-08T00:00:00.000Z");
+        let line = probe_line(
+            "item/started",
+            None,
+            "topic",
+            "acct",
+            "2026-10-08T00:00:00.000Z",
+        );
         assert_eq!(line, "[codex-activity-probe] item/started room=topic account=acct thread=- at=2026-10-08T00:00:00.000Z");
         assert!(!line.contains("rm -rf"));
         assert_eq!(
@@ -887,7 +1039,10 @@ mod tests {
         r.next(&a);
         a.feed(&started("c1", command()));
         assert!(r.next(&a).is_some());
-        a.feed(&note("item/commandExecution/outputDelta", json!({"threadId": T, "itemId": "c1", "delta": "x"})));
+        a.feed(&note(
+            "item/commandExecution/outputDelta",
+            json!({"threadId": T, "itemId": "c1", "delta": "x"}),
+        ));
         assert_eq!(r.next(&a), None);
     }
 
@@ -895,7 +1050,10 @@ mod tests {
     fn a_new_turn_drops_what_the_last_one_left() {
         let mut a = seat();
         a.feed(&started("c1", command()));
-        a.feed(&note("turn/started", json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}})));
+        a.feed(&note(
+            "turn/started",
+            json!({"threadId": T, "turn": {"id": "turn-2", "items": [], "status": "inProgress"}}),
+        ));
         assert_eq!(a.display(), None);
     }
 }

@@ -72,7 +72,10 @@ impl RestartIntake {
     pub fn push(&mut self, item: Item) {
         const MAX_ITEMS: usize = 64;
         const MAX_BYTES: usize = 256 * 1024;
-        let next = self.bytes.saturating_add(item.text.len()).saturating_add(item.message_id.len());
+        let next = self
+            .bytes
+            .saturating_add(item.text.len())
+            .saturating_add(item.message_id.len());
         if self.full || self.admitted == MAX_ITEMS || next > MAX_BYTES {
             self.full = true;
             return;
@@ -155,7 +158,11 @@ impl Queue {
         if !self.handing {
             return None;
         }
-        let item = if waiting { None } else { self.items.pop_front() };
+        let item = if waiting {
+            None
+        } else {
+            self.items.pop_front()
+        };
         if item.is_none() {
             self.handing = false;
         }
@@ -183,7 +190,11 @@ impl Queue {
     /// hand-over that was under way for the old one ends.
     pub fn carry(self) -> Queue {
         Queue {
-            items: self.items.into_iter().filter_map(Item::for_relaunch).collect(),
+            items: self
+                .items
+                .into_iter()
+                .filter_map(Item::for_relaunch)
+                .collect(),
             handing: false,
         }
     }
@@ -201,14 +212,30 @@ impl Queue {
 /// `[prompt-hold] <kept|typed|refused> message=<id> room=<topic id>
 /// account=<account id> at=<time>`. `kept` when the room keeps it for the
 /// wait, then one of the other two when the hand-over reaches it.
-pub fn log_line(action: &str, message_id: &str, topic_id: &str, account_id: &str, at: &str) -> String {
+pub fn log_line(
+    action: &str,
+    message_id: &str,
+    topic_id: &str,
+    account_id: &str,
+    at: &str,
+) -> String {
     let token = |text: &str| -> String {
         let cleaned: String = text
             .chars()
-            .map(|c| if c.is_whitespace() || c.is_control() { '_' } else { c })
+            .map(|c| {
+                if c.is_whitespace() || c.is_control() {
+                    '_'
+                } else {
+                    c
+                }
+            })
             .take(120)
             .collect();
-        if cleaned.is_empty() { "-".to_string() } else { cleaned }
+        if cleaned.is_empty() {
+            "-".to_string()
+        } else {
+            cleaned
+        }
     };
     format!(
         "[prompt-hold] {} message={} room={} account={} at={}",
@@ -240,12 +267,17 @@ mod tests {
         for i in 0..70 {
             intake.push(post(&i.to_string()));
         }
-        let ids: Vec<_> = std::iter::from_fn(|| intake.next()).map(|item| item.message_id).collect();
+        let ids: Vec<_> = std::iter::from_fn(|| intake.next())
+            .map(|item| item.message_id)
+            .collect();
         assert_eq!(ids, (0..64).map(|i| i.to_string()).collect::<Vec<_>>());
 
         let mut intake = RestartIntake::default();
         intake.push(post("first"));
-        intake.push(Item { text: "x".repeat(256 * 1024), ..post("large") });
+        intake.push(Item {
+            text: "x".repeat(256 * 1024),
+            ..post("large")
+        });
         intake.push(post("later"));
         assert_eq!(intake.next(), Some(post("first")));
         assert_eq!(intake.next(), None);
@@ -286,11 +318,7 @@ mod tests {
 
     /// The app's hand-over loop, as `src-tauri/src/hook_activity.rs` runs it,
     /// with `waiting` read again before each item.
-    fn hand_over(
-        q: &mut Queue,
-        waiting: impl Fn() -> bool,
-        typed: &mut Vec<String>,
-    ) {
+    fn hand_over(q: &mut Queue, waiting: impl Fn() -> bool, typed: &mut Vec<String>) {
         if !q.begin(waiting()) {
             return;
         }
@@ -309,7 +337,10 @@ mod tests {
     }
 
     fn ids(typed: &[String]) -> Vec<&str> {
-        typed.iter().map(|t| t.trim_start_matches("[pullcept] ")).collect()
+        typed
+            .iter()
+            .map(|t| t.trim_start_matches("[pullcept] "))
+            .collect()
     }
 
     #[test]
@@ -355,7 +386,10 @@ mod tests {
         // behind.
         let second = q.next(false).unwrap();
         assert_eq!(q.pass(false, post("c")), None);
-        assert_eq!((first.message_id.as_str(), second.message_id.as_str()), ("a", "b"));
+        assert_eq!(
+            (first.message_id.as_str(), second.message_id.as_str()),
+            ("a", "b")
+        );
         assert_eq!(q.next(false).unwrap().message_id, "c");
         assert_eq!(q.next(false), None);
         // The hand-over over, the seat is free.
@@ -427,7 +461,10 @@ mod tests {
             log_line("kept", "m-1", "topic", "acct", "2026-10-09T19:16:06.500+09:00"),
             "[prompt-hold] kept message=m-1 room=topic account=acct at=2026-10-09T19:16:06.500+09:00"
         );
-        assert_eq!(log_line("typed", "", "a b", "c\nd", "t"), "[prompt-hold] typed message=- room=a_b account=c_d at=t");
+        assert_eq!(
+            log_line("typed", "", "a b", "c\nd", "t"),
+            "[prompt-hold] typed message=- room=a_b account=c_d at=t"
+        );
     }
 
     #[test]

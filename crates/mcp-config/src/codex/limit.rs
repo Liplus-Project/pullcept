@@ -70,7 +70,9 @@ fn binding_reset(windows: &[(Option<f64>, Option<i64>)]) -> Option<i64> {
     let fullest = windows
         .iter()
         .filter_map(|(used, _)| *used)
-        .fold(None, |max: Option<f64>, used| Some(max.map_or(used, |m| m.max(used))))?;
+        .fold(None, |max: Option<f64>, used| {
+            Some(max.map_or(used, |m| m.max(used)))
+        })?;
     windows
         .iter()
         .filter(|(used, _)| *used == Some(fullest))
@@ -238,7 +240,8 @@ pub fn read_usage(response: &Value) -> Option<Windows> {
             .map(|key| &bucket[key])
             .find(|w| w["windowDurationMins"].as_u64() == Some(minutes))
     };
-    let used = |w: Option<&Value>| w.and_then(|w| w["usedPercent"].as_f64().filter(|n| n.is_finite()));
+    let used =
+        |w: Option<&Value>| w.and_then(|w| w["usedPercent"].as_f64().filter(|n| n.is_finite()));
     let reset = |w: Option<&Value>| w.and_then(|w| crate::epoch_seconds(&w["resetsAt"]));
     let (five, seven) = (window(300), window(10080));
     let windows = Windows {
@@ -348,8 +351,12 @@ impl Limit {
     /// seconds after the rollout said the opposite is not taken as a recovery
     /// at this point — the first question after the reset settles it.
     pub fn refine(&mut self, now: i64, answer: Answer) {
-        if let (Some(stopped), Answer::Denied { resets_at: Some(reset) }) =
-            (self.stopped.as_mut(), answer)
+        if let (
+            Some(stopped),
+            Answer::Denied {
+                resets_at: Some(reset),
+            },
+        ) = (self.stopped.as_mut(), answer)
         {
             stopped.resets_at = Some(reset);
             stopped.next_query = first_query(now, Some(reset));
@@ -388,7 +395,9 @@ impl Limit {
         };
         match answer {
             Answer::Allowed => return true,
-            Answer::Denied { resets_at: Some(reset) } if reset + GRACE > now => {
+            Answer::Denied {
+                resets_at: Some(reset),
+            } if reset + GRACE > now => {
                 stopped.resets_at = Some(reset);
                 stopped.next_query = reset + GRACE;
                 stopped.misses = 0;
@@ -521,7 +530,9 @@ pub fn other_cause(name: &str) -> String {
 
 /// A seat the room was told of with [`other_cause`] finished a turn again.
 pub fn back_after_other_cause(name: &str) -> String {
-    format!("{name} は再開しました（正常な応答を確認）。先の「端末を見てください」は解消しています。")
+    format!(
+        "{name} は再開しました（正常な応答を確認）。先の「端末を見てください」は解消しています。"
+    )
 }
 
 #[cfg(test)]
@@ -532,12 +543,20 @@ mod tests {
     fn the_resume_log_line_has_the_claude_shape_under_its_own_tag() {
         assert_eq!(LOG_FILE, "codex-resume.log");
         assert_eq!(
-            log_line("typed", "topic", "acct", "2026-10-19T10:00:00.000+09:00", "pty=p1"),
+            log_line(
+                "typed",
+                "topic",
+                "acct",
+                "2026-10-19T10:00:00.000+09:00",
+                "pty=p1"
+            ),
             "[codex-resume] typed room=topic account=acct at=2026-10-19T10:00:00.000+09:00 pty=p1"
         );
         assert_eq!(
-            log_line("pending", "a b", "", "t", "x
-y"),
+            log_line(
+                "pending", "a b", "", "t", "x
+y"
+            ),
             "[codex-resume] pending room=a_b account=- at=t x y"
         );
         assert_eq!(Answer::Allowed.label(), "allowed");
@@ -571,13 +590,27 @@ y"),
     #[test]
     fn login_is_the_email_else_the_kind_of_login() {
         let answer = |account: Value| serde_json::json!({"id": ACCOUNT_ID, "result": {"account": account, "requiresOpenaiAuth": true}});
-        assert_eq!(read_login(&answer(serde_json::json!({"type": "chatgpt", "email": "l@example.com", "planType": "pro"}))),
-            Some("l@example.com".into()));
-        assert_eq!(read_login(&answer(serde_json::json!({"type": "chatgpt", "email": null, "planType": "pro"}))),
-            Some("ChatGPT".into()));
-        assert_eq!(read_login(&answer(serde_json::json!({"type": "apiKey"}))), Some("API キー".into()));
+        assert_eq!(
+            read_login(&answer(
+                serde_json::json!({"type": "chatgpt", "email": "l@example.com", "planType": "pro"})
+            )),
+            Some("l@example.com".into())
+        );
+        assert_eq!(
+            read_login(&answer(
+                serde_json::json!({"type": "chatgpt", "email": null, "planType": "pro"})
+            )),
+            Some("ChatGPT".into())
+        );
+        assert_eq!(
+            read_login(&answer(serde_json::json!({"type": "apiKey"}))),
+            Some("API キー".into())
+        );
         assert_eq!(read_login(&answer(Value::Null)), None);
-        assert_eq!(read_login(&serde_json::json!({"id": ACCOUNT_ID, "error": {"message": "x"}})), None);
+        assert_eq!(
+            read_login(&serde_json::json!({"id": ACCOUNT_ID, "error": {"message": "x"}})),
+            None
+        );
     }
 
     // The task_complete of a turn stopped on the limit, cut down from Luna's
@@ -591,15 +624,21 @@ y"),
     fn a_turn_end_is_read_off_task_complete() {
         assert_eq!(turn_end(&json(STOPPED)), Some(TurnEnd::UsageLimit));
         assert_eq!(
-            turn_end(&json(r#"{"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"ok"}}"#)),
+            turn_end(&json(
+                r#"{"type":"event_msg","payload":{"type":"task_complete","last_agent_message":"ok"}}"#
+            )),
             Some(TurnEnd::Completed)
         );
         assert_eq!(
-            turn_end(&json(r#"{"type":"event_msg","payload":{"type":"task_complete","error":null}}"#)),
+            turn_end(&json(
+                r#"{"type":"event_msg","payload":{"type":"task_complete","error":null}}"#
+            )),
             Some(TurnEnd::Completed)
         );
         assert_eq!(
-            turn_end(&json(r#"{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"server_overloaded"}}}"#)),
+            turn_end(&json(
+                r#"{"type":"event_msg","payload":{"type":"task_complete","error":{"codex_error_info":"server_overloaded"}}}"#
+            )),
             Some(TurnEnd::Failed)
         );
         for other in [
@@ -615,10 +654,14 @@ y"),
     #[test]
     fn the_reset_is_the_fullest_windows() {
         // The rollout's stale 99 still points at the 5-hour window.
-        let line = json(r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","primary":{"used_percent":99.0,"window_minutes":300,"resets_at":1791207909},"secondary":{"used_percent":96,"window_minutes":10080,"resets_at":1791613577}}}}"#);
+        let line = json(
+            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"limit_id":"codex","primary":{"used_percent":99.0,"window_minutes":300,"resets_at":1791207909},"secondary":{"used_percent":96,"window_minutes":10080,"resets_at":1791613577}}}}"#,
+        );
         assert_eq!(rollout_reset(&line), Some(1791207909));
         // Two full windows: both have to reset.
-        let both = json(r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":100,"resets_at":10},"secondary":{"used_percent":100,"resets_at":20}}}}"#);
+        let both = json(
+            r#"{"type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":100,"resets_at":10},"secondary":{"used_percent":100,"resets_at":20}}}}"#,
+        );
         assert_eq!(rollout_reset(&both), Some(20));
         // Another bucket, no limits, not a token_count: nothing.
         for other in [
@@ -633,14 +676,23 @@ y"),
 
     #[test]
     fn only_ordinary_usage_allowed_true_is_a_recovery() {
-        assert_eq!(read_answer(&json(DENIED)), Answer::Denied { resets_at: Some(1791207908) });
         assert_eq!(
-            read_answer(&json(r#"{"id":2,"result":{"ordinaryUsageAllowed":true,"rateLimits":{"primary":{"usedPercent":100}}}}"#)),
+            read_answer(&json(DENIED)),
+            Answer::Denied {
+                resets_at: Some(1791207908)
+            }
+        );
+        assert_eq!(
+            read_answer(&json(
+                r#"{"id":2,"result":{"ordinaryUsageAllowed":true,"rateLimits":{"primary":{"usedPercent":100}}}}"#
+            )),
             Answer::Allowed
         );
         // Single-bucket view only.
         assert_eq!(
-            read_answer(&json(r#"{"id":2,"result":{"ordinaryUsageAllowed":false,"rateLimits":{"primary":{"usedPercent":10,"resetsAt":5},"secondary":{"usedPercent":100,"resetsAt":9}}}}"#)),
+            read_answer(&json(
+                r#"{"id":2,"result":{"ordinaryUsageAllowed":false,"rateLimits":{"primary":{"usedPercent":10,"resetsAt":5},"secondary":{"usedPercent":100,"resetsAt":9}}}}"#
+            )),
             Answer::Denied { resets_at: Some(9) }
         );
         for broken in [
@@ -668,7 +720,9 @@ y"),
         );
         // An allowed answer carries them too, told apart by length, not position.
         assert_eq!(
-            read_usage(&json(r#"{"id":2,"result":{"ordinaryUsageAllowed":true,"rateLimits":{"primary":{"usedPercent":12.5,"windowDurationMins":10080,"resetsAt":20},"secondary":{"usedPercent":3,"windowDurationMins":300,"resetsAt":10}}}}"#)),
+            read_usage(&json(
+                r#"{"id":2,"result":{"ordinaryUsageAllowed":true,"rateLimits":{"primary":{"usedPercent":12.5,"windowDurationMins":10080,"resetsAt":20},"secondary":{"usedPercent":3,"windowDurationMins":300,"resetsAt":10}}}}"#
+            )),
             Some(Windows {
                 five_hour: Some(3.0),
                 five_hour_resets_at: Some(10),
@@ -678,8 +732,13 @@ y"),
         );
         // The codex bucket wins over the single-bucket view.
         assert_eq!(
-            read_usage(&json(r#"{"id":2,"result":{"ordinaryUsageAllowed":false,"rateLimits":{"limitId":"other","primary":{"usedPercent":1,"windowDurationMins":300}},"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":77,"windowDurationMins":300}}}}}"#)),
-            Some(Windows { five_hour: Some(77.0), ..Windows::default() })
+            read_usage(&json(
+                r#"{"id":2,"result":{"ordinaryUsageAllowed":false,"rateLimits":{"limitId":"other","primary":{"usedPercent":1,"windowDurationMins":300}},"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":77,"windowDurationMins":300}}}}}"#
+            )),
+            Some(Windows {
+                five_hour: Some(77.0),
+                ..Windows::default()
+            })
         );
         // Nothing to read: unavailable answers, another bucket, no window of
         // either length. The figures already held stand.
@@ -726,7 +785,10 @@ y"),
     fn the_first_question_is_a_little_after_the_reset() {
         let mut limit = Limit::default();
         assert!(limit.stop(1000, Some(5000)));
-        assert!(!limit.stop(1001, Some(9000)), "a second stop is not a second notice");
+        assert!(
+            !limit.stop(1001, Some(9000)),
+            "a second stop is not a second notice"
+        );
         assert_eq!(limit.resets_at(), Some(5000));
         assert!(!limit.due(5000 + GRACE - 1));
         assert!(limit.due(5000 + GRACE));
@@ -749,7 +811,12 @@ y"),
         limit.refine(1000, Answer::Unavailable);
         assert!(limit.is_limited());
         assert_eq!(limit.resets_at(), Some(5000));
-        limit.refine(1000, Answer::Denied { resets_at: Some(7000) });
+        limit.refine(
+            1000,
+            Answer::Denied {
+                resets_at: Some(7000),
+            },
+        );
         assert_eq!(limit.resets_at(), Some(7000));
         assert!(!limit.due(5000 + GRACE));
         assert!(limit.due(7000 + GRACE));
@@ -768,12 +835,22 @@ y"),
         }
         assert!(limit.is_limited());
         // A no that names a reset still ahead waits for that reset instead.
-        assert!(!limit.answer(now, Answer::Denied { resets_at: Some(now + 5000) }));
+        assert!(!limit.answer(
+            now,
+            Answer::Denied {
+                resets_at: Some(now + 5000)
+            }
+        ));
         assert!(!limit.due(now + 5000));
         assert!(limit.due(now + 5000 + GRACE));
         // ...and a no whose reset has passed backs off from the start again.
         now += 5000 + GRACE;
-        assert!(!limit.answer(now, Answer::Denied { resets_at: Some(now - GRACE) }));
+        assert!(!limit.answer(
+            now,
+            Answer::Denied {
+                resets_at: Some(now - GRACE)
+            }
+        ));
         assert!(limit.due(now + BACKOFF[0]));
         assert!(!limit.due(now + BACKOFF[0] - 1));
     }
@@ -793,7 +870,12 @@ y"),
         let mut limit = Limit::default();
         limit.stop(100, Some(200));
         assert!(!limit.answer(201, Answer::Unavailable));
-        assert!(!limit.answer(202, Answer::Denied { resets_at: Some(200) }));
+        assert!(!limit.answer(
+            202,
+            Answer::Denied {
+                resets_at: Some(200)
+            }
+        ));
         assert!(limit.answer(204, Answer::Allowed));
         // Confirmed, but stopped until freed.
         assert!(limit.is_limited());
@@ -830,13 +912,22 @@ y"),
             "Codex Luna は利用上限で止まりました。解除予定は 10月5日 22:45 です。"
         );
         assert!(stop_notice("L", None).contains("解除予定は分かっていません。"));
-        for text in [stop_notice("L", None), recovery_notice("L", true), recovery_notice("L", false)] {
+        for text in [
+            stop_notice("L", None),
+            recovery_notice("L", true),
+            recovery_notice("L", false),
+        ] {
             assert!(!text.contains("預か"), "{text}");
         }
         assert!(recovery_notice("L", true).contains("再開の指示を打ちます"));
         // Switched off (#475): the recovery is told, the prompt is not promised.
         let off = recovery_notice("L", false);
-        assert!(off.contains("解除を確かめました") && off.contains("打たない設定") && !off.contains("打ちます。"), "{off}");
+        assert!(
+            off.contains("解除を確かめました")
+                && off.contains("打たない設定")
+                && !off.contains("打ちます。"),
+            "{off}"
+        );
         assert!(other_cause("L").contains("端末を見てください"));
         assert!(back_after_other_cause("L").contains("解消"));
         assert!(CONTINUE.contains("中断していた作業を再開してください"));
@@ -850,7 +941,10 @@ y"),
         assert!(limit.is_limited());
         assert_eq!(limit.resets_at(), None);
         assert!(limit.due(1000));
-        assert!(!limit.stop(1001, Some(9000)), "already stopped: no second notice");
+        assert!(
+            !limit.stop(1001, Some(9000)),
+            "already stopped: no second notice"
+        );
         // Still no: asked again on the backoff.
         assert!(!limit.answer(1000, Answer::Unavailable));
         assert!(limit.is_limited());
@@ -863,7 +957,8 @@ y"),
 
     impl Scratch {
         fn new() -> Self {
-            let dir = std::env::temp_dir().join(format!("pullcept-mailbox-test-{}", uuid::Uuid::new_v4()));
+            let dir = std::env::temp_dir()
+                .join(format!("pullcept-mailbox-test-{}", uuid::Uuid::new_v4()));
             Scratch(dir)
         }
     }

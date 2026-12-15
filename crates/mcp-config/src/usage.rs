@@ -57,8 +57,15 @@ impl Book {
         self.contexts.remove(&(topic.into(), account.into()));
     }
 
-    pub fn record_context(&mut self, topic: &str, account: &str, context: Option<f64>, received_at: i64) {
-        self.contexts.insert((topic.into(), account.into()), (context, received_at));
+    pub fn record_context(
+        &mut self,
+        topic: &str,
+        account: &str,
+        context: Option<f64>,
+        received_at: i64,
+    ) {
+        self.contexts
+            .insert((topic.into(), account.into()), (context, received_at));
     }
 
     pub fn answer(&self, request_id: &str, topic: &str, account: &str) -> Value {
@@ -134,8 +141,22 @@ mod tests {
     fn a_seat_reads_its_own_figures_and_no_other_seats() {
         let mut book = Book::default();
         book.record("topic", "lin", usage(100));
-        book.record("topic", "lay", Usage { five_hour: Some(1.0), ..usage(200) });
-        book.record("other", "lin", Usage { five_hour: Some(2.0), ..usage(300) });
+        book.record(
+            "topic",
+            "lay",
+            Usage {
+                five_hour: Some(1.0),
+                ..usage(200)
+            },
+        );
+        book.record(
+            "other",
+            "lin",
+            Usage {
+                five_hour: Some(2.0),
+                ..usage(300)
+            },
+        );
         assert_eq!(book.get("topic", "lin"), Some(&usage(100)));
         assert_eq!(book.get("topic", "nobody"), None);
 
@@ -153,7 +174,11 @@ mod tests {
     fn a_newer_report_replaces_the_seats_figures_whole() {
         let mut book = Book::default();
         book.record("topic", "lin", usage(100));
-        let later = Usage { five_hour: None, five_hour_resets_at: None, ..usage(160) };
+        let later = Usage {
+            five_hour: None,
+            five_hour_resets_at: None,
+            ..usage(160)
+        };
         book.record("topic", "lin", later.clone());
         assert_eq!(book.get("topic", "lin"), Some(&later));
     }

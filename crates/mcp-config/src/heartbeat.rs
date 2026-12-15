@@ -65,8 +65,8 @@ pub fn start_seconds(value: &str) -> Option<u32> {
 
 /// This PC's local time of day, in seconds after midnight.
 pub fn local_seconds_of_day() -> u32 {
-    use chrono::Timelike;
-    chrono::Local::now().num_seconds_from_midnight()
+    let time = jiff::Zoned::now().time();
+    time.hour() as u32 * 3600 + time.minute() as u32 * 60 + time.second() as u32
 }
 
 /// A stable spread within `SPREAD` for one seat (FNV-1a of its key).
@@ -117,7 +117,9 @@ impl Schedule {
         let mut seen = HashSet::new();
         let mut due = Vec::new();
         for seat in seats {
-            let Some(settings) = seat.settings else { continue };
+            let Some(settings) = seat.settings else {
+                continue;
+            };
             let key = (seat.topic.clone(), seat.account.clone());
             seen.insert(key.clone());
             let first = now + settings.interval + offset(&seat.topic, &seat.account);
@@ -179,10 +181,20 @@ mod tests {
         let a = seat("a", true);
         let first = 30 * MIN + offset("t", "a");
         assert!(schedule.tick(t0, NOON, &[a.clone()]).is_empty());
-        assert!(schedule.tick(t0 + first - MIN, NOON, &[a.clone()]).is_empty());
-        assert_eq!(delivered(&schedule.tick(t0 + first, NOON, &[a.clone()])), ["a"]);
-        assert!(schedule.tick(t0 + first + MIN, NOON, &[a.clone()]).is_empty());
-        assert_eq!(delivered(&schedule.tick(t0 + first + 30 * MIN, NOON, &[a])), ["a"]);
+        assert!(schedule
+            .tick(t0 + first - MIN, NOON, &[a.clone()])
+            .is_empty());
+        assert_eq!(
+            delivered(&schedule.tick(t0 + first, NOON, &[a.clone()])),
+            ["a"]
+        );
+        assert!(schedule
+            .tick(t0 + first + MIN, NOON, &[a.clone()])
+            .is_empty());
+        assert_eq!(
+            delivered(&schedule.tick(t0 + first + 30 * MIN, NOON, &[a])),
+            ["a"]
+        );
     }
 
     #[test]
@@ -195,11 +207,18 @@ mod tests {
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].1, Outcome::Busy);
         // Free again soon after: still nothing until the next time.
-        assert!(schedule.tick(t0 + first + MIN, NOON, &[seat("a", true)]).is_empty());
+        assert!(schedule
+            .tick(t0 + first + MIN, NOON, &[seat("a", true)])
+            .is_empty());
         // A long gap (the PC slept) yields one heartbeat, not several.
         let late = t0 + first + 5 * 30 * MIN;
-        assert_eq!(delivered(&schedule.tick(late, NOON, &[seat("a", true)])), ["a"]);
-        assert!(schedule.tick(late + MIN, NOON, &[seat("a", true)]).is_empty());
+        assert_eq!(
+            delivered(&schedule.tick(late, NOON, &[seat("a", true)])),
+            ["a"]
+        );
+        assert!(schedule
+            .tick(late + MIN, NOON, &[seat("a", true)])
+            .is_empty());
     }
 
     #[test]
@@ -220,12 +239,20 @@ mod tests {
         let t0 = Instant::now();
         let first = 30 * MIN + offset("t", "a");
         schedule.tick(t0, NOON, &[seat("a", true)]);
-        let off = Seat { settings: None, ..seat("a", true) };
+        let off = Seat {
+            settings: None,
+            ..seat("a", true)
+        };
         assert!(schedule.tick(t0 + MIN, NOON, &[off]).is_empty());
         // On again: its first time counts from now, not from t0.
         schedule.tick(t0 + 2 * MIN, NOON, &[seat("a", true)]);
-        assert!(schedule.tick(t0 + first, NOON, &[seat("a", true)]).is_empty());
-        assert_eq!(delivered(&schedule.tick(t0 + first + 2 * MIN, NOON, &[seat("a", true)])), ["a"]);
+        assert!(schedule
+            .tick(t0 + first, NOON, &[seat("a", true)])
+            .is_empty());
+        assert_eq!(
+            delivered(&schedule.tick(t0 + first + 2 * MIN, NOON, &[seat("a", true)])),
+            ["a"]
+        );
     }
 
     #[test]
@@ -233,10 +260,16 @@ mod tests {
         let mut schedule = Schedule::default();
         let t0 = Instant::now();
         schedule.tick(t0, NOON, &[seat("a", true)]);
-        let shorter = Seat { settings: Some(Settings::new(10, "07:00")), ..seat("a", true) };
+        let shorter = Seat {
+            settings: Some(Settings::new(10, "07:00")),
+            ..seat("a", true)
+        };
         assert!(schedule.tick(t0 + MIN, NOON, &[shorter.clone()]).is_empty());
         let first = MIN + 10 * MIN + offset("t", "a");
-        assert_eq!(delivered(&schedule.tick(t0 + first, NOON, &[shorter])), ["a"]);
+        assert_eq!(
+            delivered(&schedule.tick(t0 + first, NOON, &[shorter])),
+            ["a"]
+        );
     }
 
     #[test]
