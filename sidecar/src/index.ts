@@ -880,7 +880,7 @@ mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
     } catch {
       usageText = "Usage unavailable; 5h, weekly, context: unknown.";
     }
-    feedback += `\nnow ${localMinute(Date.now() / 1000, true)}\n${usageText}`;
+    feedback += `\nnow ${localMinute(Date.now() / 1000)}\n${usageText}`;
   }
   return { ...result, content: [...result.content, { type: "text" as const, text: feedback }] };
 });
@@ -1107,14 +1107,14 @@ function describeUsage(result: UsageResultFrame, nowMs: number): string {
 }
 
 /** Unix seconds as `YYYY-MM-DDTHH:MM+09:00`, in this machine's zone. */
-function localMinute(seconds: number, includeSeconds = false): string {
+function localMinute(seconds: number): string {
   const at = new Date(seconds * 1000);
   const two = (n: number) => String(n).padStart(2, "0");
   const offset = -at.getTimezoneOffset();
   const sign = offset < 0 ? "-" : "+";
   const abs = Math.abs(offset);
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}` +
-    `T${two(at.getHours())}:${two(at.getMinutes())}${includeSeconds ? `:${two(at.getSeconds())}` : ""}` +
+    `T${two(at.getHours())}:${two(at.getMinutes())}` +
     `${sign}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
 }
 

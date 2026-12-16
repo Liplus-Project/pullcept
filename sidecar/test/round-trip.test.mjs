@@ -1091,10 +1091,10 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   assert.ok(!resent.result.isError, `re-send failed: ${JSON.stringify(resent.result)}`);
   const feedback = resent.result.content.at(-1).text;
   // seat-usage R-7 (#675): after the verdict, the seat's name of now, the time
-  // to the second, and the figures.
+  // to the minute, and the figures.
   assert.match(resent.result.content[0].text, /^Delivered to the room\. message_id: /);
   assert.match(feedback, /^You = test-agent\b.*\nnow .*\n/s);
-  assert.match(feedback, /now \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}/);
+  assert.match(feedback, /now \d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}/);
   assertContains(feedback, "5h: 78% used", "own limit feedback");
   assertContains(feedback, "weekly: 12% used, resets not reported", "reset absence is explicit");
   assertContains(feedback, "context: 42% used, received", "context has its receipt time");
