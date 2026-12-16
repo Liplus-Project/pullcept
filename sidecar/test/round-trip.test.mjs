@@ -1094,7 +1094,7 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   // to the second, and the figures.
   assert.match(resent.result.content[0].text, /^Delivered to the room\. message_id: /);
   assert.match(feedback, /^You = test-agent\b.*\nnow .*\n/s);
-  assert.match(feedback, /now \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}/);
+  assert.match(feedback, /now \d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}/);
   assertContains(feedback, "5h: 78% used", "own limit feedback");
   assertContains(feedback, "weekly: 12% used, resets not reported", "reset absence is explicit");
   assertContains(feedback, "context: 42% used, received", "context has its receipt time");
