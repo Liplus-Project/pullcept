@@ -494,7 +494,8 @@
   background: var(--speaker, var(--accent));
 }
 
-#account-menu [role="separator"] {
+#account-menu [role="separator"],
+#topic-menu [role="separator"] {
   height: 1px;
   margin: 0.25rem 0.3rem;
   background: var(--line);
@@ -502,9 +503,12 @@
 
 /* 終了: the one item that cannot be taken back, apart below the divider and in
    the danger colour, the word and the drawing both. It still only asks — the
-   question is `#end-dialog` (#71). */
+   question is `#end-dialog` (#71). A topic's 削除 is drawn the same way and
+   asks in `#topic-delete-dialog` (#773). */
 #account-menu [role="menuitem"].danger,
-#account-menu [role="menuitem"].danger svg.icon {
+#account-menu [role="menuitem"].danger svg.icon,
+#topic-menu [role="menuitem"].danger,
+#topic-menu [role="menuitem"].danger svg.icon {
   color: var(--danger);
 }
 

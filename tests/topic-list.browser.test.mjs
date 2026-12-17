@@ -204,7 +204,7 @@ test("topic-list R-6: a row is renamed in place by double-click or the menu; Ent
   assert.deepEqual(renames, [{ topicId: "old", title: "付け直した" }], "only Enter renamed");
 });
 
-test("topic-list R-7 to R-9: ✕ on every row only while pointed at, a confirmation in its own dialog naming the sessions that stop, and the running mark", { timeout: 60000 }, async (t) => {
+test("topic-list R-7 to R-9: ✕ only on a row with a running session and only while pointed at, stopping its seats after its own dialog; 削除 in the row's menu, asked in its own dialog naming the sessions that stop; the running mark", { timeout: 60000 }, async (t) => {
   const page = await openApp(t, {
     accounts, topics: index, current: { topic_id: "fresh", created_at: iso(now) },
     // Lin runs in the long topic, Lay is still starting in the untitled one,
@@ -230,9 +230,10 @@ test("topic-list R-7 to R-9: ✕ on every row only while pointed at, a confirmat
       mark: css(long.querySelector(".running-mark")).color,
       freshRunning: fresh.classList.contains("running"),
       freshDot: getComputedStyle(fresh, "::after").backgroundColor,
-      deleteColour: css(long.querySelector(".delete")).color,
-      deleteRight: long.querySelector(".delete").getBoundingClientRect().right,
+      stopColour: css(long.querySelector(".stop")).color,
+      stopRight: long.querySelector(".stop").getBoundingClientRect().right,
       rowRight: long.getBoundingClientRect().right,
+      stops: [...document.querySelectorAll("#topic-list .topic")].map((row) => row.querySelector(".stop") !== null),
       deletes: document.querySelectorAll("#topic-list .topic .delete").length,
     };
   });
@@ -240,52 +241,95 @@ test("topic-list R-7 to R-9: ✕ on every row only while pointed at, a confirmat
   assert.equal(marks.mark, marks.accent);
   assert.ok(marks.freshRunning);
   assert.equal(marks.freshDot, marks.accent);
-  // R-7: on every row, the untitled one included, in the danger colour, not pushed out by a long title.
-  assert.equal(marks.deletes, 3);
-  assert.equal(marks.deleteColour, marks.danger);
-  assert.ok(marks.deleteRight <= marks.rowRight + 0.5);
+  // R-7: only on the row with a running session — not on the one whose seat is
+  // still starting, nor on the one with nothing — in the danger colour, not
+  // pushed out by a long title. No row carries a delete button.
+  assert.deepEqual(marks.stops, [true, false, false]);
+  assert.equal(marks.deletes, 0);
+  assert.equal(marks.stopColour, marks.danger);
+  assert.ok(marks.stopRight <= marks.rowRight + 0.5);
 
-  const opacity = (name) => page.locator("#topic-list > li.topic", { hasText: name }).locator(".delete").evaluate((el) => getComputedStyle(el).opacity);
+  const longRow = page.locator("#topic-list > li.topic").first();
+  const opacity = () => longRow.locator(".stop").evaluate((el) => getComputedStyle(el).opacity);
   await page.mouse.move(640, 450);
-  assert.equal(await opacity("去年の話"), "0");
-  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).hover();
-  assert.equal(await opacity("去年の話"), "1");
+  assert.equal(await opacity(), "0");
+  await longRow.hover();
+  assert.equal(await opacity(), "1");
   await page.locator("#room").hover({ force: true });
-  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).locator(".pick").focus();
-  assert.equal(await opacity("去年の話"), "1", "the keyboard's row shows it too");
+  await longRow.locator(".pick").focus();
+  assert.equal(await opacity(), "1", "the keyboard's row shows it too");
 
-  // R-8: a row with a running session.
-  await page.locator("#topic-list > li.topic").first().hover();
-  await page.locator("#topic-list > li.topic").first().locator(".delete").click();
-  const dialog = page.locator("#topic-delete-dialog");
-  await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  // R-7: ✕ asks first, in a dialog of its own naming the sessions that stop.
+  await longRow.hover();
+  await longRow.locator(".stop").click();
+  const stopDialog = page.locator("#topic-stop-dialog");
+  await page.waitForFunction(() => document.querySelector("#topic-stop-dialog").open);
   const asked = await page.evaluate(() => ({
+    message: document.querySelector("#topic-stop-message").textContent,
+    sessions: document.querySelector("#topic-stop-sessions").textContent,
+    focused: document.activeElement.id,
+    separate: !document.querySelector("#end-dialog").open && !document.querySelector("#topic-delete-dialog").open,
+    radius: [getComputedStyle(document.querySelector("#topic-stop-dialog")).borderRadius, getComputedStyle(document.querySelector("#end-dialog")).borderRadius],
+  }));
+  assert.match(asked.message, /^トピック「とても長い題/);
+  assert.match(asked.message, /動いている席をすべて止めます。トピックと発言は残ります。$/);
+  assert.equal(asked.sessions, "Claude Lin のセッションを終了します。", "only the session already running in this topic");
+  assert.equal(asked.focused, "topic-stop-cancel");
+  assert.ok(asked.separate);
+  assert.equal(asked.radius[0], asked.radius[1]);
+  await page.keyboard.press("Escape");
+  assert.equal(await stopDialog.evaluate((el) => el.open), false);
+  await longRow.hover();
+  await longRow.locator(".stop").click();
+  await page.waitForFunction(() => document.querySelector("#topic-stop-dialog").open);
+  await page.locator("#topic-stop-cancel").click();
+  await longRow.hover();
+  await longRow.locator(".stop").click();
+  await page.waitForFunction(() => document.querySelector("#topic-stop-dialog").open);
+  await page.locator("#topic-stop-commit").click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("の席を止めました"));
+  const stopped = await page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_stop_topic").map(({ args }) => args.topicId));
+  assert.deepEqual(stopped, ["long"], "Escape and 取消 stopped nothing");
+  assert.equal(await page.evaluate(() => window.calls.some(({ cmd }) => cmd === "room_delete_topic")), false, "✕ deletes nothing");
+
+  // R-8: 削除 is in the row's menu, apart below a divider in the danger colour.
+  const menu = page.locator("#topic-menu");
+  const openDelete = async (name) => {
+    await page.locator("#topic-list > li.topic", { hasText: name }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "削除" }).click();
+    await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  };
+  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).click({ button: "right" });
+  assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ["名前を変更", "削除"]);
+  assert.equal(await menu.locator('[role="separator"]').count(), 1);
+  assert.equal(await menu.getByRole("menuitem", { name: "削除" }).evaluate((el) => getComputedStyle(el).color), marks.danger);
+  await page.keyboard.press("Escape");
+
+  // R-8: a row with a running session names it on the second line.
+  await openDelete("とても長い題");
+  const deleteAsked = await page.evaluate(() => ({
     message: document.querySelector("#topic-delete-message").textContent,
     sessions: document.querySelector("#topic-delete-sessions").textContent,
     sessionsShown: !document.querySelector("#topic-delete-sessions").hidden,
     focused: document.activeElement.id,
-    separate: !document.querySelector("#end-dialog").open && !document.querySelector("#quit-dialog").open,
+    separate: !document.querySelector("#end-dialog").open && !document.querySelector("#quit-dialog").open && !document.querySelector("#topic-stop-dialog").open,
     radius: [getComputedStyle(document.querySelector("#topic-delete-dialog")).borderRadius, getComputedStyle(document.querySelector("#end-dialog")).borderRadius],
   }));
-  assert.match(asked.message, /^トピック「とても長い題/);
-  assert.match(asked.message, /発言の記録と、セッションへの戻り道が消えます/);
-  assert.ok(asked.sessionsShown);
-  assert.equal(asked.sessions, "Claude Lin のセッションも終了します。", "only the session already running in this topic");
-  assert.equal(asked.focused, "topic-delete-cancel");
-  assert.ok(asked.separate);
-  assert.equal(asked.radius[0], asked.radius[1]);
+  assert.match(deleteAsked.message, /^トピック「とても長い題/);
+  assert.match(deleteAsked.message, /発言の記録と、セッションへの戻り道が消えます/);
+  assert.ok(deleteAsked.sessionsShown);
+  assert.equal(deleteAsked.sessions, "Claude Lin のセッションも終了します。", "only the session already running in this topic");
+  assert.equal(deleteAsked.focused, "topic-delete-cancel");
+  assert.ok(deleteAsked.separate);
+  assert.equal(deleteAsked.radius[0], deleteAsked.radius[1]);
   await page.keyboard.press("Escape");
-  assert.equal(await dialog.evaluate((el) => el.open), false);
+  assert.equal(await page.locator("#topic-delete-dialog").evaluate((el) => el.open), false);
 
-  // R-8 and R-3: an untitled row with nothing running is asked about as 未記入, with no second line.
-  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).hover();
-  await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).locator(".delete").click();
-  await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  // R-8 and R-3: a row with nothing running has no second line, and an untitled row is asked about as 未記入.
+  await openDelete("去年の話");
   assert.equal(await page.locator("#topic-delete-sessions").isHidden(), true);
   await page.locator("#topic-delete-cancel").click();
-  await page.locator("#topic-list > li.topic", { hasText: "未記入" }).hover();
-  await page.locator("#topic-list > li.topic", { hasText: "未記入" }).locator(".delete").click();
-  await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
+  await openDelete("未記入");
   assert.match(await page.locator("#topic-delete-message").textContent(), /^トピック「未記入」を削除します。/);
   await page.locator("#topic-delete-commit").click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("「未記入」を削除しました"));

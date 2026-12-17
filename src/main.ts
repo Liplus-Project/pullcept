@@ -140,6 +140,9 @@ const topicDeleteDialogEl = document.getElementById(
 ) as HTMLDialogElement;
 const topicDeleteCancelEl = document.getElementById("topic-delete-cancel") as HTMLButtonElement;
 const topicDeleteCommitEl = document.getElementById("topic-delete-commit") as HTMLButtonElement;
+const topicStopDialogEl = document.getElementById("topic-stop-dialog") as HTMLDialogElement;
+const topicStopCancelEl = document.getElementById("topic-stop-cancel") as HTMLButtonElement;
+const topicStopCommitEl = document.getElementById("topic-stop-commit") as HTMLButtonElement;
 
 let accounts: Account[] = [];
 /**
@@ -196,6 +199,11 @@ let currentTopic: TopicRef | null = null;
  * could fire — the same discipline `endingAccount` keeps (#71).
  */
 let deletingTopic: Topic | null = null;
+/**
+ * The topic `#topic-stop-dialog` is standing open on, or null when it is not
+ * (#773). Cleared on every path out, as `deletingTopic` is.
+ */
+let stoppingTopic: Topic | null = null;
 let lastSeenId: string | null = null;
 /**
  * Every `message_id` this screen has put on the glass.
@@ -657,6 +665,12 @@ async function main(): Promise<void> {
     deletingTopic = null;
   });
 
+  topicStopCancelEl.addEventListener("click", () => closeTopicStopDialog());
+  topicStopCommitEl.addEventListener("click", () => confirmTopicStopDialog());
+  topicStopDialogEl.addEventListener("close", () => {
+    stoppingTopic = null;
+  });
+
   try {
     const config = await invoke<AppConfig>("load_config");
     accounts = config.accounts;
@@ -854,6 +868,7 @@ const topicsScreen = createTopics({
   get topicMenuEl() { return topicMenuEl; },
   get participantDetails() { return participantDetails; },
   get topicDeleteDialogEl() { return topicDeleteDialogEl; },
+  get topicStopDialogEl() { return topicStopDialogEl; },
   get accounts() { return accounts; },
   get rosters() { return rosters; },
   get topics() { return topics; },
@@ -861,6 +876,8 @@ const topicsScreen = createTopics({
   set currentTopic(value) { currentTopic = value; },
   get deletingTopic() { return deletingTopic; },
   set deletingTopic(value) { deletingTopic = value; },
+  get stoppingTopic() { return stoppingTopic; },
+  set stoppingTopic(value) { stoppingTopic = value; },
   get awaiting() { return awaiting; },
   shownTopicId: (...args) => shownTopicId(...args),
   status: (...args) => status(...args),
@@ -875,7 +892,7 @@ const topicsScreen = createTopics({
   get refreshSeats() { return refreshSeats; },
   get showTopicTerminals() { return showTopicTerminals; },
 });
-const { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, topicsFailed } = topicsScreen;
+const { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed } = topicsScreen;
 
 const participantsScreen = createParticipants({
   launches: (...args) => launches(...args),

@@ -78,11 +78,11 @@
   gap: 0.15rem;
 }
 
-/* One topic. The row is a track holding the control that opens it and the ✕
-   that deletes it (#119, decision 5; #125, 決定2 — every row in this list is now
-   a row of the index, so every one of them has something to delete). It was the
-   button itself until the ✕ arrived; what is drawn as picked is still the
-   button, so the panel opposite's shape is unchanged. */
+/* One topic. The row is a track holding the control that opens it and, while a
+   session runs in it, the ✕ that stops its seats (#773; it deleted the topic
+   until then, and 削除 is now in the row's menu). It was the button itself
+   until the ✕ arrived; what is drawn as picked is still the button, so the
+   panel opposite's shape is unchanged. */
 #history .topic {
   display: flex;
   align-items: center;
@@ -175,15 +175,16 @@
   padding: 0.25rem 0.35rem;
 }
 
-/* Deleting the topic. The danger colour is that of 終了 in an account's menu
-   (`#account-menu .danger`), because this is the same kind of
-   act: the one thing on the row that cannot be taken back. Here it stands on
-   the row itself, next to one that merely changes what is showing.
+/* Stopping the topic's seats (#773). The danger colour is that of 終了 in an
+   account's menu (`#account-menu .danger`), because this is the same act on
+   every session of the topic at once: a session stopped mid-answer cannot be
+   taken back. Here it stands on the row itself, next to one that merely
+   changes what is showing.
 
    It does not shrink. A row whose title is long is the row where the button
    would otherwise be squeezed to nothing, and that is not a state this control
    has. */
-#history .topic .delete {
+#history .topic .stop {
   flex: none;
   display: flex;
   align-items: center;
@@ -199,12 +200,12 @@
   cursor: pointer;
 }
 
-#history .topic .delete svg.icon {
+#history .topic .stop svg.icon {
   width: 0.8rem;
   height: 0.8rem;
 }
 
-#history .topic .delete:hover {
+#history .topic .stop:hover {
   background: var(--hover);
 }
 
@@ -212,12 +213,12 @@
    column of ✕ down the list read as the list's content; it is one row's
    operation. Transparent rather than removed, so it stays in the tab order and
    in its place — focus reaching it is what shows it. */
-#history .topic .delete {
+#history .topic .stop {
   opacity: 0;
 }
 
-#history .topic:hover .delete,
-#history .topic:focus-within .delete {
+#history .topic:hover .stop,
+#history .topic:focus-within .stop {
   opacity: 1;
 }
 
