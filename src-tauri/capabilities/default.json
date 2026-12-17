@@ -39,6 +39,7 @@
     "allow-room-new-topic",
     "allow-room-select-topic",
     "allow-room-delete-topic",
+    "allow-room-stop-topic",
     "allow-room-topics",
     "allow-room-topic-log",
     "allow-room-rename-topic",

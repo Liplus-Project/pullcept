@@ -2700,6 +2700,30 @@ pub fn room_delete_topic(
     Ok(moved)
 }
 
+/// Stop every session running in one topic, and nothing else (#773).
+///
+/// The first of `room_delete_topic`'s three acts, on its own: the same seats
+/// (`RoomSeats::running_in_topic`), ended the same way, under the same lock.
+/// The topic, its posts, its entry and its room all stay — the person is
+/// stopping the seats, not giving up the conversation, and pressing ▶ on a row
+/// afterwards resumes into it as it would after the row's own 終了.
+///
+/// Through `kill_each`, so each end is one the app asked for (`PtyExit`'s
+/// `requested`), as the row's 終了 and the delete are: a stop the person agreed
+/// to in a dialog is not a resume that failed (topics R-5).
+///
+/// A seat still starting has no PTY and is not stopped, the window the delete
+/// leaves open too (`running_in_topic`).
+#[tauri::command]
+pub fn room_stop_topic(
+    pty_state: tauri::State<PtyState>,
+    seats: tauri::State<RoomSeats>,
+    topic_id: String,
+) {
+    let _guard = seats.lifecycle.lock();
+    pty_state.kill_each(&seats.running_in_topic(&topic_id, &pty_state));
+}
+
 /// Seat this screen's person in the rooms, under the name and hue they declared.
 ///
 /// A person is in the room by being there, not by speaking: without this the

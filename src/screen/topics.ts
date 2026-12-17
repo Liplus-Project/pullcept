@@ -11,11 +11,13 @@ export interface Dependencies {
   topicMenuEl: HTMLElement;
   participantDetails: ReturnType<typeof createParticipantDetails>;
   topicDeleteDialogEl: HTMLDialogElement;
+  topicStopDialogEl: HTMLDialogElement;
   accounts: Account[];
   rosters: Map<string, Participant[]>;
   topics: Topic[];
   currentTopic: TopicRef | null;
   deletingTopic: Topic | null;
+  stoppingTopic: Topic | null;
   awaiting: Map<string, Set<string>>;
   shownTopicId: () => string;
   status: (text: string, kind?: "info" | "error") => void;
@@ -35,6 +37,8 @@ export function createTopics(deps: Dependencies) {
 
   const topicDeleteMessageEl = document.getElementById("topic-delete-message") as HTMLElement;
   const topicDeleteSessionsEl = document.getElementById("topic-delete-sessions") as HTMLElement;
+  const topicStopMessageEl = document.getElementById("topic-stop-message") as HTMLElement;
+  const topicStopSessionsEl = document.getElementById("topic-stop-sessions") as HTMLElement;
 
   /** Why the index could not be read, until one arrives. */
   let readFailure: string | null = null;
@@ -55,8 +59,8 @@ export function createTopics(deps: Dependencies) {
    * while the room is in it (#125, AI 判断4). Without that the room would be
    * somewhere no part of the list showed, which is the fault the row was avoiding.
    *
-   * Every row here is therefore a row of the index, which is what lets ✕ reach
-   * the ones with no title (#125, 決定2 — see `topicRow`).
+   * Every row here is therefore a row of the index, which is what lets the
+   * menu's 削除 reach the ones with no title (#125, 決定2 — see `topicRow`).
    */
   function renderTopics(): void {
     deps.topicListEl.replaceChildren();
@@ -83,21 +87,18 @@ export function createTopics(deps: Dependencies) {
   }
 
   /**
-   * One row of the list: the row opens the topic, and ✕ deletes it.
+   * One row of the list: the row opens the topic, ✕ stops the seats running in
+   * it, and the right-click menu holds 名前を変更 and 削除 (#773).
    *
-   * The mark is the one the participant panel's 終了 uses, for the same reason it
-   * is used there — this is the control on the row that cannot be taken back, and
-   * it sits beside one that merely changes what is showing.
+   * ✕ is drawn only on a row with a session running in it. It used to delete
+   * the topic, and the act people reached for from the list was stopping what
+   * ran there: a topic is left running when the screen moves away (#141,
+   * decision 2), and the list is where those topics are seen (AI 判断5). A row
+   * with nothing to stop has nothing for ✕ to do, so it has no ✕.
    *
-   * **Every row carries one, a row with no title included (#125, 決定2).** #119
-   * decision 5 withheld it from the untitled ones because "neither is a topic
-   * anyone has a reason to delete from here", and one of that pair was the current
-   * topic before anything had been said in it — which is no longer a row at all
-   * (#125, 決定1). What is left reading as untitled is a row the index carries:
-   * the orphan whose file is gone (#117), and the entry a launch wrote by
-   * recording a session it never spoke in (`record_session`). Both are rows
-   * someone wants gone, and until now the list held them with no way to say so.
-   * Decision 5 is not overturned; its premise left with the row it was about.
+   * 削除 is in the menu on every row, a row with no title included (#125,
+   * 決定2): the orphan whose file is gone (#117) and the entry a launch wrote
+   * without speaking (`record_session`) are both rows someone wants gone.
    */
   function topicRow(topic: Topic): HTMLLIElement {
     const row = document.createElement("li");
@@ -145,11 +146,16 @@ export function createTopics(deps: Dependencies) {
     });
     row.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      openTopicMenu(topic, { x: event.clientX, y: event.clientY }, () => beginRename(row, topic));
+      openTopicMenu(
+        topic,
+        { x: event.clientX, y: event.clientY },
+        () => beginRename(row, topic),
+        () => void openTopicDeleteDialog(topic),
+      );
     });
 
     row.appendChild(pick);
-    row.appendChild(deleteButton(topic));
+    if (stoppableIn(topic.topic_id)) row.appendChild(stopButton(topic));
     return row;
   }
 
@@ -163,6 +169,17 @@ export function createTopics(deps: Dependencies) {
    */
   function runsIn(topicId: string): boolean {
     return [...deps.sessions.allSeats()].some((seat) => seat.topic_id === topicId);
+  }
+
+  /**
+   * Whether a topic holds a session ✕ could stop.
+   *
+   * Narrower than `runsIn`: a seat whose launch is still in flight has no
+   * terminal yet, and the stop does not reach it (`room_stop_topic`). A ✕ over
+   * a topic holding only that would ask a question and then stop nothing.
+   */
+  function stoppableIn(topicId: string): boolean {
+    return [...deps.sessions.allSeats()].some((seat) => seat.session !== null && seat.topic_id === topicId);
   }
 
   /**
@@ -181,16 +198,16 @@ export function createTopics(deps: Dependencies) {
     return topic.title || "未記入";
   }
 
-  /** The ✕ on one row. It asks; `#topic-delete-dialog` is where it is answered. */
-  function deleteButton(topic: Topic): HTMLButtonElement {
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "delete";
-    remove.appendChild(deps.icon("close"));
-    remove.title = `「${topicName(topic)}」を削除する`;
-    remove.setAttribute("aria-label", `トピック「${topicName(topic)}」を削除する`);
-    remove.addEventListener("click", () => void openTopicDeleteDialog(topic));
-    return remove;
+  /** The ✕ on one row. It asks; `#topic-stop-dialog` is where it is answered. */
+  function stopButton(topic: Topic): HTMLButtonElement {
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.className = "stop";
+    stop.appendChild(deps.icon("close"));
+    stop.title = `「${topicName(topic)}」で動いている席を止める`;
+    stop.setAttribute("aria-label", `トピック「${topicName(topic)}」で動いている席を止める`);
+    stop.addEventListener("click", () => void openTopicStopDialog(topic));
+    return stop;
   }
 
   /**
@@ -260,21 +277,42 @@ export function createTopics(deps: Dependencies) {
    * for the title bar's heading alike. `rename` is the one each place opens its
    * own field with.
    *
+   * 削除 is drawn when `remove` is given, which the list's row does (#773). It
+   * stands apart below a divider in the danger colour, as 終了 does in an
+   * account's menu: the one item that cannot be taken back. It still only asks
+   * — the question is `#topic-delete-dialog`.
+   *
    * Its own element beside `#account-menu`, drawn the same way, because that
    * menu's state is an account's — what it marks and where Escape returns the
    * focus are a roster row's.
    */
-  function openTopicMenu(topic: Topic, at: { x: number; y: number }, rename: () => void): void {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.setAttribute("role", "menuitem");
-    item.tabIndex = -1;
-    item.append(deps.icon("edit"), "名前を変更");
-    item.addEventListener("click", () => {
-      closeTopicMenu();
-      rename();
-    });
+  function openTopicMenu(
+    topic: Topic,
+    at: { x: number; y: number },
+    rename: () => void,
+    remove?: () => void,
+  ): void {
+    const menuItem = (label: string, icon: SVGSVGElement, act: () => void): HTMLButtonElement => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      item.tabIndex = -1;
+      item.append(icon, label);
+      item.addEventListener("click", () => {
+        closeTopicMenu();
+        act();
+      });
+      return item;
+    };
+    const item = menuItem("名前を変更", deps.icon("edit"), rename);
     deps.topicMenuEl.replaceChildren(item);
+    if (remove) {
+      const divider = document.createElement("div");
+      divider.setAttribute("role", "separator");
+      const removeItem = menuItem("削除", deps.icon("close"), remove);
+      removeItem.classList.add("danger");
+      deps.topicMenuEl.append(divider, removeItem);
+    }
     deps.topicMenuEl.setAttribute("aria-label", `トピック「${topicName(topic)}」の操作`);
     deps.topicMenuEl.hidden = false;
     const x = Math.max(0, Math.min(at.x, window.innerWidth - deps.topicMenuEl.offsetWidth - 4));
@@ -355,8 +393,8 @@ export function createTopics(deps: Dependencies) {
    *
    * The question names what goes: the posts, and the way back into the sessions
    * that were in it. Both are gone for good — the log is not in git and nothing
-   * copies it — which is why this is a dialog and not a second click on the
-   * button (#119, 決定1から導かれること).
+   * copies it — which is why this is a dialog and not the menu item's click
+   * alone (#119, 決定1から導かれること).
    *
    * The sessions running in the topic are named on their own line, and only when
    * there are any: deleting the topic ends them (#119, decision 4), and a
@@ -428,6 +466,67 @@ export function createTopics(deps: Dependencies) {
     const topic = deps.deletingTopic;
     closeTopicDeleteDialog();
     if (topic) void deleteTopic(topic);
+  }
+
+  /**
+   * Ask whether the seats running in one topic are to stop (#773). Nothing stops
+   * until answered.
+   *
+   * Asked for the reason 終了 on a row is asked (#71): a session stopped
+   * mid-answer cannot be taken back, and ✕ sits beside the click that merely
+   * opens the topic. The sessions are named, read from the app as the delete's
+   * question reads them (`runningNamesInTopic`).
+   *
+   * Nothing running by the time the app answers means the ✕ was drawn over a
+   * copy that had not heard yet: no question is put, and the list is redrawn
+   * so the ✕ goes too.
+   */
+  async function openTopicStopDialog(topic: Topic): Promise<void> {
+    // One question at a time, for the reason `openTopicDeleteDialog` gives.
+    if (deps.stoppingTopic) return;
+    deps.stoppingTopic = topic;
+    const running = await runningNamesInTopic(topic.topic_id);
+    if (running.length === 0) {
+      deps.stoppingTopic = null;
+      await deps.refreshSeats();
+      return;
+    }
+    topicStopMessageEl.textContent =
+      `トピック「${topicName(topic)}」で動いている席をすべて止めます。` +
+      `トピックと発言は残ります。`;
+    topicStopSessionsEl.textContent = `${running.join("、")} のセッションを終了します。`;
+    deps.topicStopDialogEl.showModal();
+  }
+
+  /** Leave the question unanswered. Escape lands here too, by the close handler. */
+  function closeTopicStopDialog(): void {
+    deps.stoppingTopic = null;
+    if (deps.topicStopDialogEl.open) deps.topicStopDialogEl.close();
+  }
+
+  /** The answer that acts. */
+  function confirmTopicStopDialog(): void {
+    const topic = deps.stoppingTopic;
+    closeTopicStopDialog();
+    if (topic) void stopTopic(topic);
+  }
+
+  /**
+   * Stop every session running in one topic (`room_stop_topic`). The topic, its
+   * posts and its terminals stay: each terminal shows its session ended, as
+   * after the row's 終了, and ▶ starts it again into the same topic.
+   *
+   * The seats are re-read either way, which redraws the list without the ✕ and
+   * the running mark.
+   */
+  async function stopTopic(topic: Topic): Promise<void> {
+    try {
+      await invoke("room_stop_topic", { topicId: topic.topic_id });
+      deps.status(`トピック「${topicName(topic)}」の席を止めました。`);
+    } catch (err) {
+      deps.status(`トピックの席を止められませんでした: ${err}`, "error");
+    }
+    await deps.refreshSeats();
   }
 
   /**
@@ -503,5 +602,5 @@ export function createTopics(deps: Dependencies) {
     renderTopics();
   }
 
-  return { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, topicsFailed };
+  return { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed };
 }

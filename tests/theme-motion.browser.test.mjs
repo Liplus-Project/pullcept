@@ -155,7 +155,7 @@ test("screen-theme R-8: fields are --bg framed in --line; a dialog's worded butt
     assert.notEqual(await page.locator(id).evaluate((e) => getComputedStyle(e).outlineStyle), "none", `${id} keeps its focus ring`);
   }
   await page.locator("#dialog-cancel").click();
-  for (const [dialog, plain, acting] of [["#end-dialog", "#end-cancel", "#end-commit"], ["#topic-delete-dialog", "#topic-delete-cancel", "#topic-delete-commit"], ["#account-delete-dialog", "#account-delete-cancel", "#account-delete-commit"]]) {
+  for (const [dialog, plain, acting] of [["#end-dialog", "#end-cancel", "#end-commit"], ["#topic-delete-dialog", "#topic-delete-cancel", "#topic-delete-commit"], ["#topic-stop-dialog", "#topic-stop-cancel", "#topic-stop-commit"], ["#account-delete-dialog", "#account-delete-cancel", "#account-delete-commit"]]) {
     const got = await dialogButtons(page, dialog, plain, acting);
     assert.deepEqual(got.plain, ["solid", "1px", line, ground], `${plain}: framed`);
     assert.deepEqual([got.acting[0], got.acting[3]], ["solid", danger], `${acting}: filled`);

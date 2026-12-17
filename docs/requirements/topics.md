@@ -10,21 +10,22 @@
 - **R-2 トピックは部屋** — トピックごとに床と席を持つ。画面がトピックを切り替えても、どの部屋の床も空にせず、そこで走るセッションも止めない。同じアカウントは複数のトピックで同時に動ける。部屋はトピックを開いたときに作り、削除したときに捨てる。席の起動先は、起動を押した時点で画面に出ていたトピックである。
 - **R-3 再開は会話が在るときだけ** — 席を起動するとき、そのトピックにそのアカウントのセッション id の記録があり、アカウントの種別が再開の一行を持ち、その id の会話ファイルが CLI の保存場所に在るときだけ、再開の線で起動する。どれかが欠ければ通常の起動とする。記録があるのに会話ファイルが無ければ、その場で記録を外す。見るのはファイルの有無だけで、CLI の出力も中身も読まない。種別が会話ファイルの在り処を知らないとき（`CLI（汎用）`）や、在り処を調べられないときは、在るものとして扱い、記録を外さない。
 - **R-4 新しいセッションへ id を渡す** — 種別が id を渡す方法を持つとき（Claude Code の `--session-id`、起動オプションの置換子）、新しいセッションへ id を渡して記録する。持たなければ渡さない。
-- **R-5 戻れなかった再開先を外す** — 再開の線で起動したセッションが、部屋の名簿に一度も現れないまま自分で終了したら、記録がまだその id のときだけ、そのトピックからその記録を外す。人が止めた終了（行の停止・トピックの削除・アプリの終了）は数えない。外すのは戻り道だけで、トピックの項目と発言は残す。自動では起動し直さない。
+- **R-5 戻れなかった再開先を外す** — 再開の線で起動したセッションが、部屋の名簿に一度も現れないまま自分で終了したら、記録がまだその id のときだけ、そのトピックからその記録を外す。人が止めた終了（行の停止・トピックの席の停止・トピックの削除・アプリの終了）は数えない。外すのは戻り道だけで、トピックの項目と発言は残す。自動では起動し直さない。
 - **R-6 再開の結果を人に言う** — 再開したか、記録を外して通常起動したかを画面の状況行で言う。
 - **R-7 読み出しの道具** — `read_room_history` は、呼んだ席が居る部屋のトピックのそれまでの発言を古い順で返す（既定 50 件、上限 200 件、`before` に `message_id` を渡すとその手前）。結果は、これらの発言が届いたものではなく、今の宛先でもないことを明示する。この道具は発言しない。部屋は過去の発言を自分から席へ配らない。
 - **R-8 来る前の発言があることを席に伝える** — そのトピックに既に発言が在り、かつ起動が再開の線に入らなかった席には、`instructions` のさかのぼりの一行を「来る前の発言がある」形に替えて伝える。件数は伝えず、アプリが代わりに読み出しを呼ぶこともしない。
-- **R-9 トピックの削除** — トピックは一覧から消せる（題の無い行も、走っているセッションを持つトピックも）。消す前に必ず確認のダイアログを出し、走っているセッションがあれば止まることを述べる。消すときは、そのトピックで起動した席を止め、トピックのファイル・添付・印・作業記録を消し、最後に索引の項目を消し、部屋を捨てる。開いているトピックを消したら、新しいトピックへ移る。
+- **R-9 トピックの削除** — トピックは一覧の行の右クリックのメニューから消せる（題の無い行も、走っているセッションを持つトピックも）。消す前に必ず確認のダイアログを出し、走っているセッションがあれば止まることを述べる。消すときは、そのトピックで起動した席を止め、トピックのファイル・添付・印・作業記録を消し、最後に索引の項目を消し、部屋を捨てる。開いているトピックを消したら、新しいトピックへ移る。
 - **R-10 題** — 題は最初の発言の冒頭から一度だけ作り、後から手で変えられる。既に名前のあるトピックの名前を最初の発言で上書きしない。
 - **R-11 別トピックを読む** — `read_room_history` は任意の `topic`（トピックの ID）を受け、名指したトピックのそれまでの発言を R-7 と同じ形で返す。名指さなければ R-7 のとおり自分のトピックを読む。読み取りだけであり、名指したトピックへ着席せず、その部屋を開かず、投稿もしない。読めるのは索引に在るか、この実行で開いているトピックだけで、それ以外の名前と、どの部屋にも着いていない接続には理由を返す。`list_room_topics` はトピックごとに ID・題・最終発言日時・件数だけを返し、本文は返さない。どちらもセッションが呼んだときだけ動き、アプリは代わりに呼ばない。
 - **R-12 会話が移ったら記録も移る（#725）** — Claude Code の席の会話が別の id へ移ったら（[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-13）、そのトピックのその席の記録を移った先の id に替える。次の起動は移った先の会話から再開する。
+- **R-13 トピックの席を止める（#773）** — トピックで走っている席は、一覧の行の `✕` からまとめて止められる。止める前に必ず確認のダイアログを出す。止めるのはそのトピックで起動して走っている席だけで、トピックのファイル・索引の項目・部屋・セッション id の記録は残す。後で起動すれば記録どおり再開の線に入る。
 
 ## 適用範囲
 
 - このアプリが起動する席。再開の判定は種別が CLI の作法を持つ Claude Code（`~/.claude/projects/<作業ディレクトリのスラッグ>/<id>.jsonl`）と Codex CLI（`~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`）に当たる。保存場所の形は種別ごとの答え一つに閉じる。
 - スリープからの復帰は PTY が生きたまま席を引き取る別の仕組みであり、R-3〜R-5 を通らない。
 - トピックを離れても席は止まらず、走っている席の数だけ利用枠を使い続ける。離れたトピックで走っている席は一覧の印でだけ分かる。
-- 起動の途中の席（端末が立つ前）は、トピックの削除から止められない。削除の後にその起動が終われば、そのセッション id はどのトピックにも属さないまま残る。
+- 起動の途中の席（端末が立つ前）は、トピックの削除からも席の停止からも止められない。削除の後にその起動が終われば、そのセッション id はどのトピックにも属さないまま残る。
 
 ## 合格条件
 
@@ -40,6 +41,7 @@
   - 失敗時: 途中で失敗すると「項目は在るがファイルが無い」状態が一覧に残り、押し直せば消える。索引の項目だけを消してファイルを残すことはしない（次の読み出しで復活するため）。
 - **R-10** — 最初の発言の冒頭が題になり、先に手で付けた名前は変わらない。
 - **R-11** — 別のトピックを名指した読み出しはそのトピックの発言を返し、そのトピックの部屋も名簿も変わらない。知らない名前と、部屋に着いていない接続には理由が返る。一覧の各項目は四つの欄だけを持ち、発言の本文を含まない。いずれも床に何も置かない。
+- **R-13** — 確認で取り消すと何も止まらない。決定すると、そのトピックで走っている席だけが止まり、トピックは一覧に残り、他のトピックの席は止まらない。
 
 ## 確認方法
 
@@ -55,13 +57,14 @@
 - **R-10** — `topic-index` の `a_title_is_the_first_line_collapsed_and_cut`、`src-tauri` の `room::floor_log_requirements_tests::a_name_given_by_hand_is_not_taken_by_the_first_post`。
 - **R-11** — `src-tauri` の `room::cross_topic_requirements_tests::a_pull_reads_another_topic_only_by_name_and_seats_nothing_there`（読む先の決め方、知らない名前、部屋に着いていない接続、着席しないこと）、`room::cross_topic_requirements_tests::the_topic_list_names_id_title_last_post_and_count_only`（一覧の欄）。件数と最後の発言は `topic-index` の `a_summary_counts_the_posts_and_names_the_last_one_said`。サイドカーの `topic` の送り方・一覧の書き方・自分のトピックの印・床に何も置かないことは `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。Codex の席の承認は `mcp-config` の `codex.rs` のテスト（`list_room_topics` の `approval_mode`）。
 - **R-12** — `src-tauri` の `claude_limit::requirements_tests::a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there`、`claude_limit::requirements_tests::a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record`。
+- **R-13** — `tests/topic-list.browser.test.mjs`「topic-list R-7 to R-9: …」（`✕` を走っている行にだけ出すこと、確認のダイアログ、取消では止めず決定でそのトピックの停止を呼ぶこと）。席が実際に止まりトピックが残ることは未（CI で席を起動しない）。
 
 ## 実現
 
 - [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 索引、発言の有無、件数と最後の発言（`summary`）、記録の取り消し、削除
 - [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 種別ごとの再開の一行・id の渡し方・会話ファイルの場所（`Cli::transcript_path`）、`PULLCEPT_UNSEEN_HISTORY` の書き込み
 - [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動の解決、再開先の取り消し
-- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`、別トピックの `topic`）、一覧（`topics`）
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`、別トピックの `topic`）、一覧（`topics`）、トピックの席の停止（`room_stop_topic`）
 - [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — トピックの削除、席向けの一覧（`topic_listings`）
 - [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `read_room_history`（`topic`）、`list_room_topics`、さかのぼりの一行
 - [src/screen/topics.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/topics.ts) — 一覧、削除の確認

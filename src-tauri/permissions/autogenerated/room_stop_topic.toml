@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-room-stop-topic"
+description = "Enables the room_stop_topic command without any pre-configured scope."
+commands.allow = ["room_stop_topic"]
+
+[[permission]]
+identifier = "deny-room-stop-topic"
+description = "Denies the room_stop_topic command without any pre-configured scope."
+commands.deny = ["room_stop_topic"]

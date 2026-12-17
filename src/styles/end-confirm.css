@@ -4,7 +4,8 @@
    dialog's frame because the two are the same kind of surface, and shares none
    of its body: that one is a form, this one is a sentence (#71).
 
-   The other questions (`#quit-dialog`, `#topic-delete-dialog` (#119) and the
+   The other questions (`#quit-dialog`, `#topic-delete-dialog` (#119),
+   `#topic-stop-dialog` (#773) and the
    account form's two) are drawn by these same rules rather than by a copy of
    them. Each is an element of its own — one element holding several would have
    to decide which of them it is opening in — but they are one shape, and a
@@ -12,6 +13,7 @@
 #end-dialog,
 #quit-dialog,
 #topic-delete-dialog,
+#topic-stop-dialog,
 #account-close-dialog,
 #account-delete-dialog {
   width: min(22rem, calc(100vw - 3rem));
@@ -26,6 +28,7 @@
 #end-dialog::backdrop,
 #quit-dialog::backdrop,
 #topic-delete-dialog::backdrop,
+#topic-stop-dialog::backdrop,
 #account-close-dialog::backdrop,
 #account-delete-dialog::backdrop {
   background: var(--backdrop);
@@ -34,6 +37,7 @@
 #end-dialog .confirm,
 #quit-dialog .confirm,
 #topic-delete-dialog .confirm,
+#topic-stop-dialog .confirm,
 #account-close-dialog .confirm,
 #account-delete-dialog .confirm {
   display: flex;
@@ -45,6 +49,7 @@
 #end-dialog h2,
 #quit-dialog h2,
 #topic-delete-dialog h2,
+#topic-stop-dialog h2,
 #account-close-dialog h2,
 #account-delete-dialog h2 {
   margin: 0;
@@ -56,6 +61,7 @@
 #end-dialog p,
 #quit-dialog p,
 #topic-delete-dialog p,
+#topic-stop-dialog p,
 #account-close-dialog p,
 #account-delete-dialog p {
   margin: 0;
@@ -67,7 +73,8 @@
    are, so the dialog never says it about a topic where it is not true. It sits
    under the sentence about the log as a second sentence, because it is a second
    thing being lost rather than a qualification of the first. */
-#topic-delete-dialog .sessions {
+#topic-delete-dialog .sessions,
+#topic-stop-dialog .sessions {
   margin: 0;
   color: var(--danger);
   overflow-wrap: anywhere;
@@ -76,6 +83,7 @@
 #end-dialog .actions,
 #quit-dialog .actions,
 #topic-delete-dialog .actions,
+#topic-stop-dialog .actions,
 #account-close-dialog .actions,
 #account-delete-dialog .actions {
   display: flex;
@@ -88,6 +96,7 @@
 #end-dialog .actions .spacer,
 #quit-dialog .actions .spacer,
 #topic-delete-dialog .actions .spacer,
+#topic-stop-dialog .actions .spacer,
 #account-close-dialog .actions .spacer,
 #account-delete-dialog .actions .spacer {
   flex: 1;
@@ -96,6 +105,7 @@
 #end-dialog .actions button,
 #quit-dialog .actions button,
 #topic-delete-dialog .actions button,
+#topic-stop-dialog .actions button,
 #account-close-dialog .actions button,
 #account-delete-dialog .actions button {
   font: inherit;
@@ -113,6 +123,7 @@
 #end-dialog .actions .danger,
 #quit-dialog .actions .danger,
 #topic-delete-dialog .actions .danger,
+#topic-stop-dialog .actions .danger,
 #account-close-dialog .actions .danger,
 #account-delete-dialog .actions .danger {
   color: var(--bg);

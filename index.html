@@ -1097,6 +1097,30 @@
         </div>
       </dialog>
 
+      <!-- The トピックの席の停止 confirmation (#773): ✕ on a topic row stops
+           every session running in that topic. The topic and its posts stay;
+           what cannot be taken back is a session stopped mid-answer, which is
+           why it is asked, for the reason `#end-dialog` asks (#71).
+
+           Its own `<dialog>`, for the reason each question above is its own.
+           The second line names the sessions that end; ✕ is drawn only while
+           one runs, so the line is always true when the dialog is open.
+
+           取消 holds the focus, so a stray Enter or Space answers the safe way.
+           Escape closes it, which is the same answer. -->
+      <dialog id="topic-stop-dialog" aria-labelledby="topic-stop-title">
+        <div class="confirm">
+          <h2 id="topic-stop-title">席の停止</h2>
+          <p id="topic-stop-message"></p>
+          <p id="topic-stop-sessions" class="sessions"></p>
+          <menu class="actions">
+            <span class="spacer"></span>
+            <button id="topic-stop-cancel" type="button" autofocus>取消</button>
+            <button id="topic-stop-commit" type="button" class="danger">停止</button>
+          </menu>
+        </div>
+      </dialog>
+
       <!-- An account row's menu (#224). One element for every row, filled from
            src/screen/participants.ts (`openAccountMenu`) with the items that row has, and
            placed at the point it was opened from. Outside the panel so the

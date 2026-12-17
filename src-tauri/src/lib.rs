@@ -137,6 +137,7 @@ pub fn run() {
             room::room_new_topic,
             room::room_select_topic,
             room::room_delete_topic,
+            room::room_stop_topic,
             room_log::room_topics,
             room_log::room_topic_log,
             room_log::room_rename_topic,
