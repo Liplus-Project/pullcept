@@ -251,7 +251,7 @@ pub struct Account {
     #[serde(default = "default_resume_notice")]
     pub resume_notice: bool,
     /// Whether this account's seat is handed the heartbeat (#683,
-    /// `mcp_config::heartbeat`): a silent turn at `heartbeat_minutes`, from
+    /// `mcp_config::heartbeat`): a private turn at `heartbeat_minutes`, from
     /// `heartbeat_start` local time on, while the seat is free. Read on
     /// Claude Code and app-server Codex CLI seats only.
     ///
@@ -267,6 +267,11 @@ pub struct Account {
     /// 07:00, the Li+ day boundary.
     #[serde(default = "default_heartbeat_start")]
     pub heartbeat_start: String,
+    /// This account's instruction handed after the word ハートビート (#777),
+    /// e.g. to look at its own GitHub inbox. Missing or blank hands the word
+    /// alone, as before (`mcp_config::heartbeat::text`).
+    #[serde(default)]
+    pub heartbeat_text: String,
 }
 
 pub fn default_codex_app_server() -> bool {

@@ -52,15 +52,19 @@ fn tick(app: &AppHandle, schedule: &mut Schedule) {
             _ => None,
         });
         let free = settings.is_some() && is_free(app, &seated.topic_id, &seated.account_id, &pty);
-        running.push((Seat { topic: seated.topic_id, account: seated.account_id, settings, free }, pty));
+        // The account's instruction, read at the same tick as the settings (#777).
+        let text = heartbeat::text(account.map(|a| a.heartbeat_text.as_str()).unwrap_or_default());
+        running.push((Seat { topic: seated.topic_id, account: seated.account_id, settings, free }, pty, text));
     }
-    let seats: Vec<Seat> = running.iter().map(|(seat, _)| seat.clone()).collect();
+    let seats: Vec<Seat> = running.iter().map(|(seat, _, _)| seat.clone()).collect();
     for (seat, outcome) in schedule.tick(Instant::now(), heartbeat::local_seconds_of_day(), &seats) {
-        let Some((_, pty)) = running.iter().find(|(s, _)| s.topic == seat.topic && s.account == seat.account) else {
+        let Some((_, pty, text)) =
+            running.iter().find(|(s, _, _)| s.topic == seat.topic && s.account == seat.account)
+        else {
             continue;
         };
         let result = match outcome {
-            Outcome::Deliver if deliver(app, pty) => "delivered",
+            Outcome::Deliver if deliver(app, pty, text) => "delivered",
             Outcome::Deliver => "undelivered",
             Outcome::Busy => "skipped busy",
             Outcome::Early => "skipped before_start",
@@ -79,10 +83,10 @@ fn is_free(app: &AppHandle, topic: &str, account: &str, pty: &str) -> bool {
         && !app.state::<crate::claude_limit::ClaudeLimits>().is_limited(topic, account, pty)
 }
 
-fn deliver(app: &AppHandle, pty: &str) -> bool {
+fn deliver(app: &AppHandle, pty: &str, content: &str) -> bool {
     let Some(at) = terminal_input::at(&room::now_iso()) else { return false };
     let id = uuid::Uuid::new_v4().to_string();
-    let text = terminal_input::private_app_prompt(room::APP_SPEAKER, &id, &at, heartbeat::TEXT);
+    let text = terminal_input::private_app_prompt(room::APP_SPEAKER, &id, &at, content);
     crate::session_control::deliver_private(
         app,
         pty,

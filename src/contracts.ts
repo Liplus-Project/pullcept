@@ -237,13 +237,16 @@ export interface Account {
    *  usage limit lifts (#475). Absent: on, as before the switch. Read only for
    *  Claude Code and Codex CLI. */
   resume_notice?: boolean;
-  /** Whether this account's seat is handed the heartbeat (#683): a silent
+  /** Whether this account's seat is handed the heartbeat (#683): a private
    *  turn every `heartbeat_minutes` from `heartbeat_start` local time while
    *  the seat is free. Absent: off, 30 minutes, 07:00. Read only for Claude
    *  Code and app-server Codex CLI seats. */
   heartbeat?: boolean;
   heartbeat_minutes?: number;
   heartbeat_start?: string;
+  /** The instruction handed after the word ハートビート (#777). Absent or
+   *  blank: the word alone. */
+  heartbeat_text?: string;
 }
 
 export interface EnvVar {
@@ -516,7 +519,7 @@ export interface PtyExit {
 
 export type AvatarEdit = { kind: "keep"; } | { kind: "set"; png: Blob; url: string; } | { kind: "clear"; };
 
-export type DialogSection = "basic" | "character" | "launch" | "env" | "server";
+export type DialogSection = "basic" | "character" | "launch" | "heartbeat" | "env" | "server";
 
 export interface CharacterOpened {
   path: string;

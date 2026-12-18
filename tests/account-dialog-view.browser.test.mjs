@@ -43,8 +43,9 @@ test("account-dialog-view R-2: each switch has its name and the words under it a
     const page = await app.open(t, { viewport, data: stub({ accounts: [...accounts, codex] }) });
     for (const [id, switches] of [["lin", ["claude-remote", "resume-notice", "heartbeat"]], ["codex", ["codex-app-server", "codex-remote", "resume-notice", "heartbeat"]]]) {
       await open(page, id);
-      await page.locator('[data-section-tab="launch"]').click();
       for (const name of switches) {
+        // The heartbeat has its own section (#777); the others are in 起動.
+        await page.locator(`[data-section-tab="${name === "heartbeat" ? "heartbeat" : "launch"}"]`).click();
         const field = page.locator(`#dialog-${name}-field`);
         assert.equal(await field.isVisible(), true, `${id} ${name}`);
         const parts = await field.evaluate((e) => {
@@ -100,7 +101,9 @@ test("account-dialog-view R-3: a switch is a native checkbox with the switch rol
 test("account-dialog-view R-5: the sections are the kind's own, the window opens on 基本 every time and goes back to it when a change of kind takes the shown section away; narrow, the names sit above their boxes", { timeout: 60000 }, async (t) => {
   const page = await app.open(t, { data: stub({ accounts: [...accounts, codex, { id: "plain", name: "Plain", kind: "cli", command: "x", args: [], cwd: "D:/", hue: 1, env: [], avatar: false }, { id: "hook", name: "hook", kind: "mcp", command: "", args: [], cwd: null, hue: 120, env: [], avatar: false, server: "github" }] }) });
   const launched = ["基本", "キャラクター", "起動", "環境変数"];
-  for (const [id, expected] of [["human", ["基本"]], ["lin", launched], ["codex", launched], ["plain", launched], ["hook", ["基本", "サーバ"]]]) {
+  // The heartbeat is a section of the two kinds whose seats take it (#777).
+  const beating = ["基本", "キャラクター", "起動", "ハートビート", "環境変数"];
+  for (const [id, expected] of [["human", ["基本"]], ["lin", beating], ["codex", beating], ["plain", launched], ["hook", ["基本", "サーバ"]]]) {
     await open(page, id);
     assert.deepEqual(await tabs(page), expected, id);
     assert.equal(await shown(page), "basic", `${id} opens on 基本`);
