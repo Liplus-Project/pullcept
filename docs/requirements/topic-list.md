@@ -2,7 +2,7 @@
 
 ## 目的
 
-会話面の左に、過去のトピックを一覧で並べ、選べばそのトピックの会話へ戻れるようにする。どのトピックでセッションが走っているかを一覧から見えるようにする。
+会話面の左に、過去のトピックを一覧で並べ、選べばそのトピックの会話へ戻れるようにする。どのトピックでセッションが走っているかを一覧から見えるようにする。終わったトピックを消さずに一覧から外し（アーカイブ）、いま進んでいる話としまってある話を見分けられるようにする。
 
 ## 要求
 
@@ -19,10 +19,12 @@
 - **R-11 再読み込みの後** — 画面を再読み込みした後も、開いているトピックの発言を描く。
 - **R-12 空とエラーを分ける** — トピックが無いときは「トピックなし」と出す。読み出しが失敗したときだけ理由を添えて出す。
 - **R-13 アカウントの一覧と対にする** — 幅（既定 `16.5rem`）をアカウントの一覧と揃え、枠は会話面に向く側（右）に置く。地色は `--surface` で、専用の地色を持つアカウントの一覧（[画面の色とボタンの形](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/screen-theme.md) R-1）とは、ライトでは異なり、ダークでは同じ色になる。選択中の行は `--selected` で塗る。
+- **R-14 表示するトピック（#775）** — 見出しの ＋ の左にフィルター（≡）を置き、アカウントの一覧の見出しの ＋ と同じ規則で描く。押すとメニューに「通常のトピック」「アーカイブ済み」を並べ、いま見ている方にチェックを付ける。「通常のトピック」ではアーカイブ済みでないトピックだけを、「アーカイブ済み」ではアーカイブ済みのトピックだけを R-2 の順で並べる。アーカイブ済みを見ている間は見出しを「アーカイブ済み」にする。アーカイブ済みが無ければ「アーカイブ済みのトピックなし」と出す。既定は「通常のトピック」で、再読み込みで既定に戻る。一覧の操作が後で増えたら、このメニューに足す。
+- **R-15 アーカイブと元に戻す（#775）** — 通常のトピックの行の右クリックのメニューに「名前を変更」「アーカイブ」、区切り線の下に「削除」を置く。アーカイブ済みのトピックの行は「アーカイブ」の代わりに「元に戻す」を置く。走っているセッションのある（R-7 の `✕` が出る）トピックの「アーカイブ」は、R-7 の確認のダイアログを先に開く。一行目はアーカイブの前に席を止めること、決定のボタンは「停止してアーカイブ」であり、決定すると席を止めてからアーカイブする。取消と Escape では何も止めず、アーカイブもしない。走っているセッションが無ければ問わずにアーカイブする。開いているトピックをアーカイブしたら、削除のときと同じく新しいトピックへ移る。「元に戻す」は問わずに通常へ戻す。
 
 ## 適用範囲
 
-- 画面の左の一覧。トピックの作成・削除・題・再開の仕組みは [トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) が持つ。
+- 画面の左の一覧。トピックの作成・削除・アーカイブ・題・再開の仕組みは [トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) が持つ。
 
 ## 合格条件
 
@@ -34,6 +36,8 @@
 - **R-8** — 右クリックのメニューの「削除」から消せる。セッションが走っているトピックを消すとき、二行目に止まるセッションの名前が出る。
 - **R-9** — 別のトピックで起動したセッションが走っている間、その行に `●` が出る。
 - **R-12** — 初回の起動で「トピックなし」と出る。
+- **R-14** — アーカイブしたトピックは通常の一覧から消え、フィルターで「アーカイブ済み」を選ぶとそこに出て、見出しが「アーカイブ済み」になる。
+- **R-15** — 席の動いているトピックの「アーカイブ」で停止の確認が出て、取消ではトピックが通常の一覧に残る。決定すると席が止まり、トピックはアーカイブ済みへ移る。「元に戻す」で通常の一覧へ戻る。
 
 ## 確認方法
 
@@ -41,11 +45,13 @@
 - **R-2**〜**R-5**・**R-13** — `tests/topic-list.browser.test.mjs`「topic-list R-2 to R-5 and R-13: …」（新しい順、名前と短い日付・時刻のツールチップ、一行の省略、今のトピックを行にせず「新規」を `--selected` で塗ること、「新規」のツールチップと形、幅と右の枠、ライトとダークの地色）。
 - **R-6** — `tests/topic-list.browser.test.mjs`「topic-list R-6: …」。
 - **R-7**〜**R-9** — `tests/topic-list.browser.test.mjs`「topic-list R-7 to R-9: …」（`✕` を走っている行にだけ出すこと・出し方と色、席の停止のダイアログの文言・焦点・Escape と決定で停止を呼ぶこと、メニューの「削除」と区切り線・危険色、削除のダイアログの文言・焦点・Escape、走っている印と起動途中の席、「新規」の角の印）。トピックの席が実際に止まることは未（CI で席を起動しない）。
+- **R-14**・**R-15** — `tests/topic-list.browser.test.mjs`「topic-list R-14 and R-15: …」（≡ が ＋ の左に在ること、メニューの二項目とチェック、見出しの切り替えと一覧の絞り込み、空のときの文言、行のメニューの「アーカイブ」「元に戻す」、走っている行のアーカイブで停止の確認が開き取消では何も呼ばず決定で停止とアーカイブを順に呼ぶこと、走っていない行は問わずにアーカイブすること、開いているトピックのアーカイブで新しいトピックへ移ること）。席が実際に止まることは未（CI で席を起動しない）。
 - **R-11**・**R-12** — `tests/topic-list.browser.test.mjs`「topic-list R-11 and R-12: …」（再読み込みの後に開いているトピックを描くこと、「トピックなし」）。読み出しが失敗したときの理由の行は「topic-list R-12: a failed read of the index is said with its reason」。
 
 ## 実現
 
-- [src/screen/topics.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/topics.ts) — 一覧、名前の欄、席の停止と削除の確認、走っている印
-- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックの席の停止（`room_stop_topic`）
+- [src/screen/topics.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/topics.ts) — 一覧、名前の欄、席の停止と削除の確認、走っている印、フィルターのメニュー、アーカイブと元に戻す
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックの席の停止（`room_stop_topic`）、アーカイブ（`room_archive_topic`）
+- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — 元に戻す（`room_unarchive_topic`）
 - [src/screen/messages.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/messages.ts) — トピックの発言の読み戻し
 - [src/styles/topics.css](https://github.com/Liplus-Project/pullcept/blob/main/src/styles/topics.css) — 列と行

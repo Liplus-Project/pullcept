@@ -208,6 +208,22 @@ pub struct Topic {
     /// the decision to treat them as one.
     #[serde(default)]
     pub sessions: BTreeMap<String, String>,
+    /// When the topic was archived, RFC 3339, or absent while it is a normal
+    /// topic (#775).
+    ///
+    /// A mark on the entry and nothing more: the posts, the attachments and
+    /// the way back into each session stay where they are, because a seat's
+    /// resume, a `topic_id` handed to a session and a read of the room's
+    /// history all reach the topic by where it is. Omitted rather than written
+    /// as null, as a post's `account` is; an entry written before this field
+    /// existed reads as not archived.
+    ///
+    /// Set and cleared by hand only ([`TopicIndex::archive`],
+    /// [`TopicIndex::unarchive`]). Nothing said in the topic clears it: a late
+    /// reply arriving just after the topic was put away is not the person
+    /// taking it back out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<String>,
 }
 
 /// The topics, as the file holds them.
@@ -241,9 +257,31 @@ impl TopicIndex {
                 title: String::new(),
                 created_at: created_at.to_string(),
                 sessions: BTreeMap::new(),
+                archived_at: None,
             });
         }
         self.find_mut(topic_id).expect("just inserted when absent")
+    }
+
+    /// Mark one topic archived as of `at` (#775). `None` when the index does not
+    /// name the topic; otherwise whether anything changed.
+    ///
+    /// A topic already archived keeps the stamp it has: archiving it again is
+    /// the same state, not a later one. Only the entry changes — see
+    /// [`Topic::archived_at`].
+    pub fn archive(&mut self, topic_id: &str, at: &str) -> Option<bool> {
+        let topic = self.find_mut(topic_id)?;
+        if topic.archived_at.is_some() {
+            return Some(false);
+        }
+        topic.archived_at = Some(at.to_string());
+        Some(true)
+    }
+
+    /// Put one archived topic back among the normal ones (#775). `None` when the
+    /// index does not name the topic; otherwise whether anything changed.
+    pub fn unarchive(&mut self, topic_id: &str) -> Option<bool> {
+        Some(self.find_mut(topic_id)?.archived_at.take().is_some())
     }
 
     /// Take one account's session id off a topic, when the topic still holds
@@ -1035,6 +1073,8 @@ fn adopt_orphans(dir: &Path, index: &mut TopicIndex, fallback_created_at: &str) 
                 .map(|post| post.ts.clone())
                 .unwrap_or_else(|| fallback_created_at.to_string()),
             sessions: BTreeMap::new(),
+            // An adopted file is a topic nobody has put away.
+            archived_at: None,
         });
         adopted = true;
     }
@@ -1246,6 +1286,72 @@ mod tests {
             !topic_path(scratch.path(), "never-made").exists(),
             "a summary creates no file"
         );
+    }
+
+    /// topics R-14 (#775): archiving marks the entry and nothing else. The
+    /// posts, the file and the way back into each session stay where they
+    /// were, and the mark survives a write and a read.
+    #[test]
+    fn archiving_marks_the_entry_and_moves_nothing() {
+        let scratch = Scratch::new();
+        put_topic(scratch.path(), "alpha", "しまう話", "2026-08-27T10:00:00+09:00");
+        put_topic(scratch.path(), "beta", "続く話", "2026-08-27T11:00:00+09:00");
+        let mut index = read_now(scratch.path());
+        index
+            .find_mut("alpha")
+            .expect("alpha")
+            .sessions
+            .insert("lay".to_string(), "kept".to_string());
+
+        assert_eq!(index.archive("alpha", NOW), Some(true));
+        write(scratch.path(), &index).expect("write");
+
+        let index = read_now(scratch.path());
+        let alpha = index.find("alpha").expect("still in the index");
+        assert_eq!(alpha.archived_at.as_deref(), Some(NOW));
+        assert_eq!(alpha.sessions.get("lay").map(String::as_str), Some("kept"));
+        assert_eq!(index.find("beta").expect("beta").archived_at, None, "only the one named");
+        assert!(topic_path(scratch.path(), "alpha").exists(), "the posts stay where they are");
+        let (posts, _) = read_posts(scratch.path(), "alpha").expect("read");
+        assert_eq!(posts[0].content, "しまう話");
+    }
+
+    /// topics R-14 (#775): archiving twice keeps the first stamp, unarchiving
+    /// clears it, and a topic the index does not name is answered as such.
+    #[test]
+    fn archiving_is_set_and_cleared_by_hand_only() {
+        let mut index = TopicIndex::default();
+        index.realize("alpha", NOW);
+
+        assert_eq!(index.archive("alpha", NOW), Some(true));
+        assert_eq!(index.archive("alpha", "2026-08-29T00:00:00+09:00"), Some(false));
+        assert_eq!(index.find("alpha").unwrap().archived_at.as_deref(), Some(NOW));
+
+        assert_eq!(index.unarchive("alpha"), Some(true));
+        assert_eq!(index.find("alpha").unwrap().archived_at, None);
+        assert_eq!(index.unarchive("alpha"), Some(false));
+
+        assert_eq!(index.archive("missing", NOW), None);
+        assert_eq!(index.unarchive("missing"), None);
+    }
+
+    /// topics R-14 (#775): an index written before archiving existed reads as
+    /// every topic normal, and a normal topic is written without the field.
+    #[test]
+    fn an_entry_without_the_mark_is_a_normal_topic() {
+        let scratch = Scratch::new();
+        std::fs::write(
+            index_path(scratch.path()),
+            r#"{"topics":[{"topic_id":"alpha","title":"前から在る","created_at":"2026-08-27T10:00:00+09:00","sessions":{}}]}"#,
+        )
+        .expect("write old index");
+
+        let index = read_now(scratch.path());
+        assert_eq!(index.find("alpha").expect("alpha").archived_at, None);
+
+        write(scratch.path(), &index).expect("write");
+        let written = std::fs::read_to_string(index_path(scratch.path())).expect("read back");
+        assert!(!written.contains("archived_at"), "{written}");
     }
 
     #[test]

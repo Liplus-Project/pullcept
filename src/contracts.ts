@@ -92,6 +92,9 @@ export interface Topic {
    *  row reads the shown pane's account here, so the value on screen is the
    *  record's and nothing on this side decides on it (#139). */
   sessions: Record<string, string>;
+  /** When it was archived (#775); absent for a normal topic. Only a mark: the
+   *  list shows it under アーカイブ済み, and nothing else about it changes. */
+  archived_at?: string;
 }
 
 export interface TopicRef {
@@ -343,7 +346,11 @@ export type IconName =
   | "chevron-down"
   | "minimize"
   | "maximize"
-  | "restore";
+  | "restore"
+  | "filter"
+  | "archive"
+  | "undo"
+  | "check";
 
 export type IconShape = [tag: string, attrs: Record<string, string>];
 

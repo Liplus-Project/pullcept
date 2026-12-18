@@ -40,6 +40,8 @@
     "allow-room-select-topic",
     "allow-room-delete-topic",
     "allow-room-stop-topic",
+    "allow-room-archive-topic",
+    "allow-room-unarchive-topic",
     "allow-room-topics",
     "allow-room-topic-log",
     "allow-room-rename-topic",

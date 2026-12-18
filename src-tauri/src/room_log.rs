@@ -392,6 +392,11 @@ pub fn topic_posts(app: &AppHandle, topic_id: &str) -> Result<Vec<LoggedPost>, S
 /// last — enough to choose which one to read, and no post body: reading the
 /// topic is what the pull is for. `post_count` is `None` when the topic's file
 /// could not be read, which is a different answer from no posts.
+///
+/// `archived_at` is there only when the seat asked for archived topics too
+/// (#775): then every topic carries its state, the stamp for an archived one
+/// and null for a normal one. A list of normal topics alone has nothing to
+/// tell apart, and carries no such field.
 #[derive(Debug, Clone, Serialize)]
 pub struct TopicListing {
     pub topic_id: String,
@@ -399,15 +404,21 @@ pub struct TopicListing {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_post_at: Option<String>,
     pub post_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<Option<String>>,
 }
 
 /// Every topic in the index, oldest first as the index keeps them, with how
 /// many posts each holds and the stamp of its last (#729).
 ///
+/// Archived topics are left out unless `include_archived` (#775), and then
+/// each topic says whether it is archived. Putting a topic away is what keeps
+/// it out of the list a seat reads to find where the work is.
+///
 /// The index is read under its lock and the lock released before any topic's
 /// file is opened, as the pull does. A topic whose file cannot be read is still
 /// listed, with no count, and the failure goes where a failed read goes.
-pub fn topic_listings(app: &AppHandle) -> Result<Vec<TopicListing>, String> {
+pub fn topic_listings(app: &AppHandle, include_archived: bool) -> Result<Vec<TopicListing>, String> {
     let topics = {
         let _guard = INDEX_LOCK.lock();
         read_index(app)?.topics
@@ -415,6 +426,7 @@ pub fn topic_listings(app: &AppHandle) -> Result<Vec<TopicListing>, String> {
     let dir = room_dir(app)?;
     Ok(topics
         .into_iter()
+        .filter(|topic| include_archived || topic.archived_at.is_none())
         .map(|topic| {
             let (post_count, last_post_at) = match topic_index::summary(&dir, &topic.topic_id) {
                 Ok((count, last)) => (Some(count), last),
@@ -428,9 +440,39 @@ pub fn topic_listings(app: &AppHandle) -> Result<Vec<TopicListing>, String> {
                 title: topic.title,
                 last_post_at,
                 post_count,
+                archived_at: include_archived.then_some(topic.archived_at),
             }
         })
         .collect())
+}
+
+/// When a topic was archived, or `None` for a normal topic or one the index
+/// does not name (#775). What a pull asks, to say so at the top of its answer.
+pub fn topic_archived_at(app: &AppHandle, topic_id: &str) -> Option<String> {
+    let _guard = INDEX_LOCK.lock();
+    read_index(app).ok()?.find(topic_id)?.archived_at.clone()
+}
+
+/// Archive a topic as of `at`, or put it back among the normal ones with `None`
+/// (#775). Only the entry's mark changes (`topic_index::Topic::archived_at`).
+///
+/// Refused when the index does not name the topic, as a delete is: only a row
+/// of the list carries the act, and every row is an entry.
+///
+/// The screen is told the list changed by the caller: archiving moves the
+/// screen first (`room::room_archive_topic`).
+pub fn set_archived(app: &AppHandle, topic_id: &str, at: Option<&str>) -> Result<(), String> {
+    let _guard = INDEX_LOCK.lock();
+    let mut index = read_index(app)?;
+    let changed = match at {
+        Some(at) => index.archive(topic_id, at),
+        None => index.unarchive(topic_id),
+    };
+    match changed {
+        None => Err(format!("トピック {topic_id} は見つかりません。")),
+        Some(false) => Ok(()),
+        Some(true) => write_index(app, &index),
+    }
 }
 
 /// Whether anything has been said in a topic, without reading what.
@@ -621,6 +663,17 @@ pub fn delete_topic(app: &AppHandle, topic_id: &str) -> Result<(), String> {
 pub fn room_topics(app: AppHandle) -> Result<Vec<Topic>, String> {
     let _guard = INDEX_LOCK.lock();
     Ok(read_index(&app)?.topics)
+}
+
+/// Put an archived topic back among the normal ones (#775).
+///
+/// The one way out of the archive: 元に戻す on its row. A post arriving in an
+/// archived topic does not do it.
+#[tauri::command]
+pub fn room_unarchive_topic(app: AppHandle, topic_id: String) -> Result<(), String> {
+    set_archived(&app, &topic_id, None)?;
+    announce(&app);
+    Ok(())
 }
 
 /// One topic's posts, oldest first.

@@ -180,7 +180,21 @@
              span several runs (#115, decision 1). -->
         <aside id="history" aria-label="トピック">
           <div class="panel-head">
-            <h2 class="panel-title">トピック</h2>
+            <h2 id="topic-heading" class="panel-title">トピック</h2>
+            <!-- Which topics the list shows (#775): the normal ones or the
+                 archived ones, picked from a menu drawn in `#topic-menu`. Left
+                 of ＋, and the heading above says アーカイブ済み while the
+                 archived ones are shown. Later operations on the whole list
+                 (an order, say) go into the same menu. -->
+            <button
+              id="topic-filter"
+              type="button"
+              class="filter"
+              aria-label="表示するトピックを選ぶ"
+              aria-haspopup="menu"
+              title="表示するトピックを選ぶ"
+              data-icon="filter"
+            ></button>
             <!-- 新規, as ＋ beside the heading (#225), the way the account panel
                  opposite carries its own ＋. It stood at the head of the list as
                  a row of its own from #125 (決定1) until then. It is still

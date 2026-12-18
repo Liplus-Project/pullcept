@@ -83,6 +83,7 @@ async function openApp(t, stub) {
           case "permission_requests": return [];
           case "room_participants": return [];
           case "room_post": return s.post ?? { delivered: true, message_id: `sent-${window.calls.length}`, missed: [] };
+          case "room_archive_topic": return s.archiveMoves?.[args.topicId] ?? null;
           case "mcp_servers": return [];
           default: return null;
         }
@@ -300,7 +301,7 @@ test("topic-list R-7 to R-9: ✕ only on a row with a running session and only w
     await page.waitForFunction(() => document.querySelector("#topic-delete-dialog").open);
   };
   await page.locator("#topic-list > li.topic", { hasText: "去年の話" }).click({ button: "right" });
-  assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ["名前を変更", "削除"]);
+  assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ["名前を変更", "アーカイブ", "削除"]);
   assert.equal(await menu.locator('[role="separator"]').count(), 1);
   assert.equal(await menu.getByRole("menuitem", { name: "削除" }).evaluate((el) => getComputedStyle(el).color), marks.danger);
   await page.keyboard.press("Escape");
@@ -335,6 +336,112 @@ test("topic-list R-7 to R-9: ✕ only on a row with a running session and only w
   await page.waitForFunction(() => document.querySelector("#status").textContent.includes("「未記入」を削除しました"));
   const deletes = await page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_delete_topic").map(({ args }) => args.topicId));
   assert.deepEqual(deletes, ["untitled"], "Escape and 取消 deleted nothing");
+});
+
+test("topic-list R-14 and R-15: ≡ left of ＋ picks normal or archived topics and the heading says which; アーカイブ and 元に戻す in the row's menu, a topic with running seats asked about its seats first, the open topic left for a new one", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, {
+    accounts,
+    topics: [
+      { topic_id: "idle", title: "止まっている話", created_at: iso(lastYear), sessions: {} },
+      { topic_id: "shelved", title: "しまった話", created_at: iso(thisYear), sessions: {}, archived_at: iso(now) },
+      { topic_id: "busy", title: "動いている話", created_at: iso(today), sessions: {} },
+    ],
+    current: { topic_id: "idle", created_at: iso(lastYear) },
+    seats: [seat("lin", "busy", true)],
+    archiveMoves: { idle: { topic_id: "after-archive", created_at: iso(now) } },
+  });
+  await page.evaluate(() => window.topicTest.refreshSeats());
+  const names = async () => (await rows(page)).map(({ name }) => name);
+  const heading = () => page.locator("#topic-heading").textContent();
+  const menu = page.locator("#topic-menu");
+  const calls = (...cmds) => page.evaluate((cmds) => window.calls.filter(({ cmd }) => cmds.includes(cmd)).map(({ cmd, args }) => `${cmd}:${args.topicId}`), cmds);
+
+  // R-14: ≡ stands left of ＋, and the list shows the normal topics.
+  const place = await page.evaluate(() => {
+    const filter = document.querySelector("#topic-filter").getBoundingClientRect();
+    const add = document.querySelector("#topic-new").getBoundingClientRect();
+    return { filterRight: filter.right, addLeft: add.left, sameRow: Math.abs(filter.top - add.top) < 1, label: document.querySelector("#topic-filter").title };
+  });
+  assert.ok(place.filterRight <= place.addLeft && place.sameRow, JSON.stringify(place));
+  assert.equal(place.label, "表示するトピックを選ぶ");
+  assert.equal(await heading(), "トピック");
+  assert.deepEqual(await names(), ["動いている話", "止まっている話"]);
+
+  const pick = async (label) => {
+    await page.locator("#topic-filter").click();
+    const items = menu.locator('[role="menuitemradio"]');
+    const state = { labels: await items.allTextContents(), checked: await items.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked"))) };
+    await menu.getByRole("menuitemradio", { name: label }).click();
+    return state;
+  };
+  assert.deepEqual(await pick("アーカイブ済み"), { labels: ["通常のトピック", "アーカイブ済み"], checked: ["true", "false"] });
+  assert.equal(await heading(), "アーカイブ済み");
+  assert.deepEqual(await names(), ["しまった話"]);
+
+  // R-15: an archived row offers 元に戻す, which puts it back without asking.
+  await page.locator("#topic-list > li.topic", { hasText: "しまった話" }).click({ button: "right" });
+  assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ["名前を変更", "元に戻す", "削除"]);
+  await menu.getByRole("menuitem", { name: "元に戻す" }).click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("「しまった話」を元に戻しました"));
+  assert.deepEqual(await calls("room_unarchive_topic"), ["room_unarchive_topic:shelved"]);
+
+  assert.deepEqual(await pick("通常のトピック"), { labels: ["通常のトピック", "アーカイブ済み"], checked: ["false", "true"] });
+  assert.equal(await heading(), "トピック");
+
+  // R-15: a topic with a running seat is asked about its seats first, in ✕'s
+  // dialog; Escape and 取消 stop nothing and archive nothing.
+  const archiveBusy = async () => {
+    await page.locator("#topic-list > li.topic", { hasText: "動いている話" }).click({ button: "right" });
+    assert.deepEqual(await menu.locator('[role="menuitem"]').allTextContents(), ["名前を変更", "アーカイブ", "削除"]);
+    await menu.getByRole("menuitem", { name: "アーカイブ" }).click();
+    await page.waitForFunction(() => document.querySelector("#topic-stop-dialog").open);
+  };
+  await archiveBusy();
+  const asked = await page.evaluate(() => ({
+    message: document.querySelector("#topic-stop-message").textContent,
+    sessions: document.querySelector("#topic-stop-sessions").textContent,
+    commit: document.querySelector("#topic-stop-commit").textContent,
+    focused: document.activeElement.id,
+  }));
+  assert.equal(asked.message, "トピック「動いている話」をアーカイブする前に、動いている席をすべて止めます。トピックと発言は残ります。");
+  assert.equal(asked.sessions, "Claude Lin のセッションを終了します。");
+  assert.equal(asked.commit, "停止してアーカイブ");
+  assert.equal(asked.focused, "topic-stop-cancel");
+  await page.keyboard.press("Escape");
+  await archiveBusy();
+  await page.locator("#topic-stop-cancel").click();
+  assert.deepEqual(await calls("room_stop_topic", "room_archive_topic"), [], "Escape and 取消 stop and archive nothing");
+  await archiveBusy();
+  await page.locator("#topic-stop-commit").click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("「動いている話」をアーカイブしました"));
+  assert.deepEqual(await calls("room_stop_topic", "room_archive_topic"), ["room_stop_topic:busy", "room_archive_topic:busy"], "the seats stop first");
+
+  // ✕'s own question is still its own.
+  const busyRow = page.locator("#topic-list > li.topic", { hasText: "動いている話" });
+  await busyRow.hover();
+  await busyRow.locator(".stop").click();
+  await page.waitForFunction(() => document.querySelector("#topic-stop-dialog").open);
+  assert.equal(await page.locator("#topic-stop-commit").textContent(), "停止");
+  assert.match(await page.locator("#topic-stop-message").textContent(), /で動いている席をすべて止めます。/);
+  await page.keyboard.press("Escape");
+
+  // R-15: a topic with nothing running is archived at once, and the open one
+  // leaves the screen for a new topic, as a delete does.
+  await page.locator("#topic-list > li.topic", { hasText: "止まっている話" }).click({ button: "right" });
+  await menu.getByRole("menuitem", { name: "アーカイブ" }).click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("「止まっている話」をアーカイブしました"));
+  assert.equal(await page.locator("#topic-stop-dialog").evaluate((el) => el.open), false, "nothing to ask");
+  assert.deepEqual(await calls("room_stop_topic", "room_archive_topic"), ["room_stop_topic:busy", "room_archive_topic:busy", "room_archive_topic:idle"]);
+  assert.equal(await page.locator("#topic-new").evaluate((el) => el.classList.contains("current")), true, "the screen is in a new topic");
+  assert.equal(await page.locator("#topic-list > li.current").count(), 0);
+});
+
+test("topic-list R-14: an empty archive says アーカイブ済みのトピックなし", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, { accounts, topics: index, current: { topic_id: "fresh", created_at: iso(now) } });
+  await page.locator("#topic-filter").click();
+  await page.getByRole("menuitemradio", { name: "アーカイブ済み" }).click();
+  assert.deepEqual((await rows(page)).map(({ name }) => name), ["アーカイブ済みのトピックなし"]);
+  assert.equal(await page.locator("#topic-heading").textContent(), "アーカイブ済み");
 });
 
 test("topic-list R-11 and R-12: after a reload the open topic's posts are drawn, and an empty index says トピックなし", { timeout: 60000 }, async (t) => {

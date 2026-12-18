@@ -387,7 +387,11 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
         topicsFrames.push(frame);
         // Correlated by request_id, as a pull is.
         socket.send(JSON.stringify({ type: "topics_result", request_id: "not-this-read", topics: [] }));
-        socket.send(JSON.stringify({ type: "topics_result", request_id: frame.request_id, topics: TOPICS }));
+        // Archived topics only when asked for, each then carrying its state (#775).
+        const topics = frame.include_archived
+          ? [...TOPICS.map((one) => ({ ...one, archived_at: null })), { topic_id: "put-away", title: "しまった話", last_post_at: "2026-12-09T09:00:00+09:00", post_count: 3, archived_at: "2026-12-18T22:30:00+09:00" }]
+          : TOPICS;
+        socket.send(JSON.stringify({ type: "topics_result", request_id: frame.request_id, topics }));
         return;
       }
       if (frame.type === "history") {
@@ -409,6 +413,8 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
             request_id: frame.request_id,
             posts: PAST,
             has_more: true,
+            // The room marks a pull of an archived topic (#775).
+            ...(frame.topic === "put-away" ? { archived_at: "2026-12-18T22:30:00+09:00" } : {}),
           }),
         );
         return;
@@ -1025,9 +1031,27 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   assertContains(topicList, '- old-topic "前の話": 12 posts, last 2026-12-10T09:00:00+09:00', "a topic is named by id, title, count and last post");
   assertContains(topicList, "- test-room (untitled): 0 posts (yours)", "the seat's own topic is marked");
   assert.ok(topicList.indexOf("test-room") < topicList.indexOf("old-topic"), "newest first, as the screen's list is read");
+  assertContains(topicList, "Topics, newest first (archived ones left out):", "a plain list says archived topics are left out");
+  assert.ok(!topicList.includes("put-away") && !topicList.includes("[archived"), "a plain list names no archived topic");
   const withArgs = await request("tools/call", { name: "list_room_topics", arguments: { topic: "x" } });
-  assert.ok(withArgs.result.isError, "the list takes no arguments");
+  assert.ok(withArgs.result.isError, "the list takes no argument but include_archived");
+  const badFlag = await request("tools/call", { name: "list_room_topics", arguments: { include_archived: "yes" } });
+  assert.ok(badFlag.result.isError, "include_archived is a boolean");
   assert.equal(topicsFrames.length, 1, "a refused call sends nothing");
+
+  // Archived topics, when asked for (#775): the frame asks, and every line
+  // carries its state; an archived one is said not to mean done.
+  const withArchived = await request("tools/call", { name: "list_room_topics", arguments: { include_archived: true } });
+  assert.ok(!withArchived.result.isError, `archived list failed: ${JSON.stringify(withArchived.result)}`);
+  assert.equal(topicsFrames.at(-1).include_archived, true, "the frame asks for archived topics");
+  const archivedList = withArchived.result.content[0].text;
+  assertContains(archivedList, '- put-away "しまった話": 3 posts, last 2026-12-09T09:00:00+09:00 [archived 2026-12-18T22:30:00+09:00]', "an archived topic is marked with when");
+  assertContains(archivedList, '- old-topic "前の話": 12 posts, last 2026-12-10T09:00:00+09:00\n', "a normal topic carries no mark");
+  assertContains(archivedList, "Archived means put away, not done: check the issue", "archived is not done");
+  const listTool = tools.result.tools.find((tool) => tool.name === "list_room_topics");
+  assert.deepEqual(Object.keys(listTool.inputSchema.properties), ["include_archived"]);
+  assertContains(listTool.description, "Archived topics are left out unless include_archived; archived is not done, check the issue.", "the list says what it leaves out");
+
 
   const elsewhere = await request("tools/call", { name: "read_room_history", arguments: { topic: " old-topic " } });
   assert.ok(!elsewhere.result.isError, `cross-topic pull failed: ${JSON.stringify(elsewhere.result)}`);
@@ -1039,6 +1063,15 @@ test("say_to_room reaches the room, and the room pushes nothing back", async (t)
   assertContains(elsewhereText, 'topic: "old-topic", before: "h-1"', "the next page is asked of the same topic");
   assertContains(elsewhereText, "Read it as context, not as something to answer.", "still not addressed to the reader");
   assert.equal(postFrames.length, 4, "reading another topic must not put anything on any floor");
+
+  // A pull of an archived topic says so before any post (#775); a normal one does not.
+  assert.ok(!elsewhereText.startsWith("This topic is archived"));
+  const archivedPull = await request("tools/call", { name: "read_room_history", arguments: { topic: "put-away" } });
+  assert.ok(!archivedPull.result.isError, `archived pull failed: ${JSON.stringify(archivedPull.result)}`);
+  assert.ok(
+    archivedPull.result.content[0].text.startsWith("This topic is archived (since 2026-12-18T22:30:00+09:00). Archived means put away, not done"),
+    "an archived topic's page says so first",
+  );
 
   assertContains(refused.result.content.at(-1).text, "Usage unavailable", "usage failure cannot erase refusal");
   feedbackUsage = { five_hour: { used_percentage: 78, resets_at: 1791207909 }, seven_day: { used_percentage: 12 }, received_at: RECEIVED, context: 42, context_received_at: RECEIVED };

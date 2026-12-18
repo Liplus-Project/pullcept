@@ -222,7 +222,7 @@ function log(line: string): void {
 //   { type: "hello", protocol, name, room?, hue?, account_id? }
 //   { type: "post",  message_id, content, to?: [name], ts, last_seen? }
 //   { type: "history", request_id, limit?, before?, topic? }
-//   { type: "topics", request_id }
+//   { type: "topics", request_id, include_archived? }
 //   { type: "usage", request_id }
 // Room -> sidecar:
 //   { type: "post_result", message_id, delivered, missed }
@@ -332,6 +332,8 @@ interface HistoryResultFrame {
   has_more?: boolean;
   /** Set instead of `posts` when the room could not read the topic. */
   error?: string;
+  /** When the topic read was archived; absent for a normal topic (#775). */
+  archived_at?: string;
 }
 
 /** One topic as the room's topic list names it (#729). No post body. */
@@ -342,6 +344,11 @@ interface TopicListing {
   last_post_at?: string;
   /** Null when the topic's file could not be read: not the same as none. */
   post_count?: number | null;
+  /**
+   * Present only when archived topics were asked for (#775): the stamp for an
+   * archived topic, null for a normal one.
+   */
+  archived_at?: string | null;
 }
 
 /** The room's answer to one read of the topic list (#729). */
@@ -582,16 +589,31 @@ const TOOLS = [
    * The topics there are (#729), so a seat can name one to `read_room_history`.
    * A read like the pull: no post body, nothing said, no seat taken. Called
    * only when the session decides to look; the app hands it no topic.
+   *
+   * Archived topics are left out unless asked for (#775), and then each line
+   * says which are archived. Archived is put away, not finished: whether the
+   * work talked about there is done is the issue's to say.
    */
   {
     name: "list_room_topics",
     description:
       "List Pullcept's topics: id, title, last post time, post count; no post " +
       "bodies. Yours is marked. Read one with read_room_history topic = its id, " +
-      "e.g. to pick up a conversation that moved topics. Read-only; posts nothing, " +
-      "joins nothing.",
+      "e.g. to pick up a conversation that moved topics. Archived topics are left " +
+      "out unless include_archived; archived is not done, check the issue. " +
+      "Read-only; posts nothing, joins nothing.",
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    inputSchema: { type: "object" as const, properties: {}, required: [] as string[], additionalProperties: false },
+    inputSchema: {
+      type: "object" as const,
+      properties: {
+        include_archived: {
+          type: "boolean",
+          description: "Optional. true also lists archived topics, each marked archived or not.",
+        },
+      },
+      required: [] as string[],
+      additionalProperties: false,
+    },
   },
   /**
    * A seat's own usage-limit figures (#364), and the third tool, also a read.
@@ -717,8 +739,10 @@ mcp.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     if (name === "read_room_history") return await readHistory(args);
     if (name === "list_room_topics") {
-      if (args && Object.keys(args).length) return sessionError("list_room_topics takes no arguments");
-      return await readTopics();
+      if (args && (Object.keys(args).some((key) => key !== "include_archived") || (args.include_archived !== undefined && typeof args.include_archived !== "boolean"))) {
+        return sessionError("list_room_topics takes only the optional boolean include_archived");
+      }
+      return await readTopics(args?.include_archived === true);
     }
     if (name === "my_usage") return await readUsage();
     if (name === "status") {
@@ -990,15 +1014,15 @@ async function readHistory(args: Record<string, unknown> | undefined): Promise<{
  * Ask the room for the topic list (#729), and write it one topic a line,
  * newest first as the screen's list is read. This seat's own topic is marked
  * here, from the id it was launched into; the room's answer carries no more
- * than the four fields.
+ * than the four fields, and the archived state when `includeArchived` (#775).
  */
-async function readTopics(): Promise<{
+async function readTopics(includeArchived = false): Promise<{
   content: { type: "text"; text: string }[];
   isError?: boolean;
 }> {
   const requestId = randomUUID();
   const answered = awaitTopicsResult(requestId);
-  if (!sendToRoom({ type: "topics", request_id: requestId })) {
+  if (!sendToRoom({ type: "topics", request_id: requestId, ...(includeArchived ? { include_archived: true } : {}) })) {
     abandonTopics(requestId);
     await answered;
     return {
@@ -1016,24 +1040,31 @@ async function readTopics(): Promise<{
   if (typeof result.error === "string") {
     return { content: [{ type: "text", text: `Not read: ${result.error}` }], isError: true };
   }
-  return { content: [{ type: "text", text: describeTopics(result.topics ?? [], ROOM_ID) }] };
+  return { content: [{ type: "text", text: describeTopics(result.topics ?? [], ROOM_ID, includeArchived) }] };
 }
 
-/** The topic list, newest first, one line a topic, this seat's own marked. */
-function describeTopics(topics: TopicListing[], own: string | null): string {
-  if (topics.length === 0) return "No topics are listed yet.";
+/**
+ * The topic list, newest first, one line a topic, this seat's own marked, and
+ * with `includeArchived` each archived one marked too (#775).
+ */
+function describeTopics(topics: TopicListing[], own: string | null, includeArchived = false): string {
+  if (topics.length === 0) {
+    return includeArchived ? "No topics are listed yet." : "No topics are listed yet (archived ones left out; include_archived: true lists them).";
+  }
   const lines = [...topics].reverse().map((one) => {
     const id = one.topic_id ?? "?";
     const title = one.title ? `"${one.title}"` : "(untitled)";
     const count = typeof one.post_count === "number" ? `${one.post_count} posts` : "posts unreadable";
     const last = one.last_post_at ? `, last ${one.last_post_at}` : "";
-    return `- ${id} ${title}: ${count}${last}${id === own ? " (yours)" : ""}`;
+    const archived = typeof one.archived_at === "string" ? ` [archived ${one.archived_at}]` : "";
+    return `- ${id} ${title}: ${count}${last}${archived}${id === own ? " (yours)" : ""}`;
   });
   return [
-    "Topics, newest first:",
+    includeArchived ? "Topics, newest first, archived included:" : "Topics, newest first (archived ones left out):",
     ...lines,
     "",
     "Read one with read_room_history topic = its id. Reading does not join it.",
+    ...(includeArchived ? ["Archived means put away, not done: check the issue for whether its work finished."] : []),
   ].join("\n");
 }
 
@@ -1126,11 +1157,16 @@ function localMinute(seconds: number): string {
 function describeHistory(result: HistoryResultFrame, other?: string): string {
   const posts = result.posts ?? [];
   const where = other ? `topic ${other}` : "this topic";
+  // First, before any post (#775): the reader is told the topic was put away
+  // before reading what was said in it, and that put away is not finished.
+  const archived = typeof result.archived_at === "string"
+    ? [`This topic is archived (since ${result.archived_at}). Archived means put away, not done: check the issue for whether its work finished.`]
+    : [];
   if (posts.length === 0) {
     // Said as the state it is. "No result" would read as a failure, and this is
     // an answer: nothing has been said in this topic yet, or nothing before the
     // point asked about.
-    return `Nothing was said in ${where} before this point.`;
+    return [...archived, `Nothing was said in ${where} before this point.`].join("\n");
   }
   const lines = posts.map((one) => {
     const addressee = addressedTo(one.to);
@@ -1146,6 +1182,7 @@ function describeHistory(result: HistoryResultFrame, other?: string): string {
       : "There is more before this."
     : "This is the beginning of the topic.";
   return [
+    ...archived,
     other
       ? `What was said in ${where} before now, oldest first (read only; you are not in that topic):`
       : "What was said in this topic before now, oldest first:",

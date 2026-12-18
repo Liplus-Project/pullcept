@@ -444,7 +444,8 @@
 }
 
 #account-menu [role="menuitem"],
-#topic-menu [role="menuitem"] {
+#topic-menu [role="menuitem"],
+#topic-menu [role="menuitemradio"] {
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -461,13 +462,16 @@
 #account-menu [role="menuitem"]:hover,
 #account-menu [role="menuitem"]:focus-visible,
 #topic-menu [role="menuitem"]:hover,
-#topic-menu [role="menuitem"]:focus-visible {
+#topic-menu [role="menuitem"]:focus-visible,
+#topic-menu [role="menuitemradio"]:hover,
+#topic-menu [role="menuitemradio"]:focus-visible {
   background: var(--hover);
   outline: none;
 }
 
 #account-menu [role="menuitem"] svg.icon,
-#topic-menu [role="menuitem"] svg.icon {
+#topic-menu [role="menuitem"] svg.icon,
+#topic-menu [role="menuitemradio"] svg.icon {
   width: 0.95rem;
   height: 0.95rem;
   flex: none;

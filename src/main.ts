@@ -80,6 +80,8 @@ resizableSidebar(participantsEl, "right", "アカウント");
 const rosterEl = document.getElementById("roster") as HTMLElement;
 const topicListEl = document.getElementById("topic-list") as HTMLElement;
 const topicNewEl = document.getElementById("topic-new") as HTMLButtonElement;
+const topicFilterEl = document.getElementById("topic-filter") as HTMLButtonElement;
+const topicHeadingEl = document.getElementById("topic-heading") as HTMLElement;
 const roomTitleEl = document.getElementById("room-title") as HTMLElement;
 const topicMenuEl = document.getElementById("topic-menu") as HTMLElement;
 const roomTitleNameEl = document.getElementById("room-title-name") as HTMLElement;
@@ -536,6 +538,8 @@ async function main(): Promise<void> {
   // appears in (#125, 決定1). `renderTopics` is what draws it as picked; this is
   // only the press.
   topicNewEl.addEventListener("click", () => void startNewTopic());
+  // Which topics the list shows (#775): its menu, in `#topic-menu`.
+  topicFilterEl.addEventListener("click", () => openTopicFilterMenu());
 
   sendEl.addEventListener("click", () => void send());
   // mousedown is stopped so the box keeps its focus and its caret through
@@ -865,6 +869,8 @@ const topicsScreen = createTopics({
   icon: (...args) => icon(...args),
   get topicListEl() { return topicListEl; },
   get topicNewEl() { return topicNewEl; },
+  get topicFilterEl() { return topicFilterEl; },
+  get topicHeadingEl() { return topicHeadingEl; },
   get topicMenuEl() { return topicMenuEl; },
   get participantDetails() { return participantDetails; },
   get topicDeleteDialogEl() { return topicDeleteDialogEl; },
@@ -892,7 +898,7 @@ const topicsScreen = createTopics({
   get refreshSeats() { return refreshSeats; },
   get showTopicTerminals() { return showTopicTerminals; },
 });
-const { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed } = topicsScreen;
+const { topicName, renameField, openTopicMenu, openTopicFilterMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed } = topicsScreen;
 
 const participantsScreen = createParticipants({
   launches: (...args) => launches(...args),
