@@ -35,6 +35,8 @@ const APP_COMMANDS: &[&str] = &[
     "room_select_topic",
     "room_delete_topic",
     "room_stop_topic",
+    "room_archive_topic",
+    "room_unarchive_topic",
     "room_topics",
     "room_topic_log",
     "room_rename_topic",

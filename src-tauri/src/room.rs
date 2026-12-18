@@ -328,6 +328,9 @@ struct IncomingFrame {
     /// The topic a `history` reads, when it is not the connection's own
     /// (#729). Read only: naming one seats nothing and posts nothing there.
     topic: Option<String>,
+    /// Whether a `topics` read lists archived topics too (#775). Absent is
+    /// false: a seat asks for them by name.
+    include_archived: Option<bool>,
     operation_id: Option<String>,
     operation: Option<serde_json::Value>,
     /// The server a `mcp_server_restart` names, and the generation its caller
@@ -778,6 +781,25 @@ impl RoomState {
     fn remove(&self, room_id: &str) -> Option<TopicRef> {
         let mut inner = self.inner.lock();
         inner.rooms.remove(room_id);
+        Self::move_screen_off(&mut inner, &self.local_origin, room_id)
+    }
+
+    /// Move the screen to a new room when it has `room_id` open, for that topic
+    /// being archived (#775). The room itself stays: an archived topic is still
+    /// a topic, and a post or a pull reaching it is written and read as before.
+    ///
+    /// Answers the topic the screen moved to, or `None` when it was somewhere
+    /// else — the answer `remove` gives, so the screen follows an archive the
+    /// way it follows a delete.
+    fn leave(&self, room_id: &str) -> Option<TopicRef> {
+        let mut inner = self.inner.lock();
+        Self::move_screen_off(&mut inner, &self.local_origin, room_id)
+    }
+
+    /// The move `remove` and `leave` share: a fresh room, the screen's person
+    /// seated in it, and `current` on it — in the caller's acquisition, so no
+    /// reader of the current topic finds it on the room being left.
+    fn move_screen_off(inner: &mut RoomsInner, local_origin: &str, room_id: &str) -> Option<TopicRef> {
         if inner.current != room_id {
             return None;
         }
@@ -786,12 +808,12 @@ impl RoomState {
         if let Some(person) = inner.local.clone() {
             seat_in(
                 &mut room,
-                &self.local_origin,
+                local_origin,
                 &person.name,
                 person.hue,
                 person.account.as_deref(),
             );
-            if let Some(seat) = room.participants.get_mut(&self.local_origin) { seat.full_name = person.full_name; }
+            if let Some(seat) = room.participants.get_mut(local_origin) { seat.full_name = person.full_name; }
         }
         inner.current = fresh.topic_id.clone();
         inner.rooms.insert(fresh.topic_id.clone(), room);
@@ -1413,6 +1435,16 @@ fn history_answer(
         "posts": &window[start..],
         "has_more": start > 0,
     })
+}
+
+/// A `history_result` for an archived topic carries when it was archived
+/// (#775), so the seat reading it is told before the posts that the topic was
+/// put away. Nothing is added for a normal topic.
+fn with_archive_mark(mut answer: serde_json::Value, archived_at: Option<String>) -> serde_json::Value {
+    if let (Some(at), Some(fields)) = (archived_at, answer.as_object_mut()) {
+        fields.insert("archived_at".to_string(), serde_json::Value::String(at));
+    }
+    answer
 }
 
 /// The topic a `history` from a connection seated in `joined` reads (#729).
@@ -2425,7 +2457,12 @@ async fn serve_participant(
                     Err(err) => Err(err.clone()),
                 };
                 let answer = match read {
-                    Ok(posts) => history_answer(&request_id, posts, frame.before.as_deref(), frame.limit),
+                    // An archived topic says so at the top of its answer (#775):
+                    // put away is not finished, and the reader is told which.
+                    Ok(posts) => with_archive_mark(
+                        history_answer(&request_id, posts, frame.before.as_deref(), frame.limit),
+                        topic.as_ref().ok().and_then(|id| room_log::topic_archived_at(&app, id)),
+                    ),
                     Err(err) if topic.is_err() => serde_json::json!({
                         "type": "history_result",
                         "request_id": request_id,
@@ -2454,7 +2491,10 @@ async fn serve_participant(
             "topics" => {
                 let request_id = frame.request_id.unwrap_or_default();
                 let answer = match joined_room.get().filter(|id| room.holds(id)) {
-                    Some(_) => topics_answer(&request_id, room_log::topic_listings(&app)),
+                    Some(_) => topics_answer(
+                        &request_id,
+                        room_log::topic_listings(&app, frame.include_archived.unwrap_or(false)),
+                    ),
                     None => topics_answer(&request_id, Err(no_room(joined_room.get()))),
                 };
                 let _ = room.to_participants.send(Fanout {
@@ -2724,6 +2764,39 @@ pub fn room_stop_topic(
     pty_state.kill_each(&seats.running_in_topic(&topic_id, &pty_state));
 }
 
+/// Archive a topic (#775): mark its entry, and move the screen off it when it
+/// is the one open.
+///
+/// Only the mark. The posts, the attachments, the way back into each session
+/// and the room all stay where they are (`topic_index::Topic::archived_at`).
+/// Nothing is stopped here either: archiving does not stop work. The screen
+/// asks first whether the seats running in the topic are to stop, and stops
+/// them with `room_stop_topic` before calling this only when the person agreed.
+///
+/// The screen moves the way a delete moves it (`room_delete_topic`): to a new
+/// topic, the state a launch produces. The archived topic's room is kept,
+/// because the topic is — a late post to it is still written down, and the
+/// mark is not taken off by it.
+///
+/// Answers the topic the screen moved to, or `None` when it had another one
+/// open and did not move.
+#[tauri::command]
+pub fn room_archive_topic(
+    app: AppHandle,
+    state: tauri::State<RoomState>,
+    topic_id: String,
+) -> Result<Option<TopicRef>, String> {
+    room_log::set_archived(&app, &topic_id, Some(&now_iso()))?;
+    let moved = state.leave(&topic_id);
+    if let Some(fresh) = &moved {
+        let _ = app.emit("room-participants", state.roster(&fresh.topic_id));
+    }
+    // After the move, as the delete announces: a list arriving on this event
+    // finds the screen already off the archived topic.
+    room_log::announce(&app);
+    Ok(moved)
+}
+
 /// Seat this screen's person in the rooms, under the name and hue they declared.
 ///
 /// A person is in the room by being there, not by speaking: without this the
@@ -2959,7 +3032,7 @@ mod cross_topic_requirements_tests {
         topic_index::append(&dir, &topic, &said("本文は一覧に出ない", "2026-12-11T10:00:00+09:00")).unwrap();
         topic_index::append(&dir, &topic, &said("二つめ", "2026-12-11T10:05:00+09:00")).unwrap();
 
-        let answer = topics_answer("r", room_log::topic_listings(app));
+        let answer = topics_answer("r", room_log::topic_listings(app, false));
         assert_eq!(answer["type"], "topics_result");
         assert_eq!(answer["request_id"], "r");
         let topics = answer["topics"].as_array().unwrap();
@@ -2975,6 +3048,79 @@ mod cross_topic_requirements_tests {
         let refused = topics_answer("r", Err("no room".into()));
         assert_eq!(refused["error"], "no room");
         assert!(refused.get("topics").is_none());
+    }
+
+    /// topics R-14 (#775): an archived topic is left out of the seats' list
+    /// unless asked for, and then every topic carries its state; a pull of it
+    /// is still answered, marked archived at the top; a normal topic's pull
+    /// carries no mark.
+    #[test]
+    fn an_archived_topic_is_listed_only_when_asked_and_its_pull_says_so() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let own = state.topic().topic_id;
+        let dir = room_log::room_dir(app).unwrap();
+        let (kept, archived) = (Uuid::new_v4().to_string(), Uuid::new_v4().to_string());
+        topic_index::append(&dir, &kept, &said("続いている話", "2026-12-18T10:00:00+09:00")).unwrap();
+        topic_index::append(&dir, &archived, &said("しまった話", "2026-12-18T11:00:00+09:00")).unwrap();
+        room_log::set_archived(app, &archived, Some("2026-12-18T22:30:00+09:00")).unwrap();
+
+        let listed = |include: bool| -> serde_json::Value {
+            topics_answer("r", room_log::topic_listings(app, include))["topics"].clone()
+        };
+        let normal = listed(false);
+        let ids: Vec<_> = normal.as_array().unwrap().iter().map(|one| one["topic_id"].as_str().unwrap().to_string()).collect();
+        assert!(ids.contains(&kept) && !ids.contains(&archived), "{normal}");
+        assert!(normal.as_array().unwrap().iter().all(|one| one.get("archived_at").is_none()), "{normal}");
+
+        let all = listed(true);
+        let find = |id: &str| all.as_array().unwrap().iter().find(|one| one["topic_id"] == id).cloned().unwrap();
+        assert_eq!(find(&archived)["archived_at"], "2026-12-18T22:30:00+09:00");
+        assert!(find(&kept)["archived_at"].is_null(), "a normal topic says it is not archived");
+
+        // Read as any other topic, and marked.
+        assert_eq!(history_topic(app, &state, Some(&own), Some(&archived)), Ok(archived.clone()));
+        let page = with_archive_mark(
+            history_answer("r", room_log::topic_posts(app, &archived).unwrap(), None, None),
+            room_log::topic_archived_at(app, &archived),
+        );
+        assert_eq!(page["archived_at"], "2026-12-18T22:30:00+09:00");
+        assert_eq!(page["posts"][0]["content"], "しまった話");
+        let plain = with_archive_mark(history_answer("r", Vec::new(), None, None), room_log::topic_archived_at(app, &kept));
+        assert!(plain.get("archived_at").is_none());
+
+        // Unknown topics are refused, not archived into existence.
+        assert!(room_log::set_archived(app, "no-such-topic", Some("now")).is_err());
+        room_log::set_archived(app, &archived, None).unwrap();
+        assert_eq!(room_log::topic_archived_at(app, &archived), None);
+    }
+
+    /// topics R-14 (#775): archiving the open topic moves the screen to a new
+    /// topic, as a delete does, and keeps the archived topic's room and posts;
+    /// archiving another topic leaves the screen where it is.
+    #[test]
+    fn archiving_the_open_topic_moves_the_screen_and_keeps_the_topic() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let state = app.state::<RoomState>();
+        let own = state.topic();
+        let dir = room_log::room_dir(app).unwrap();
+        topic_index::append(&dir, &own.topic_id, &said("開いている話", "2026-12-18T10:00:00+09:00")).unwrap();
+        let other = Uuid::new_v4().to_string();
+        topic_index::append(&dir, &other, &said("別の話", "2026-12-18T09:00:00+09:00")).unwrap();
+
+        assert_eq!(room_archive_topic(app.clone(), app.state(), other.clone()).unwrap().map(|t| t.topic_id), None);
+        assert_eq!(state.topic().topic_id, own.topic_id, "another topic's archive leaves the screen");
+
+        let moved = room_archive_topic(app.clone(), app.state(), own.topic_id.clone()).unwrap().expect("moved");
+        assert_ne!(moved.topic_id, own.topic_id);
+        assert_eq!(state.topic().topic_id, moved.topic_id);
+        assert!(state.holds(&own.topic_id), "the archived topic's room stays");
+        assert_eq!(room_log::topic_posts(app, &own.topic_id).unwrap().len(), 1, "its posts stay");
+        assert!(room_log::topic_archived_at(app, &own.topic_id).is_some());
+
+        assert!(room_archive_topic(app.clone(), app.state(), "no-such-topic".into()).is_err());
     }
 }
 

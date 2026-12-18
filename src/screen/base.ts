@@ -163,6 +163,28 @@ const ICONS: Record<IconName, IconShape[]> = {
     ["rect", { x: "3", y: "5.5", width: "7.5", height: "7.5", rx: "1.2" }],
     ["path", { d: "M5.5 5.5V4.2A1.2 1.2 0 0 1 6.7 3h5.1A1.2 1.2 0 0 1 13 4.2v5.1a1.2 1.2 0 0 1 -1.2 1.2H10.5" }],
   ],
+  // ≡ beside the topic list's ＋ (#775): which topics the list shows. Three
+  // bars, the shorter ones under, read as narrowing a list down.
+  filter: [
+    ["line", { x1: "2.5", y1: "4", x2: "13.5", y2: "4" }],
+    ["line", { x1: "4.5", y1: "8", x2: "11.5", y2: "8" }],
+    ["line", { x1: "6.5", y1: "12", x2: "9.5", y2: "12" }],
+  ],
+  // アーカイブ (#775): a box with its lid, the topic put away rather than
+  // thrown out. Tabler Icons `archive` (MIT, NOTICE.txt) on this grid.
+  archive: [
+    ["rect", { x: "2", y: "2.667", width: "12", height: "2.667", rx: "0.667" }],
+    ["path", { d: "M3.333 5.333v6.667a1.333 1.333 0 0 0 1.333 1.333h6.667a1.333 1.333 0 0 0 1.333 -1.333v-6.667" }],
+    ["line", { x1: "6.667", y1: "8", x2: "9.333", y2: "8" }],
+  ],
+  // 元に戻す (#775): an arrow turning back. Tabler Icons `arrow-back-up` (MIT,
+  // NOTICE.txt) on this grid.
+  undo: [
+    ["path", { d: "M6 9.333l-2.667 -2.667l2.667 -2.667" }],
+    ["path", { d: "M3.333 6.667h7.334a2.667 2.667 0 0 1 0 5.333h-0.667" }],
+  ],
+  // The chosen item of a menu that picks one (#775).
+  check: [["path", { d: "M3.5 8.5l3 3l6 -7" }]],
 };
 
 const SVG_NS = "http://www.w3.org/2000/svg";

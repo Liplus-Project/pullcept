@@ -8,6 +8,8 @@ export interface Dependencies {
   icon: (name: IconName) => SVGSVGElement;
   topicListEl: HTMLElement;
   topicNewEl: HTMLButtonElement;
+  topicFilterEl: HTMLButtonElement;
+  topicHeadingEl: HTMLElement;
   topicMenuEl: HTMLElement;
   participantDetails: ReturnType<typeof createParticipantDetails>;
   topicDeleteDialogEl: HTMLDialogElement;
@@ -39,9 +41,24 @@ export function createTopics(deps: Dependencies) {
   const topicDeleteSessionsEl = document.getElementById("topic-delete-sessions") as HTMLElement;
   const topicStopMessageEl = document.getElementById("topic-stop-message") as HTMLElement;
   const topicStopSessionsEl = document.getElementById("topic-stop-sessions") as HTMLElement;
+  const topicStopCommitEl = document.getElementById("topic-stop-commit") as HTMLButtonElement;
 
   /** Why the index could not be read, until one arrives. */
   let readFailure: string | null = null;
+
+  /**
+   * Which topics the list shows (#775): the normal ones, or the archived ones.
+   * Chosen from the filter menu beside ＋, and the heading says which.
+   * The screen's own state: a reload shows the normal ones again.
+   */
+  let showing: "normal" | "archived" = "normal";
+
+  /**
+   * True while `#topic-stop-dialog` is standing open for an archive (#775):
+   * the topic is archived once its seats are stopped. Set on every open, so a
+   * stale value never reaches the ✕'s own question.
+   */
+  let stopThenArchive = false;
 
   /**
    * The topics, newest first, with the current one marked.
@@ -65,9 +82,14 @@ export function createTopics(deps: Dependencies) {
   function renderTopics(): void {
     deps.topicListEl.replaceChildren();
 
-    const listed = [...deps.topics].reverse();
+    // Archived or not is the entry's mark and nothing else (#775). Whether the
+    // room is in a topic the index carries is asked of the whole index: an
+    // archived topic left open is a row of the other view, not 新規.
+    const listed = [...deps.topics]
+      .reverse()
+      .filter((one) => (showing === "archived") === Boolean(one.archived_at));
     const current = deps.currentTopic;
-    const unlisted = current !== null && !listed.some((one) => one.topic_id === current.topic_id);
+    const unlisted = current !== null && !deps.topics.some((one) => one.topic_id === current.topic_id);
     deps.topicNewEl.classList.toggle("current", unlisted);
     // A launch realises its topic, so a session running in a topic the list does
     // not carry is the moment between ▶ and the launch answering. 新規 is where
@@ -78,7 +100,12 @@ export function createTopics(deps: Dependencies) {
     if (listed.length === 0) {
       const empty = document.createElement("li");
       empty.className = "empty";
-      empty.textContent = readFailure === null ? "トピックなし" : `トピックを読めませんでした: ${readFailure}`;
+      empty.textContent =
+        readFailure !== null
+          ? `トピックを読めませんでした: ${readFailure}`
+          : showing === "archived"
+            ? "アーカイブ済みのトピックなし"
+            : "トピックなし";
       deps.topicListEl.appendChild(empty);
       return;
     }
@@ -87,8 +114,57 @@ export function createTopics(deps: Dependencies) {
   }
 
   /**
+   * Show the normal topics or the archived ones (#775), and say which in the
+   * heading: while the archived ones are shown the heading is アーカイブ済み,
+   * so a list of put-away topics is never read as the topics in play.
+   */
+  function showTopics(which: "normal" | "archived"): void {
+    showing = which;
+    deps.topicHeadingEl.textContent = which === "archived" ? "アーカイブ済み" : "トピック";
+    renderTopics();
+  }
+
+  /**
+   * The filter menu (#775), opened from ≡ beside ＋: 通常のトピック and
+   * アーカイブ済み, the one shown checked. Drawn in `#topic-menu`, the topic
+   * menu's element, so it closes the ways that menu does. Operations on the
+   * whole list added later (an order, say) go into this same menu.
+   */
+  function openTopicFilterMenu(): void {
+    const choice = (label: string, which: "normal" | "archived"): HTMLButtonElement => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitemradio");
+      item.setAttribute("aria-checked", String(showing === which));
+      item.tabIndex = -1;
+      // The check stands where the other menus' drawings stand; the unchecked
+      // item keeps the column with an empty drawing, so the words line up.
+      const mark = deps.icon("check");
+      if (showing !== which) mark.style.visibility = "hidden";
+      item.append(mark, label);
+      item.addEventListener("click", () => {
+        closeTopicMenu();
+        showTopics(which);
+      });
+      return item;
+    };
+    const normal = choice("通常のトピック", "normal");
+    const archived = choice("アーカイブ済み", "archived");
+    deps.topicMenuEl.replaceChildren(normal, archived);
+    deps.topicMenuEl.setAttribute("aria-label", "表示するトピック");
+    deps.topicMenuEl.hidden = false;
+    const at = deps.topicFilterEl.getBoundingClientRect();
+    const x = Math.max(0, Math.min(at.left, window.innerWidth - deps.topicMenuEl.offsetWidth - 4));
+    const y = Math.max(0, Math.min(at.bottom + 2, window.innerHeight - deps.topicMenuEl.offsetHeight - 4));
+    deps.topicMenuEl.style.left = `${x}px`;
+    deps.topicMenuEl.style.top = `${y}px`;
+    (showing === "archived" ? archived : normal).focus();
+  }
+
+  /**
    * One row of the list: the row opens the topic, ✕ stops the seats running in
-   * it, and the right-click menu holds 名前を変更 and 削除 (#773).
+   * it, and the right-click menu holds 名前を変更, アーカイブ or 元に戻す (#775),
+   * and 削除 (#773).
    *
    * ✕ is drawn only on a row with a session running in it. It used to delete
    * the topic, and the act people reached for from the list was stopping what
@@ -150,7 +226,14 @@ export function createTopics(deps: Dependencies) {
         topic,
         { x: event.clientX, y: event.clientY },
         () => beginRename(row, topic),
-        () => void openTopicDeleteDialog(topic),
+        {
+          // A normal topic is put away; an archived one is taken back out,
+          // which is the only way out of the archive (#775).
+          shelve: topic.archived_at
+            ? { label: "元に戻す", icon: "undo", act: () => void unarchiveTopic(topic) }
+            : { label: "アーカイブ", icon: "archive", act: () => void archiveTopic(topic) },
+          remove: () => void openTopicDeleteDialog(topic),
+        },
       );
     });
 
@@ -277,10 +360,11 @@ export function createTopics(deps: Dependencies) {
    * for the title bar's heading alike. `rename` is the one each place opens its
    * own field with.
    *
-   * 削除 is drawn when `remove` is given, which the list's row does (#773). It
-   * stands apart below a divider in the danger colour, as 終了 does in an
-   * account's menu: the one item that cannot be taken back. It still only asks
-   * — the question is `#topic-delete-dialog`.
+   * The list's row gives `row` (the title bar's heading does not): アーカイブ
+   * or 元に戻す (#775) under 名前を変更, and 削除 (#773). 削除 stands apart below
+   * a divider in the danger colour, as 終了 does in an account's menu: the one
+   * item that cannot be taken back. It still only asks — the question is
+   * `#topic-delete-dialog`.
    *
    * Its own element beside `#account-menu`, drawn the same way, because that
    * menu's state is an account's — what it marks and where Escape returns the
@@ -290,7 +374,10 @@ export function createTopics(deps: Dependencies) {
     topic: Topic,
     at: { x: number; y: number },
     rename: () => void,
-    remove?: () => void,
+    row?: {
+      shelve: { label: string; icon: IconName; act: () => void };
+      remove: () => void;
+    },
   ): void {
     const menuItem = (label: string, icon: SVGSVGElement, act: () => void): HTMLButtonElement => {
       const item = document.createElement("button");
@@ -306,12 +393,16 @@ export function createTopics(deps: Dependencies) {
     };
     const item = menuItem("名前を変更", deps.icon("edit"), rename);
     deps.topicMenuEl.replaceChildren(item);
-    if (remove) {
+    if (row) {
       const divider = document.createElement("div");
       divider.setAttribute("role", "separator");
-      const removeItem = menuItem("削除", deps.icon("close"), remove);
+      const removeItem = menuItem("削除", deps.icon("close"), row.remove);
       removeItem.classList.add("danger");
-      deps.topicMenuEl.append(divider, removeItem);
+      deps.topicMenuEl.append(
+        menuItem(row.shelve.label, deps.icon(row.shelve.icon), row.shelve.act),
+        divider,
+        removeItem,
+      );
     }
     deps.topicMenuEl.setAttribute("aria-label", `トピック「${topicName(topic)}」の操作`);
     deps.topicMenuEl.hidden = false;
@@ -481,20 +572,26 @@ export function createTopics(deps: Dependencies) {
    * copy that had not heard yet: no question is put, and the list is redrawn
    * so the ✕ goes too.
    */
-  async function openTopicStopDialog(topic: Topic): Promise<void> {
+  async function openTopicStopDialog(topic: Topic, archive = false): Promise<void> {
     // One question at a time, for the reason `openTopicDeleteDialog` gives.
     if (deps.stoppingTopic) return;
     deps.stoppingTopic = topic;
+    stopThenArchive = archive;
     const running = await runningNamesInTopic(topic.topic_id);
     if (running.length === 0) {
       deps.stoppingTopic = null;
       await deps.refreshSeats();
+      // Nothing left to stop, so nothing to ask before the archive either.
+      if (archive) await shelveTopic(topic);
       return;
     }
-    topicStopMessageEl.textContent =
-      `トピック「${topicName(topic)}」で動いている席をすべて止めます。` +
-      `トピックと発言は残ります。`;
+    topicStopMessageEl.textContent = archive
+      ? `トピック「${topicName(topic)}」をアーカイブする前に、動いている席をすべて止めます。` +
+        `トピックと発言は残ります。`
+      : `トピック「${topicName(topic)}」で動いている席をすべて止めます。` +
+        `トピックと発言は残ります。`;
     topicStopSessionsEl.textContent = `${running.join("、")} のセッションを終了します。`;
+    topicStopCommitEl.textContent = archive ? "停止してアーカイブ" : "停止";
     deps.topicStopDialogEl.showModal();
   }
 
@@ -504,11 +601,15 @@ export function createTopics(deps: Dependencies) {
     if (deps.topicStopDialogEl.open) deps.topicStopDialogEl.close();
   }
 
-  /** The answer that acts. */
+  /**
+   * The answer that acts. For an archive (#775) the seats are stopped first and
+   * the topic archived after; 取消 and Escape leave both undone.
+   */
   function confirmTopicStopDialog(): void {
     const topic = deps.stoppingTopic;
+    const archive = stopThenArchive;
     closeTopicStopDialog();
-    if (topic) void stopTopic(topic);
+    if (topic) void stopTopic(topic).then((stopped) => (archive && stopped ? shelveTopic(topic) : undefined));
   }
 
   /**
@@ -517,16 +618,73 @@ export function createTopics(deps: Dependencies) {
    * after the row's 終了, and ▶ starts it again into the same topic.
    *
    * The seats are re-read either way, which redraws the list without the ✕ and
-   * the running mark.
+   * the running mark. Answers whether the stop went through, so an archive
+   * waiting on it (#775) is not taken over seats still running.
    */
-  async function stopTopic(topic: Topic): Promise<void> {
+  async function stopTopic(topic: Topic): Promise<boolean> {
+    let stopped = false;
     try {
       await invoke("room_stop_topic", { topicId: topic.topic_id });
       deps.status(`トピック「${topicName(topic)}」の席を止めました。`);
+      stopped = true;
     } catch (err) {
       deps.status(`トピックの席を止められませんでした: ${err}`, "error");
     }
     await deps.refreshSeats();
+    return stopped;
+  }
+
+  /**
+   * Archive one topic (#775), asking first only when seats run in it.
+   *
+   * Archiving does not stop work by itself: a topic with a session running in
+   * it gets ✕'s own question (`#topic-stop-dialog`), and is archived only once
+   * the person has agreed to stop its seats. 取消 archives nothing, and the
+   * topic stays in the normal list. A topic with nothing running is archived
+   * at once: archiving moves nothing and is taken back by 元に戻す.
+   */
+  async function archiveTopic(topic: Topic): Promise<void> {
+    if (stoppableIn(topic.topic_id)) {
+      await openTopicStopDialog(topic, true);
+      return;
+    }
+    await shelveTopic(topic);
+  }
+
+  /**
+   * Mark one topic archived (`room_archive_topic`), and follow the screen
+   * where the app moved it.
+   *
+   * The open topic archived moves the screen where a delete moves it — a new
+   * topic, drawn as `deleteTopic` draws it — since the topic left the list on
+   * the glass. Its terminals stay filed under it: the topic still exists, and
+   * opening it from アーカイブ済み leads back to them.
+   */
+  async function shelveTopic(topic: Topic): Promise<void> {
+    try {
+      const moved = await invoke<TopicRef | null>("room_archive_topic", { topicId: topic.topic_id });
+      if (moved) {
+        await enterTopic(moved);
+        deps.drawTopic([]);
+      }
+      renderTopics();
+      deps.status(`トピック「${topicName(topic)}」をアーカイブしました。`);
+    } catch (err) {
+      deps.status(`トピックをアーカイブできませんでした: ${err}`, "error");
+    }
+  }
+
+  /**
+   * Put an archived topic back among the normal ones (#775): 元に戻す, the only
+   * way it comes back. The list arrives on `room-topics`.
+   */
+  async function unarchiveTopic(topic: Topic): Promise<void> {
+    try {
+      await invoke("room_unarchive_topic", { topicId: topic.topic_id });
+      deps.status(`トピック「${topicName(topic)}」を元に戻しました。`);
+    } catch (err) {
+      deps.status(`トピックを元に戻せませんでした: ${err}`, "error");
+    }
   }
 
   /**
@@ -602,5 +760,5 @@ export function createTopics(deps: Dependencies) {
     renderTopics();
   }
 
-  return { topicName, renameField, openTopicMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed };
+  return { topicName, renameField, openTopicMenu, openTopicFilterMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed };
 }
