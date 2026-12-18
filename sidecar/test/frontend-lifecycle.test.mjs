@@ -248,7 +248,7 @@ test("resume prompt switch: legacy accounts are on, off round-trips, shown only 
   assert.equal(saved[0].resume_notice,true);
 });
 
-test("heartbeat: legacy accounts are off at 30 minutes from 07:00, values round-trip, shown only for Claude Code and Codex CLI (#683)", async t => {
+test("heartbeat: legacy accounts are off at 30 minutes from 07:00 with no instruction, values round-trip, saved off for other kinds (#683, #777)", async t => {
   const {get}=dom(t);
   const accounts=[structuredClone(account)];
   let saved;
@@ -260,25 +260,24 @@ test("heartbeat: legacy accounts are off at 30 minutes from 07:00, values round-
     seatedAnywhere: () => false, renderSessionFacts: noop, join: async () => {}, allViews: () => [], discardView: noop, fillHues: noop,
   });
   dialog.wireForm(); dialog.openAccountDialog(accounts[0]); await new Promise(r=>setImmediate(r));
-  assert.equal(get("dialog-heartbeat-field").hidden,false);
   assert.equal(get("dialog-heartbeat").checked,false);
   assert.equal(get("dialog-heartbeat-minutes").value,"30");
   assert.equal(get("dialog-heartbeat-start").value,"07:00");
+  assert.equal(get("dialog-heartbeat-text").value,"");
   get("dialog-heartbeat").checked=true;
   get("dialog-heartbeat-minutes").value="2";
   get("dialog-heartbeat-start").value="08:30";
+  get("dialog-heartbeat-text").value="  自分の GitHub の受信箱も見て\n";
   get("account-form").emit("submit"); await new Promise(r=>setImmediate(r));
   assert.equal(saved?.[0].heartbeat,true);
   assert.equal(saved[0].heartbeat_minutes,5);
   assert.equal(saved[0].heartbeat_start,"08:30");
+  assert.equal(saved[0].heartbeat_text,"自分の GitHub の受信箱も見て");
   accounts[0]=saved[0];dialog.openAccountDialog(accounts[0]);
   assert.equal(get("dialog-heartbeat").checked,true);
   assert.equal(get("dialog-heartbeat-minutes").value,"5");
-  get("dialog-kind").value="codex_cli";get("dialog-kind").emit("change");
-  assert.equal(get("dialog-heartbeat-field").hidden,false);
+  assert.equal(get("dialog-heartbeat-text").value,"自分の GitHub の受信箱も見て");
   get("dialog-kind").value="cli";get("dialog-kind").emit("change");
-  assert.equal(get("dialog-heartbeat-field").hidden,true);
-  assert.equal(get("dialog-heartbeat-minutes-field").hidden,true);
   get("account-form").emit("submit"); await new Promise(r=>setImmediate(r));
   assert.equal(saved[0].heartbeat,false);
 });

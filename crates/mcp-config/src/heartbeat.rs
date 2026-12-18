@@ -1,6 +1,7 @@
-//! The heartbeat (#683): a silent turn handed to each free seat at an
-//! interval, with no instruction in it. The seat that wakes decides for itself
-//! whether to carry on with work it has or to end at once.
+//! The heartbeat (#683): a private turn handed to each free seat at an
+//! interval. It is the word ハートビート, followed by the account's own
+//! instruction when the account has written one (#777). The seat that wakes
+//! decides for itself whether to carry on with work it has or to end at once.
 //!
 //! One timer for the whole app. Each seat keeps its own next time; a tick hands
 //! the heartbeat to the seats whose time has come. A time that comes while the
@@ -31,8 +32,19 @@ pub const DEFAULT_START: &str = "07:00";
 /// Width of the per-seat spread of first times.
 pub const SPREAD: Duration = Duration::from_secs(5 * 60);
 
-/// What is handed to the seat: the single word, with no instruction. The seat decides.
+/// The word every heartbeat starts with.
 pub const TEXT: &str = "ハートビート";
+
+/// What is handed to the seat: the word, then the account's instruction on
+/// the next line when it has one. A blank instruction hands the word alone.
+pub fn text(instruction: &str) -> String {
+    let instruction = instruction.trim();
+    if instruction.is_empty() {
+        TEXT.to_string()
+    } else {
+        format!("{TEXT}\n{instruction}")
+    }
+}
 
 /// One account's heartbeat settings, as read now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,6 +258,14 @@ mod tests {
         assert!(offsets.len() > 1);
         assert!(offsets.iter().all(|o| *o < SPREAD));
         assert_eq!(offset("topic-1", "lin"), offset("topic-1", "lin"));
+    }
+
+    #[test]
+    fn the_instruction_follows_the_word_and_blank_is_the_word_alone() {
+        assert_eq!(text(""), "ハートビート");
+        assert_eq!(text("  \n "), "ハートビート");
+        assert_eq!(text("GitHub の受信箱も見て"), "ハートビート\nGitHub の受信箱も見て");
+        assert_eq!(text("\n一行目\n二行目\n"), "ハートビート\n一行目\n二行目");
     }
 
     #[test]

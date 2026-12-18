@@ -118,6 +118,7 @@ impl Default for AppConfig {
                 heartbeat: false,
                 heartbeat_minutes: account::default_heartbeat_minutes(),
                 heartbeat_start: account::default_heartbeat_start(),
+                heartbeat_text: String::new(),
             }],
             panels: PanelState::default(),
         }

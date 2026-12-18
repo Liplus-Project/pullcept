@@ -67,16 +67,21 @@ fn heartbeat_missing_is_off_with_defaults_and_saved_values_survive() {
     assert!(!loaded.heartbeat);
     assert_eq!(loaded.heartbeat_minutes, 30);
     assert_eq!(loaded.heartbeat_start, "07:00");
+    // #777: an account saved before the instruction existed has none.
+    assert_eq!(loaded.heartbeat_text, "");
     let mut on = value;
     on["heartbeat"] = json!(true);
     on["heartbeat_minutes"] = json!(45);
     on["heartbeat_start"] = json!("08:30");
+    on["heartbeat_text"] = json!("GitHub の受信箱も見て");
     let loaded: Account = serde_json::from_value(on).unwrap();
     let saved = serde_json::to_value(&loaded).unwrap();
     assert_eq!(saved["heartbeat"], true);
     assert_eq!(saved["heartbeat_minutes"], 45);
     assert_eq!(saved["heartbeat_start"], "08:30");
+    assert_eq!(saved["heartbeat_text"], "GitHub の受信箱も見て");
     let reloaded: Account = serde_json::from_value(saved).unwrap();
     assert!(reloaded.heartbeat);
     assert_eq!(reloaded.heartbeat_minutes, 45);
+    assert_eq!(reloaded.heartbeat_text, "GitHub の受信箱も見て");
 }

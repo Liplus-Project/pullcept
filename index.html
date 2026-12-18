@@ -530,6 +530,7 @@
                 <button id="dialog-tab-basic" type="button" role="tab" data-section-tab="basic" aria-controls="dialog-section-basic">基本</button>
                 <button id="dialog-tab-character" type="button" role="tab" data-section-tab="character" aria-controls="dialog-section-character">キャラクター</button>
                 <button id="dialog-tab-launch" type="button" role="tab" data-section-tab="launch" aria-controls="dialog-launch">起動</button>
+                <button id="dialog-tab-heartbeat" type="button" role="tab" data-section-tab="heartbeat" aria-controls="dialog-section-heartbeat">ハートビート</button>
                 <button id="dialog-tab-env" type="button" role="tab" data-section-tab="env" aria-controls="dialog-section-env">環境変数</button>
                 <button id="dialog-tab-server" type="button" role="tab" data-section-tab="server" aria-controls="dialog-mcp">サーバ</button>
               </div>
@@ -716,24 +717,6 @@
                   <span id="dialog-resume-notice-title" class="launch-check-title">利用上限の解除後に再開の指示を打つ</span>
                   <span id="dialog-resume-notice-help" class="launch-check-help">切ると、上限が解けても端末へは打ちません（止まりの知らせと「制限中」の表示は今までどおり）。端末で手動再開します。</span>
                 </label>
-                <!-- ハートビート（#683）。手の空いている席にだけ、間隔ごとに指示の無い
-                     ターンを非公開で渡す。部屋には出ない。作業中・利用上限中の分は飛ば
-                     し、開始時刻より前は渡さない。既定は切。Claude Code と app-server
-                     方式の Codex CLI の席に効き、毎回 config.json から読むので稼働中の席
-                     にも効く。 -->
-                <label id="dialog-heartbeat-field" class="field launch-check" hidden>
-                  <input id="dialog-heartbeat" type="checkbox" role="switch" aria-labelledby="dialog-heartbeat-title" aria-describedby="dialog-heartbeat-help" />
-                  <span id="dialog-heartbeat-title" class="launch-check-title">ハートビート</span>
-                  <span id="dialog-heartbeat-help" class="launch-check-help">手の空いている席に、指示の無いターンを間隔ごとに渡します（部屋には出ません）。作業中・利用上限中の分は飛ばします。Codex CLI は app-server 方式の席だけです。</span>
-                </label>
-                <label id="dialog-heartbeat-minutes-field" class="field" hidden>
-                  ハートビートの間隔（分）
-                  <input id="dialog-heartbeat-minutes" type="number" min="5" max="1440" step="1" />
-                </label>
-                <label id="dialog-heartbeat-start-field" class="field" hidden>
-                  ハートビートを始める時刻（この PC の時刻、これより前は渡さない）
-                  <input id="dialog-heartbeat-start" type="time" />
-                </label>
                 <!-- 起動オプション。**その人が足したいものだけを書く欄である**
                      （#156、決定3）。セッション id の渡し方は種別が持つため、
                      `Claude Code` では `--session-id {session_id}` をここへ書かな
@@ -790,6 +773,37 @@
                      であり、あちらは決定を止める理由を出す場所で、ここは止めない
                      知らせを出す場所である。 -->
                 <p id="dialog-notice" class="notice" role="status"></p>
+              </section>
+
+              <!-- ハートビート（#683、#777）。手の空いている席にだけ、間隔ごとに
+                   非公開のターンを渡す。部屋には出ない。作業中・利用上限中の分は
+                   飛ばし、開始時刻より前は渡さない。既定は切。渡す文面は「ハート
+                   ビート」の一語で、指示文を書けばそのあとに続ける。起動とは別の
+                   項目で、Claude Code と app-server 方式の Codex CLI の席に効く。
+                   毎回 config.json から読むので稼働中の席にも効く。 -->
+              <section id="dialog-section-heartbeat" class="pane" data-section="heartbeat" role="tabpanel" aria-labelledby="dialog-tab-heartbeat">
+                <label id="dialog-heartbeat-field" class="field launch-check">
+                  <input id="dialog-heartbeat" type="checkbox" role="switch" aria-labelledby="dialog-heartbeat-title" aria-describedby="dialog-heartbeat-help" />
+                  <span id="dialog-heartbeat-title" class="launch-check-title">ハートビート</span>
+                  <span id="dialog-heartbeat-help" class="launch-check-help">手の空いている席に、間隔ごとに非公開のターンを渡します（部屋には出ません）。作業中・利用上限中の分は飛ばします。Codex CLI は app-server 方式の席だけです。</span>
+                </label>
+                <label id="dialog-heartbeat-minutes-field" class="field">
+                  ハートビートの間隔（分）
+                  <input id="dialog-heartbeat-minutes" type="number" min="5" max="1440" step="1" />
+                </label>
+                <label id="dialog-heartbeat-start-field" class="field">
+                  ハートビートを始める時刻（この PC の時刻、これより前は渡さない）
+                  <input id="dialog-heartbeat-start" type="time" />
+                </label>
+                <label id="dialog-heartbeat-text-field" class="field">
+                  指示文（任意・「ハートビート」のあとに続けて渡す）
+                  <textarea
+                    id="dialog-heartbeat-text"
+                    rows="4"
+                    spellcheck="false"
+                    placeholder="例: 自分の GitHub の受信箱も見て"
+                  ></textarea>
+                </label>
               </section>
 
               <section id="dialog-section-env" class="pane" data-section="env" role="tabpanel" aria-labelledby="dialog-tab-env">
