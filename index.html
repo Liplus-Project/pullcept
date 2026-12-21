@@ -762,7 +762,12 @@
                      to whatever is typed above, so the line written here is not
                      the line that launches; showing the result is cheaper than
                      explaining the addition. It sits beside the field it explains. -->
-                <span id="dialog-preview" class="preview"></span>
+                <!-- Folded by default (#779): the room's settings make the line
+                     long, and it pushed the fields below it out of reach. -->
+                <details id="dialog-preview-fold" class="preview-fold">
+                  <summary>起動コマンドの詳細</summary>
+                  <span id="dialog-preview" class="preview"></span>
+                </details>
                 <!-- 起動とキャラクターの欄に、Windows の起動の行へ載せられない文字が入ったときに
                      出る（#154、決定4）。保存は止めない——欄を直すかどうかはその
                      人の判断であり、ここが言うのは起動した時に何が起きるかであ

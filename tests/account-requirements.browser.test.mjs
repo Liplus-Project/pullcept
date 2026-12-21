@@ -155,7 +155,7 @@ test("character-file R-4 and R-10: a file others wear names them and is written 
   assert.ok((await hint.boundingBox()).y >= (await body.boundingBox()).y + (await body.boundingBox()).height);
 });
 
-test("launch-options R-5: the line that would run stands under the options, whole and wrapped, and holds still while the name is edited", { timeout }, async (t) => {
+test("launch-options R-5: the line that would run stands under the options, folded under 起動コマンドの詳細, whole and wrapped when opened, and holds still while the name is edited", { timeout }, async (t) => {
   const page = await app.open(t, { init: `window.handlers.preview_launch_args = (args) => ({ args: [...args.args, "--approve", "server_" + args.accountId, JSON.stringify(args).includes("Renamed") ? "named" : "unnamed"] });` });
   await open(page, "lin");
   await tab(page, "launch");
@@ -165,6 +165,13 @@ test("launch-options R-5: the line that would run stands under the options, whol
   await page.waitForFunction(() => document.querySelector("#dialog-preview").textContent.includes("--option-59"));
   const line = await preview.textContent();
   assert.equal(line.trim(), `claude ${long} --approve server_lin unnamed`);
+  // Folded by default (#779), under a heading that says what opens.
+  const fold = page.locator("#dialog-preview-fold");
+  assert.equal(await fold.evaluate((e) => e.open), false);
+  assert.equal(await preview.isVisible(), false);
+  assert.equal((await fold.locator("summary").textContent()).trim(), "起動コマンドの詳細");
+  await fold.locator("summary").click();
+  assert.equal(await preview.isVisible(), true);
   const drawn = await preview.evaluate((e) => ({ cutX: e.scrollWidth > e.clientWidth + 1, cutY: e.scrollHeight > e.clientHeight + 1, rows: new Set([...(() => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects(); })()].map((r) => Math.round(r.top))).size }));
   assert.deepEqual([drawn.cutX, drawn.cutY, drawn.rows > 1], [false, false, true]);
   const [options, box] = [await page.locator("#dialog-options").boundingBox(), await preview.boundingBox()];

@@ -518,6 +518,8 @@ export function createAccountDialog(deps: Dependencies) {
     // The body is read for this account's place by `showDialogKind` below (#100).
     resetCharacterFile();
     dialogSection = "basic";
+    // Each opening starts with the launch line folded (#779); the fold is not remembered.
+    (document.getElementById("dialog-preview-fold") as HTMLDetailsElement).open = false;
     showDialogKind();
     dialogEl.showModal();
     // On the colour when the form was opened to change it (色を変える, #224);
