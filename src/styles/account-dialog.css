@@ -458,6 +458,18 @@
    is the settings the app added, which is the half the person did not write
    and the reason this line is shown at all — an ellipsis would hide exactly
    that. The dialog has the vertical room the row did not. */
+/* The fold the line sits in (#779). Closed by default; its heading says the
+   line is there and opens to the whole of it. */
+#account-dialog .preview-fold > summary {
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+#account-dialog .preview-fold[open] > summary {
+  margin-bottom: 0.25rem;
+}
+
 #account-dialog .preview {
   color: var(--muted);
   font-family: ui-monospace, "Cascadia Mono", "Consolas", monospace;

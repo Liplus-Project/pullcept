@@ -175,7 +175,7 @@ test('Codex preview debounces edits and renders only the newest queued result', 
  assert.deepEqual(await page.evaluate(() => window.previewCalls.map(c => c.args)), [
   ['--model', 'in-flight'], ['--model', 'latest'],
  ]);
- assert.match(await page.locator('#dialog-preview').innerText(), /--model latest/);
+ assert.match(await page.locator('#dialog-preview').textContent(), /--model latest/);
 });
 
 test('codex-launch R-11: an edit after a queued preview waits its own 250 ms', {timeout: 30000}, async t => {
@@ -194,7 +194,7 @@ test('codex-launch R-11: an edit after a queued preview waits its own 250 ms', {
  assert.deepEqual(await lines(), ['--model a']);
  await page.clock.runFor(1);
  assert.deepEqual(await lines(), ['--model a', '--model c']);
- assert.match(await page.locator('#dialog-preview').innerText(), /--model c/);
+ assert.match(await page.locator('#dialog-preview').textContent(), /--model c/);
 });
 
 test('app-server preview displays the mode and both placeholder command lines', {timeout: 30000}, async t => {
@@ -206,7 +206,7 @@ test('app-server preview displays the mode and both placeholder command lines', 
   };
  });
  await page.clock.runFor(250);
- const preview = await page.locator('#dialog-preview').innerText();
+ const preview = await page.locator('#dialog-preview').textContent();
  assert.match(preview, /方式: app-server/);
  assert.match(preview, /app-server: codex app-server .*--ws-token-sha256 <sha256>/);
  assert.match(preview, /画面: codex resume "<会話 id>" --remote ws:\/\/127\.0\.0\.1:<port> --remote-auth-token-env PULLCEPT_CODEX_REMOTE_TOKEN/);
