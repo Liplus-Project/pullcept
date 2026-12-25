@@ -97,6 +97,24 @@ export interface Topic {
   archived_at?: string;
 }
 
+/** One post a search found (#783), cut to the text around the phrase. */
+export interface FoundPost {
+  speaker: string;
+  ts: string;
+  before: string;
+  /** The phrase as the post has it. */
+  hit: string;
+  after: string;
+}
+
+/** What `room_search_topics` answers (#783). Topics go by id: their names and
+ *  their archived marks are the list's. */
+export interface TopicSearch {
+  /** `count` is every post found in the topic, `posts` the newest few. */
+  found: { topic_id: string; count: number; posts: FoundPost[] }[];
+  unread: { topic_id: string; reason: string }[];
+}
+
 export interface TopicRef {
   topic_id: string;
   created_at: string;

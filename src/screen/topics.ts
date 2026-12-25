@@ -1,4 +1,4 @@
-import type { Topic, LoggedPost, TopicRef, Participant, SeatedAccount, Account, IconName, SessionView } from "../contracts";
+import type { Topic, TopicSearch, FoundPost, LoggedPost, TopicRef, Participant, SeatedAccount, Account, IconName, SessionView } from "../contracts";
 import { invoke } from "@tauri-apps/api/core";
 import type { createParticipantDetails } from "../participant-details";
 import type { createHtmlPreview } from "../html-preview";
@@ -25,6 +25,7 @@ export interface Dependencies {
   status: (text: string, kind?: "info" | "error") => void;
   dayLabel: (iso: string) => string;
   fullDateTime: (iso: string) => string;
+  shortTime: (iso: string) => string;
   drawTopic: (posts: LoggedPost[]) => void;
   renderRoomTitle: () => void;
   renderRoster: (topicId: string, joined: Participant[]) => void;
@@ -43,6 +44,8 @@ export function createTopics(deps: Dependencies) {
   const topicStopSessionsEl = document.getElementById("topic-stop-sessions") as HTMLElement;
   const topicStopCommitEl = document.getElementById("topic-stop-commit") as HTMLButtonElement;
 
+  const topicSearchEl = document.getElementById("topic-search") as HTMLInputElement;
+
   /** Why the index could not be read, until one arrives. */
   let readFailure: string | null = null;
 
@@ -52,6 +55,16 @@ export function createTopics(deps: Dependencies) {
    * The screen's own state: a reload shows the normal ones again.
    */
   let showing: "normal" | "archived" = "normal";
+
+  /**
+   * What the search field's phrase found (#783), or why the search failed;
+   * null while nothing is searched for, and the list is the list.
+   */
+  let search: { phrase: string; answer: TopicSearch | string } | null = null;
+
+  /** Counts the searches asked for, so an answer to an earlier one is dropped. */
+  let searchTurn = 0;
+  let searchTimer: number | undefined;
 
   /**
    * True while `#topic-stop-dialog` is standing open for an archive (#775):
@@ -96,6 +109,13 @@ export function createTopics(deps: Dependencies) {
     // that topic is drawn, so the mark goes there for that moment (#141).
     deps.topicNewEl.classList.toggle("running", unlisted && current !== null && runsIn(current.topic_id));
     deps.renderRoomTitle();
+    deps.topicHeadingEl.textContent =
+      search !== null ? "検索結果" : showing === "archived" ? "アーカイブ済み" : "トピック";
+
+    if (search !== null) {
+      renderFound(search.phrase, search.answer);
+      return;
+    }
 
     if (listed.length === 0) {
       const empty = document.createElement("li");
@@ -114,13 +134,142 @@ export function createTopics(deps: Dependencies) {
   }
 
   /**
-   * Show the normal topics or the archived ones (#775), and say which in the
-   * heading: while the archived ones are shown the heading is アーカイブ済み,
+   * What a search found, in the list's place (#783): the list's own rows, in
+   * the list's order, each with the posts found in it. Archived topics are
+   * among them and say so.
+   *
+   * Drawn from the list as it stands now, so a topic deleted or renamed since
+   * the search ran is gone or renamed here too. A topic that could not be read
+   * is said, apart from nothing having been found.
+   */
+  function renderFound(phrase: string, answer: TopicSearch | string): void {
+    const say = (text: string): void => {
+      const line = document.createElement("li");
+      line.className = "empty";
+      line.textContent = text;
+      deps.topicListEl.appendChild(line);
+    };
+    if (typeof answer === "string") {
+      say(`検索できませんでした: ${answer}`);
+      return;
+    }
+    const topics = [...deps.topics].reverse();
+    const unread = topics.flatMap((topic) => {
+      const one = answer.unread.find(({ topic_id }) => topic_id === topic.topic_id);
+      return one ? [`「${topicName(topic)}」を読めませんでした: ${one.reason}`] : [];
+    });
+    let any = false;
+    for (const topic of topics) {
+      const found = answer.found.find(({ topic_id }) => topic_id === topic.topic_id);
+      if (!found) continue;
+      any = true;
+      const row = topicRow(topic);
+      row.classList.add("found");
+      const pick = row.querySelector(".pick") as HTMLElement;
+      if (topic.archived_at) {
+        const mark = document.createElement("span");
+        mark.className = "archived-mark";
+        mark.textContent = "アーカイブ済み";
+        pick.appendChild(mark);
+      }
+      for (const post of found.posts) pick.appendChild(foundPost(post));
+      if (found.count > found.posts.length) {
+        const rest = document.createElement("span");
+        rest.className = "rest";
+        rest.textContent = `ほか ${found.count - found.posts.length} 件`;
+        pick.appendChild(rest);
+      }
+      deps.topicListEl.appendChild(row);
+    }
+    if (!any) {
+      say(
+        unread.length > 0
+          ? `読めたトピックには「${phrase}」を含む発言なし`
+          : `「${phrase}」を含む発言なし`,
+      );
+    }
+    for (const line of unread) say(line);
+  }
+
+  /** One post found: who and when, and the text around the phrase. */
+  function foundPost(post: FoundPost): HTMLElement {
+    const one = document.createElement("span");
+    one.className = "found-post";
+    const meta = document.createElement("span");
+    meta.className = "found-meta";
+    meta.textContent = `${post.speaker} ${deps.dayLabel(post.ts)} ${deps.shortTime(post.ts)}`;
+    meta.title = deps.fullDateTime(post.ts);
+    const text = document.createElement("span");
+    text.className = "found-text";
+    const hit = document.createElement("mark");
+    hit.textContent = post.hit;
+    text.append(post.before, hit, post.after);
+    one.append(meta, text);
+    return one;
+  }
+
+  /** Ask for what the field says now. An empty field is the list again. */
+  async function runSearch(): Promise<void> {
+    const turn = ++searchTurn;
+    const phrase = topicSearchEl.value.trim();
+    if (phrase === "") {
+      if (search === null) return;
+      search = null;
+      renderTopics();
+      return;
+    }
+    let answer: TopicSearch | string;
+    try {
+      answer = await invoke<TopicSearch>("room_search_topics", { phrase });
+    } catch (err) {
+      answer = String(err);
+    }
+    // The field moved on while this one was out.
+    if (turn !== searchTurn) return;
+    search = { phrase, answer };
+    renderTopics();
+  }
+
+  /** Empty the field and put the list back. */
+  function clearSearch(): void {
+    window.clearTimeout(searchTimer);
+    topicSearchEl.value = "";
+    void runSearch();
+  }
+
+  /**
+   * The search field (#783). It searches as it is typed in, after a short
+   * pause, and not while an IME is still composing: half a reading is not a
+   * phrase. Escape empties it.
+   */
+  function wireTopicSearch(): void {
+    const soon = (): void => {
+      window.clearTimeout(searchTimer);
+      if (topicSearchEl.value.trim() === "") void runSearch();
+      else searchTimer = window.setTimeout(() => void runSearch(), 200);
+    };
+    topicSearchEl.addEventListener("input", (event) => {
+      if (!(event as InputEvent).isComposing) soon();
+    });
+    topicSearchEl.addEventListener("compositionend", soon);
+    topicSearchEl.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.key !== "Escape") return;
+      event.preventDefault();
+      clearSearch();
+    });
+  }
+
+  /**
+   * Show the normal topics or the archived ones (#775). The heading says which
+   * (`renderTopics`): while the archived ones are shown it is アーカイブ済み,
    * so a list of put-away topics is never read as the topics in play.
+   *
+   * Picking either is asking for that list, so a search standing in its place
+   * is over (#783).
    */
   function showTopics(which: "normal" | "archived"): void {
     showing = which;
-    deps.topicHeadingEl.textContent = which === "archived" ? "アーカイブ済み" : "トピック";
+    clearSearch();
     renderTopics();
   }
 
@@ -760,5 +909,5 @@ export function createTopics(deps: Dependencies) {
     renderTopics();
   }
 
-  return { topicName, renameField, openTopicMenu, openTopicFilterMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed };
+  return { topicName, renameField, openTopicMenu, openTopicFilterMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed, wireTopicSearch };
 }

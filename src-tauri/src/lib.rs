@@ -142,6 +142,7 @@ pub fn run() {
             room_log::room_unarchive_topic,
             room_log::room_topics,
             room_log::room_topic_log,
+            room_log::room_search_topics,
             room_log::room_rename_topic,
             room_log::room_forget_session,
             room_log::room_attach_path,

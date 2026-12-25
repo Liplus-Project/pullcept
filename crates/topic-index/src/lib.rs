@@ -984,6 +984,100 @@ pub fn read_posts(dir: &Path, topic_id: &str) -> Result<(Vec<LoggedPost>, usize)
     read.map_err(|e| format!("Failed to read the topic's log: {e}"))
 }
 
+/// How much of a post is shown before and after the phrase it was found by,
+/// in characters. More after than before: the phrase stays near the start of
+/// the excerpt, where a narrow column still shows it.
+const FOUND_BEFORE_CHARS: usize = 16;
+const FOUND_AFTER_CHARS: usize = 60;
+
+/// One post a search found (#783): who said it and when, and the text around
+/// the first place the phrase is in it. `…` stands where the text was cut.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FoundPost {
+    pub speaker: String,
+    pub ts: String,
+    pub before: String,
+    /// The phrase as the post has it, which may differ in letter case.
+    pub hit: String,
+    pub after: String,
+}
+
+/// The posts of one topic that contain `phrase`: how many there are, and the
+/// newest `limit` of them, newest first (#783).
+///
+/// A plain scan with `LIKE`, and no index kept: a kept index is a second copy
+/// of what was said, which a delete would have to reach as well. A phrase is
+/// matched anywhere, so Japanese needs no word boundaries; ASCII letters match
+/// in either case. `%`, `_` and `\` in the phrase are those characters.
+///
+/// An empty phrase finds nothing. No file is no posts, as for [`read_posts`].
+pub fn search(
+    dir: &Path,
+    topic_id: &str,
+    phrase: &str,
+    limit: usize,
+) -> Result<(usize, Vec<FoundPost>), String> {
+    if phrase.is_empty() {
+        return Ok((0, Vec::new()));
+    }
+    import_legacy(dir, topic_id)?;
+    let Some(conn) = open_to_read(&topic_path(dir, topic_id))? else {
+        return Ok((0, Vec::new()));
+    };
+    let mut pattern = String::from("%");
+    for c in phrase.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            pattern.push('\\');
+        }
+        pattern.push(c);
+    }
+    pattern.push('%');
+    let read = (|| -> rusqlite::Result<(usize, Vec<FoundPost>)> {
+        // The count is taken in the same statement, so a post appended
+        // meanwhile is in both answers or in neither.
+        let mut stmt = conn.prepare(
+            "SELECT speaker, ts, content, COUNT(*) OVER () FROM posts
+             WHERE content LIKE ?1 ESCAPE '\\' ORDER BY seq DESC LIMIT ?2",
+        )?;
+        let mut rows = stmt.query(rusqlite::params![pattern, limit as i64])?;
+        let mut count = 0;
+        let mut found = Vec::new();
+        while let Some(row) = rows.next()? {
+            count = row.get::<_, i64>(3)?.max(0) as usize;
+            let (before, hit, after) = excerpt(&row.get::<_, String>(2)?, phrase);
+            found.push(FoundPost { speaker: row.get(0)?, ts: row.get(1)?, before, hit, after });
+        }
+        Ok((count, found))
+    })();
+    read.map_err(|e| format!("Failed to search the topic's log: {e}"))
+}
+
+/// The text around the first place `phrase` is in `content`, cut to a line's
+/// worth on each side.
+fn excerpt(content: &str, phrase: &str) -> (String, String, String) {
+    // Lowering ASCII letters only is what `LIKE` compares by, and it moves no
+    // byte, so the place found is the place in `content`.
+    let start = content
+        .to_ascii_lowercase()
+        .find(&phrase.to_ascii_lowercase())
+        .unwrap_or(0);
+    let end = (start + phrase.len()).min(content.len());
+    let (Some(head), Some(hit), Some(tail)) =
+        (content.get(..start), content.get(start..end), content.get(end..))
+    else {
+        return (String::new(), String::new(), content.chars().take(FOUND_AFTER_CHARS).collect());
+    };
+    let before = match head.char_indices().rev().nth(FOUND_BEFORE_CHARS - 1) {
+        Some((at, _)) if at > 0 => format!("…{}", &head[at..]),
+        _ => head.to_string(),
+    };
+    let after = match tail.char_indices().nth(FOUND_AFTER_CHARS) {
+        Some((at, _)) => format!("{}…", &tail[..at]),
+        None => tail.to_string(),
+    };
+    (before, hit.to_string(), after)
+}
+
 /// Read the index off disk and reconcile it with the directory.
 ///
 /// The reconciliation is not a repair path bolted on: it is what lets a topic
@@ -2059,6 +2153,68 @@ mod tests {
         }
     }
 
+    /// topics R-16 (#783): Japanese inside a sentence, ASCII in either case,
+    /// the newest first and the rest counted.
+    #[test]
+    fn a_search_finds_a_phrase_anywhere_newest_first_and_counts_the_rest() {
+        let scratch = Scratch::new();
+        for content in ["過去の話を検索したい", "関係ない", "Webhook の検索", "検索、三つめ"] {
+            append(scratch.path(), "alpha", &said(content)).expect("append");
+        }
+        let (count, found) = search(scratch.path(), "alpha", "検索", 2).expect("search");
+        assert_eq!(count, 3);
+        let texts: Vec<_> = found.iter().map(|one| format!("{}[{}]{}", one.before, one.hit, one.after)).collect();
+        assert_eq!(texts, ["[検索]、三つめ", "Webhook の[検索]"]);
+        assert_eq!((found[0].speaker.as_str(), found[0].ts.as_str()), ("Lin", NOW));
+
+        let (count, found) = search(scratch.path(), "alpha", "wEBHOOK", 3).expect("search");
+        assert_eq!((count, found[0].hit.as_str()), (1, "Webhook"), "as the post has it");
+        assert_eq!(search(scratch.path(), "alpha", "無い語", 3), Ok((0, Vec::new())));
+        assert_eq!(search(scratch.path(), "alpha", "", 3), Ok((0, Vec::new())));
+        assert_eq!(search(scratch.path(), "nobody-spoke", "検索", 3), Ok((0, Vec::new())));
+    }
+
+    /// topics R-16 (#783): the characters `LIKE` gives a meaning to are
+    /// characters.
+    #[test]
+    fn a_search_takes_wildcards_as_characters() {
+        let scratch = Scratch::new();
+        for content in ["100% です", "100 です", "a_b", "axb", r"C:\dir", "C:/dir"] {
+            append(scratch.path(), "alpha", &said(content)).expect("append");
+        }
+        for (phrase, only) in [("0%", "100% です"), ("a_b", "a_b"), (r":\d", r"C:\dir"), ("%", "100% です")] {
+            let (count, found) = search(scratch.path(), "alpha", phrase, 9).expect("search");
+            assert_eq!(count, 1, "{phrase}");
+            assert_eq!(format!("{}{}{}", found[0].before, found[0].hit, found[0].after), only);
+        }
+    }
+
+    #[test]
+    fn an_excerpt_is_cut_on_both_sides_of_the_phrase() {
+        let long = format!("{}語{}", "前".repeat(40), "後".repeat(90));
+        let (before, hit, after) = excerpt(&long, "語");
+        assert_eq!(before, format!("…{}", "前".repeat(FOUND_BEFORE_CHARS)));
+        assert_eq!(hit, "語");
+        assert_eq!(after, format!("{}…", "後".repeat(FOUND_AFTER_CHARS)));
+        let exact = format!("{}語{}", "前".repeat(FOUND_BEFORE_CHARS), "後".repeat(FOUND_AFTER_CHARS));
+        let (before, _, after) = excerpt(&exact, "語");
+        assert!(!before.contains('…') && !after.contains('…'), "nothing was cut");
+    }
+
+    /// topics R-16 (#783): a file that cannot be read is not a topic with
+    /// nothing found, and a deleted topic has nothing to find.
+    #[test]
+    fn a_search_tells_an_unreadable_file_from_nothing_found() {
+        let scratch = Scratch::new();
+        std::fs::write(topic_path(scratch.path(), "broken"), "これは SQLite ではない".repeat(200)).expect("write");
+        assert!(search(scratch.path(), "broken", "語", 3).is_err());
+
+        put_topic(scratch.path(), "gone", "消す話", NOW);
+        let mut index = read_now(scratch.path());
+        delete(scratch.path(), &mut index, "gone").expect("delete");
+        assert_eq!(search(scratch.path(), "gone", "消す", 3), Ok((0, Vec::new())));
+    }
+
     /// A topic's first post goes in while the topic is being read (#762), and
     /// so do the ones after it, in order.
     #[test]
@@ -2079,6 +2235,7 @@ mod tests {
                             while !done.load(Ordering::Relaxed) {
                                 failed.extend(read_posts(scratch.path(), &topic).err());
                                 failed.extend(summary(scratch.path(), &topic).err());
+                                failed.extend(search(scratch.path(), &topic, "o", 3).err());
                             }
                             failed
                         })

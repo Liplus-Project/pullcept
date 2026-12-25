@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-room-search-topics"
+description = "Enables the room_search_topics command without any pre-configured scope."
+commands.allow = ["room_search_topics"]
+
+[[permission]]
+identifier = "deny-room-search-topics"
+description = "Denies the room_search_topics command without any pre-configured scope."
+commands.deny = ["room_search_topics"]

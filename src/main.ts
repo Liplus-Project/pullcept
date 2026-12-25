@@ -540,6 +540,7 @@ async function main(): Promise<void> {
   topicNewEl.addEventListener("click", () => void startNewTopic());
   // Which topics the list shows (#775): its menu, in `#topic-menu`.
   topicFilterEl.addEventListener("click", () => openTopicFilterMenu());
+  wireTopicSearch();
 
   sendEl.addEventListener("click", () => void send());
   // mousedown is stopped so the box keeps its focus and its caret through
@@ -889,6 +890,7 @@ const topicsScreen = createTopics({
   status: (...args) => status(...args),
   dayLabel: (...args) => dayLabel(...args),
   fullDateTime: (...args) => fullDateTime(...args),
+  shortTime: (...args) => shortTime(...args),
   drawTopic: (...args) => drawTopic(...args),
   renderRoomTitle: (...args) => renderRoomTitle(...args),
   renderRoster: (...args) => renderRoster(...args),
@@ -898,7 +900,7 @@ const topicsScreen = createTopics({
   get refreshSeats() { return refreshSeats; },
   get showTopicTerminals() { return showTopicTerminals; },
 });
-const { topicName, renameField, openTopicMenu, openTopicFilterMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed } = topicsScreen;
+const { topicName, renameField, openTopicMenu, openTopicFilterMenu, renderTopics, startNewTopic, closeTopicMenu, closeTopicDeleteDialog, confirmTopicDeleteDialog, closeTopicStopDialog, confirmTopicStopDialog, topicsFailed, wireTopicSearch } = topicsScreen;
 
 const participantsScreen = createParticipants({
   launches: (...args) => launches(...args),

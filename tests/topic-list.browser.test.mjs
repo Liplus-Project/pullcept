@@ -83,6 +83,12 @@ async function openApp(t, stub) {
           case "permission_requests": return [];
           case "room_participants": return [];
           case "room_post": return s.post ?? { delivered: true, message_id: `sent-${window.calls.length}`, missed: [] };
+          case "room_search_topics": {
+            const answer = s.searches?.[args.phrase] ?? { found: [], unread: [] };
+            if (answer.wait) await new Promise((done) => setTimeout(done, answer.wait));
+            if (answer.error) throw answer.error;
+            return answer;
+          }
           case "room_archive_topic": return s.archiveMoves?.[args.topicId] ?? null;
           case "mcp_servers": return [];
           default: return null;
@@ -442,6 +448,120 @@ test("topic-list R-14: an empty archive says アーカイブ済みのトピッ�
   await page.getByRole("menuitemradio", { name: "アーカイブ済み" }).click();
   assert.deepEqual((await rows(page)).map(({ name }) => name), ["アーカイブ済みのトピックなし"]);
   assert.equal(await page.locator("#topic-heading").textContent(), "アーカイブ済み");
+});
+
+test("topic-list R-16: a phrase in the field puts the topics it is found in where the list is, archived ones marked, unreadable ones told from nothing found; picking one opens it, and Escape or the filter brings the list back", { timeout: 60000 }, async (t) => {
+  const found = (n, before, hit, after) => ({ speaker: `話者${n}`, ts: iso(today), before, hit, after });
+  const page = await openApp(t, {
+    accounts,
+    topics: [
+      { topic_id: "shelved", title: "しまった話", created_at: iso(lastYear), sessions: {}, archived_at: iso(now) },
+      { topic_id: "quiet", title: "当たらない話", created_at: iso(thisYear), sessions: {} },
+      { topic_id: "talk", title: "検索の話", created_at: iso(today), sessions: {} },
+    ],
+    current: { topic_id: "fresh", created_at: iso(now) },
+    logs: { shelved: [{ message_id: "m-1", speaker: "Claude Lin", content: "しまった発言", ts: iso(lastYear), to: [] }] },
+    searches: {
+      "検索": {
+        found: [
+          { topic_id: "shelved", count: 1, posts: [found(4, "", "検索", "<b>の古い話")] },
+          { topic_id: "talk", count: 5, posts: [found(1, "…新しい", "検索", "の話"), found(2, "", "検索", "二つめ"), found(3, "", "検索", "三つめ")] },
+          { topic_id: "deleted-since", count: 1, posts: [found(5, "", "検索", "消えた")] },
+        ],
+        unread: [],
+      },
+      "一部": { found: [{ topic_id: "talk", count: 1, posts: [found(1, "", "一部", "")] }], unread: [{ topic_id: "quiet", reason: "壊れている" }] },
+      "無い": { found: [], unread: [{ topic_id: "quiet", reason: "壊れている" }] },
+      "失敗": { error: "索引が読めない" },
+      "遅い": { wait: 600, found: [{ topic_id: "quiet", count: 1, posts: [found(1, "", "遅い", "")] }], unread: [] },
+    },
+  });
+  const field = page.locator("#topic-search");
+  const heading = () => page.locator("#topic-heading").textContent();
+  const lines = async () => (await rows(page)).map(({ name }) => name);
+  const settle = (text) => page.waitForFunction((text) => document.querySelector("#topic-list").textContent.includes(text), text);
+  const searched = () => page.evaluate(() => window.calls.filter(({ cmd }) => cmd === "room_search_topics").map(({ args }) => args.phrase));
+
+  // Under the heading, above the list.
+  const place = await page.evaluate(() => ["#history .panel-head", "#topic-search", "#topic-list"].map((s) => document.querySelector(s).getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+  assert.ok(place[0].bottom <= place[1].top && place[1].bottom <= place[2].top, JSON.stringify(place));
+  assert.deepEqual(await lines(), ["検索の話", "当たらない話"]);
+
+  await field.fill(" 検索 ");
+  await settle("三つめ");
+  assert.equal(await heading(), "検索結果");
+  const drawn = await page.evaluate(() => [...document.querySelectorAll("#topic-list > li")].map((row) => ({
+    name: row.querySelector(".name").textContent,
+    archived: row.querySelector(".archived-mark")?.textContent ?? null,
+    posts: [...row.querySelectorAll(".found-post")].map((one) => [one.querySelector(".found-meta").textContent, one.querySelector(".found-text").textContent]),
+    hits: [...row.querySelectorAll("mark")].map((one) => one.textContent),
+    rest: row.querySelector(".rest")?.textContent ?? null,
+  })));
+  assert.deepEqual(drawn.map(({ name, archived, rest }) => ({ name, archived, rest })), [
+    { name: "検索の話", archived: null, rest: "ほか 2 件" },
+    { name: "しまった話", archived: "アーカイブ済み", rest: null },
+  ], "in the list's order, and the topic no longer in the list is not drawn");
+  assert.deepEqual(drawn[0].posts.map(([, text]) => text), ["…新しい検索の話", "検索二つめ", "検索三つめ"]);
+  assert.match(drawn[0].posts[0][0], /^話者1 今日 .*\d{1,2}:\d{2}/);
+  assert.deepEqual(drawn[0].hits, ["検索", "検索", "検索"]);
+  assert.equal(drawn[1].posts[0][1], "検索<b>の古い話", "what was said is text");
+  assert.ok(await page.evaluate(() => document.querySelector("#history").scrollWidth <= document.querySelector("#history").clientWidth), "nothing runs out of the column");
+
+  // Picking one puts that topic back in the room; the results stay.
+  await page.locator("#topic-list > li.topic", { hasText: "しまった話" }).locator(".pick").click();
+  await page.waitForFunction(() => document.querySelector("#room").textContent.includes("しまった発言"));
+  assert.deepEqual(await page.locator("#topic-list > li.current .name").allTextContents(), ["しまった話"]);
+  assert.equal(await heading(), "検索結果");
+
+  // Unreadable is told from not found.
+  await field.fill("一部");
+  await settle("壊れている");
+  assert.deepEqual(await lines(), ["検索の話", "「当たらない話」を読めませんでした: 壊れている"]);
+  await field.fill("無い");
+  await settle("読めたトピック");
+  assert.deepEqual(await lines(), ["読めたトピックには「無い」を含む発言なし", "「当たらない話」を読めませんでした: 壊れている"]);
+  await field.fill("ほかの語");
+  await settle("ほかの語");
+  assert.deepEqual(await lines(), ["「ほかの語」を含む発言なし"]);
+  await field.fill("失敗");
+  await settle("検索できませんでした");
+  assert.deepEqual(await lines(), ["検索できませんでした: 索引が読めない"]);
+
+  // Escape empties the field and puts the list back, and a late answer to
+  // what was typed before does not take the list's place again.
+  await field.fill("遅い");
+  await page.waitForFunction(() => window.calls.some(({ cmd, args }) => cmd === "room_search_topics" && args.phrase === "遅い"));
+  await field.press("Escape");
+  await page.waitForTimeout(800);
+  assert.equal(await field.inputValue(), "");
+  assert.equal(await heading(), "トピック");
+  assert.deepEqual(await lines(), ["検索の話", "当たらない話"]);
+
+  // Picking a list from ≡ ends the search as well.
+  await field.fill("検索");
+  await settle("三つめ");
+  await page.locator("#topic-filter").click();
+  await page.getByRole("menuitemradio", { name: "アーカイブ済み" }).click();
+  assert.equal(await field.inputValue(), "");
+  assert.equal(await heading(), "アーカイブ済み");
+  assert.deepEqual(await lines(), ["しまった話"]);
+
+  // Nothing is searched for while an IME is composing; what it settles on is.
+  const before = (await searched()).length;
+  await field.evaluate((el) => {
+    el.focus();
+    el.dispatchEvent(new CompositionEvent("compositionstart"));
+    el.value = "けんさ";
+    el.dispatchEvent(new InputEvent("input", { isComposing: true }));
+  });
+  await page.waitForTimeout(400);
+  assert.equal((await searched()).length, before);
+  await field.evaluate((el) => {
+    el.value = "検索";
+    el.dispatchEvent(new CompositionEvent("compositionend", { data: "検索" }));
+  });
+  await settle("三つめ");
+  assert.deepEqual((await searched()).slice(before), ["検索"]);
 });
 
 test("topic-list R-11 and R-12: after a reload the open topic's posts are drawn, and an empty index says トピックなし", { timeout: 60000 }, async (t) => {

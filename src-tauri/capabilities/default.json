@@ -44,6 +44,7 @@
     "allow-room-unarchive-topic",
     "allow-room-topics",
     "allow-room-topic-log",
+    "allow-room-search-topics",
     "allow-room-rename-topic",
     "allow-room-forget-session",
     "allow-room-attach-path",
