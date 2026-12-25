@@ -17,6 +17,7 @@ Claude Code の席
   CLI ──http hook──────────────────────────────POST（Bearer・起動の印）──> 部屋のポート
   CLI ──SessionStart──> node claude-session.mjs <アドレス> ──POST（Bearer・起動の印）──> 部屋のポート
       会話 id が変わっていれば、席の会話・再開の記録・見張る記録をそちらへ移す（claude_limit）
+      → HookSeats::started → seat-activity（起動した席は idle）
       部屋のポート: トークンを確かめる → 起動の印と会話の id を確かめる（claude_limit）
         → SessionStats::read → session-stats（と UsageBook）
         → HookSeats::hear   → seat-activity

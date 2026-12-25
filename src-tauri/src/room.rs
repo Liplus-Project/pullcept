@@ -1899,20 +1899,21 @@ async fn hold_permission(app: &AppHandle, held: HeldHook) -> Result<(), String> 
 }
 
 /// A Claude Code seat's `SessionStart` (#725): whether it is the seat's own.
-/// One that moved the seat starts its figures and its activity over with it.
+/// One that moved the seat starts its figures and its activity over with it;
+/// any tells the screen how the seat stands (#781).
 fn session_started(app: &AppHandle, topic: &str, account: &str, nonce: Option<&str>, body: &[u8]) -> bool {
-    let moved = match app.state::<crate::claude_limit::ClaudeLimits>().started(app, topic, account, nonce, body) {
-        Ok(Some(moved)) => moved,
-        Ok(None) => return true,
-        Err(()) => return false,
+    let Ok(start) = app.state::<crate::claude_limit::ClaudeLimits>().started(app, topic, account, nonce, body) else {
+        return false;
     };
-    let usage = app.state::<UsageBook>();
-    usage.begin_session(topic, account);
-    if let Some(stats) = &moved.stats {
-        usage.keep(topic, account, stats);
+    if start.moved {
+        let usage = app.state::<UsageBook>();
+        usage.begin_session(topic, account);
+        if let Some(stats) = &start.stats {
+            usage.keep(topic, account, stats);
+        }
     }
-    if let Some(pty) = &moved.pty {
-        app.state::<crate::hook_activity::HookSeats>().moved(app, topic, account, pty);
+    if let Some(pty) = &start.pty {
+        app.state::<crate::hook_activity::HookSeats>().started(app, topic, account, pty, start.moved);
     }
     true
 }

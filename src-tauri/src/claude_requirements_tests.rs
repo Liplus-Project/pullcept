@@ -563,6 +563,53 @@ fn a_hook_is_answered_after_the_state_it_changed_and_a_relaunch_starts_from_noth
     assert_eq!(heard.read().len(), before + 1);
 }
 
+/// seat-activity R-6 and claude-hooks R-9: idle from the launch (#781).
+#[test]
+fn a_launch_is_told_idle_at_its_session_start_and_again_after_each_turn() {
+    let claude = Claude::new();
+    let heard = claude.events("seat-activity");
+    let last = || {
+        let event = heard.read().last().cloned().unwrap();
+        (event["pty_id"].clone(), event["thread_status"].clone(), event["word"].clone())
+    };
+    let status = |run: &Run| {
+        let topic = &claude.topic;
+        let hooks = claude.app().state::<crate::hook_activity::HookSeats>();
+        (last(), hooks.idle(topic, &claude.account.id, run.pty()))
+    };
+    let told = |run: &Run, thread: Value, idle: bool| ((run.pty().into(), thread, Value::Null), idle);
+    let run = claude.start(LaunchPolicy::Fresh);
+    // Nothing says yet that this launch's hooks arrive.
+    assert!(heard.read().is_empty());
+    assert_eq!(claude.session_start(&run, "startup"), 200);
+    // Shown idle, and not idle for what types into the seat (#509).
+    assert_eq!(status(&run), told(&run, "idle".into(), false));
+
+    claude.hook(&run, "UserPromptSubmit", json!({"prompt": "x"}));
+    assert_eq!(status(&run), told(&run, Value::Null, false));
+    // A compaction in the middle of the turn starts the same conversation.
+    assert_eq!(claude.session_start(&run, "compact"), 200);
+    assert_eq!(status(&run), told(&run, Value::Null, false));
+    claude.hook(&run, "Stop", json!({"background_tasks": []}));
+    assert_eq!(status(&run), told(&run, "idle".into(), true));
+
+    // `/clear` in the middle of a turn: another conversation, at rest.
+    claude.hook(&run, "UserPromptSubmit", json!({"prompt": "x"}));
+    let mut run = run;
+    run.parent = uuid::Uuid::new_v4().to_string();
+    assert_eq!(claude.session_start(&run, "clear"), 200);
+    assert_eq!(status(&run), told(&run, "idle".into(), false));
+
+    // Launched again: told for the new terminal, and not for the ended one.
+    claude.end(&run);
+    let seen = heard.read().len();
+    claude.session_start(&run, "startup");
+    assert_eq!(heard.read().len(), seen);
+    let next = claude.start(LaunchPolicy::Fresh);
+    assert_eq!(claude.session_start(&next, "startup"), 200);
+    assert_eq!(status(&next), told(&next, "idle".into(), false));
+}
+
 /// seat-activity R-6 and claude-hooks R-6: a body past the cap (#659).
 #[test]
 fn a_cut_body_clears_the_seat_only_when_it_names_the_seats_own_conversation() {

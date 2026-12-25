@@ -229,22 +229,32 @@ impl HookSeats {
         }
     }
 
-    /// The seat's launch went on in another conversation (#725): what the one
-    /// before was doing is no longer this seat's, and its ends would not be
-    /// taken. Room posts kept for the terminal stay.
-    pub fn moved(&self, app: &AppHandle, topic_id: &str, account_id: &str, pty_id: &str) {
+    /// The CLI of the seat's launch on the terminal `pty_id` said it started
+    /// (`SessionStart`). Its hooks run, so the screen is told that the seat
+    /// rests before any turn begins (#781). No state is kept for that: posts
+    /// carried from the launch before still wait for this one's first hook. A
+    /// launch heard already is left as it is, for a compaction starts the same
+    /// conversation again mid-turn.
+    ///
+    /// `moved` is a launch that went on in another conversation (#725): what
+    /// the one before was doing is no longer this seat's, and its ends would
+    /// not be taken. Room posts kept for the terminal stay.
+    pub fn started(&self, app: &AppHandle, topic_id: &str, account_id: &str, pty_id: &str, moved: bool) {
         let (told, hand_over) = {
             let mut seats = self.seats.lock();
-            let Some(seat) = seats
+            let seat = seats
                 .get_mut(&(topic_id.to_string(), account_id.to_string()))
-                .filter(|seat| seat.reporter.pty_id() == pty_id)
-            else {
-                return;
-            };
-            seat.activity = Activity::new();
-            seat.plan = Default::default();
-            seat.settle();
-            (seat.reporter.next(&seat.activity), seat.to_hand_over())
+                .filter(|seat| seat.reporter.pty_id() == pty_id);
+            match seat {
+                Some(seat) if moved => {
+                    seat.activity = Activity::new();
+                    seat.plan = Default::default();
+                    seat.settle();
+                    (seat.reporter.next(&seat.activity), seat.to_hand_over())
+                }
+                Some(_) => return,
+                None => (Reporter::new(topic_id, account_id, pty_id).next(&Activity::new()), false),
+            }
         };
         if let Some(event) = told {
             crate::room_status::activity(app, &event);

@@ -226,6 +226,23 @@ test("seat-activity R-3, R-9 and R-10: 制限中 at 100% of either window and go
   assert.deepEqual(await look(), { color: muted, pulses: false });
 });
 
+test("seat-activity R-6 and R-8: a seat told idle says 待機, or 制限中 at its limit, while its terminal keeps printing and the room waits on it", { timeout }, async (t) => {
+  const page = await app.open(t, { data: stub({ seats: [session("lin")] }) });
+  await emit(page, "room-message", post("q", "マスター", "？", { to: ["Lin"] }));
+  await emit(page, "pty-data-pty-lin", "x");
+  assert.equal(await word(page, "Claude Lin"), "考え中…");
+  await emit(page, "seat-activity", reported({ thread_status: "idle" }));
+  assert.equal(await word(page, "Claude Lin"), "待機");
+  await emit(page, "pty-data-pty-lin", "x");
+  assert.equal(await word(page, "Claude Lin"), "待機");
+  await emit(page, "session-stats", stats({ five_hour: 100 }));
+  assert.equal(await word(page, "Claude Lin"), "制限中");
+  await emit(page, "session-stats", stats({}));
+  await emit(page, "seat-activity", reported({}));
+  await emit(page, "pty-data-pty-lin", "x");
+  assert.equal(await word(page, "Claude Lin"), "考え中…");
+});
+
 const card = (id, over = {}) => ({ id, topic_id: "t", account_id: "lin", pty_id: "pty-lin", at: new Date().toISOString(), tool_name: "Bash", server: null, tool: "Bash", agent_type: null,
   fields: [{ name: "command", value: `run ${id}`, cut: false }], more_fields: 0, always_rules: [], can_always: false, hold_secs: 180, ...over });
 

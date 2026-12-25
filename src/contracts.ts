@@ -173,7 +173,8 @@ export interface SeatActivity {
    * connection ends. The start or resume answer's status is told as it is,
    * before any turn (#368). Not the same as no word: a turn reasoning or
    * writing its answer is active with no word. Only "idle" on a connected seat says 待機
-   * over a terminal that keeps repainting.
+   * over a terminal that keeps repainting. A Claude Code seat is "idle" while
+   * its hooks say no turn runs, its launch included, and null otherwise (#781).
    */
   thread_status: "idle" | "active" | null;
   /** The row's badge: 許可待ち, 答え待ち, 実行中, 編集中, ツール, 委任中… */
