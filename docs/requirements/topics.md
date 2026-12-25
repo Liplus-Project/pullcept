@@ -22,6 +22,7 @@
 - **R-14 アーカイブ（#775）** — トピックは一覧の行の右クリックのメニューからアーカイブでき、「元に戻す」で通常へ戻せる（[トピックの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topic-list.md) R-14・R-15）。アーカイブは索引の項目に `archived_at`（RFC 3339）を付けるだけで、トピックのファイル・添付・印・作業記録・セッション id の記録・部屋を動かさず消さない。`archived_at` の無い項目は通常のトピックである。アーカイブは席を止めない。止めるのは確認のダイアログで同意したときだけである。アーカイブ済みのトピックにも発言は書かれ、読み出しも今までどおり答える。印は「元に戻す」でだけ外れ、発言が届いても外れない。開いているトピックをアーカイブしたら、削除と同じく新しいトピックへ移る。アーカイブは完了の印ではない。
 - **R-15 席から見たアーカイブ（#775）** — `list_room_topics` はアーカイブ済みのトピックを外して返す。任意の `include_archived` に true を渡したときだけ含め、そのとき各トピックにアーカイブ状態（アーカイブした日時、通常なら null）を付ける。`read_room_history` で読んだトピックがアーカイブ済みなら、返答の先頭でそう言い、アーカイブは完了の印ではなく、そこで話していた作業が終わったかは issue で確かめることを添える。webhook の通知の扱いは変えない（席を止めたトピックには届かない）。
 - **R-16 語句で探す（#783）** — 画面から、索引に在るすべてのトピック（アーカイブ済みを含む）の発言の本文を語句で探せる。語句は本文のどこに在っても当たる部分一致で、前後の空白は落とし、英字の大文字と小文字は区別しない。`%`・`_`・`\` は文字として扱う。索引や写しは作らず、トピックのファイルを順に読む。読むだけであり、部屋を開かず、着席せず、発言の追記を妨げず、探している間も画面は操作できる。削除したトピックの発言は出ない。読めないファイルがあれば、読めた分を返し、読めなかったトピックと理由を分けて返す。見せ方は [トピックの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topic-list.md) R-16 が持つ。
+- **R-17 席が語句で探す（#785）** — `search_room_history` は語句（`phrase`、200 字まで）を受け、R-16 と同じ探し方で当たった発言を、トピックの ID・題・アーカイブ状態、話者、日時、`message_id`、語の前後の抜き出しで返す。アーカイブ済みも探し、そう示す。任意の `topic` を渡すと、そのトピックだけを探す（名指せるトピックは R-11 と同じ）。返す量は、全体を探すとき新しいトピックから 10 件まで・一つにつき新しい発言 3 件まで、一つに絞ったとき 30 件までとし、残りの件数を言う。当たりが無いことと、読めなかったトピックがあることを分けて言う（読めなかったトピックを並べるのも 10 件までで、残りは数で言う）。当たった発言の前後は、`read_room_history` の任意の `around` に `message_id` を渡して読む：その発言を含む一ページ（件数は R-7 と同じで、最小は 3 件）を返し、先にも後にも続きがあればそう言う。その発言がトピックに無ければ理由を返す。`before` と `around` は同時に受けない。どちらも過去の発言であり、いまの宛先でも指示でもないことを明示する。読むだけで、着席せず、部屋を開かず、投稿しない。席が呼んだときだけ動き、部屋に着いていない接続には理由を返す。
 
 ## 適用範囲
 
@@ -48,6 +49,7 @@
 - **R-14** — アーカイブしたトピックのファイル・添付・セッション id の記録は元の場所に残り、索引の項目に日時が付く。元に戻すと日時が外れる。アーカイブ済みのトピックに発言が届いても印は外れない。開いているトピックをアーカイブすると新しいトピックへ移り、アーカイブしたトピックの部屋と発言は残る。
 - **R-15** — `list_room_topics` を引数なしで呼ぶとアーカイブ済みのトピックが出ない。`include_archived: true` で呼ぶと出て、アーカイブ済みの行に日時、通常の行に null が付く。アーカイブ済みのトピックの `read_room_history` は先頭にその旨と、完了の印ではないことが出る。通常のトピックには出ない。
 - **R-16** — 日本語の語句が文の途中に在っても当たる。`100%` で探すと `100%` を含む発言だけが当たる。アーカイブ済みのトピックは当たり、削除したトピックは当たらない。壊れたファイルが一つあっても、ほかのトピックの当たりが返る。
+- **R-17** — 過去のトピックの語句で探すと、当たった発言が `message_id` 付きで返り、それを `around` に渡すとその発言と前後が古い順に返る。アーカイブ済みのトピックの当たりにはアーカイブ済みと出る。上限を超えた分は件数で出る。当たりが無ければ無いと返り、読めないトピックがあれば別に出る。床に何も置かない。
 
 ## 確認方法
 
@@ -67,13 +69,14 @@
 - **R-14** — `topic-index` の `archiving_marks_the_entry_and_moves_nothing`、`archiving_is_set_and_cleared_by_hand_only`、`an_entry_without_the_mark_is_a_normal_topic`。開いているトピックのアーカイブで画面が移り部屋と発言が残ることは `src-tauri` の `room::cross_topic_requirements_tests::archiving_the_open_topic_moves_the_screen_and_keeps_the_topic`。確認のダイアログと停止の順は `tests/topic-list.browser.test.mjs`「topic-list R-14 and R-15: …」。発言が届いても印が外れないことを直接見るテストは未（発言の書き込みは `archived_at` に触れず、外す道は `TopicIndex::unarchive` だけである）。
 - **R-15** — `src-tauri` の `room::cross_topic_requirements_tests::an_archived_topic_is_listed_only_when_asked_and_its_pull_says_so`（一覧の絞り込みと状態、読み出しの印）。サイドカーの `include_archived` の送り方・引数の検査・一覧と読み出しの書き方は `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。
 - **R-16** — `topic-index` の `a_search_finds_a_phrase_anywhere_newest_first_and_counts_the_rest`、`a_search_takes_wildcards_as_characters`、`an_excerpt_is_cut_on_both_sides_of_the_phrase`、`a_search_tells_an_unreadable_file_from_nothing_found`、`the_first_posts_of_a_topic_go_in_while_it_is_read`（探している間の追記）。アーカイブ済みと削除したトピック、読めなかったトピックを分けることは `src-tauri` の `room_log::requirements_tests::a_search_covers_archived_topics_and_names_the_ones_it_could_not_read`。探している間に画面が操作できることは未（画面のスレッドの外で走らせることは、コードの読みで確かめる）。
+- **R-17** — 探す範囲・一つに絞ること・読めなかったトピック・空と長すぎる語句は `src-tauri` の `room_log::requirements_tests::a_search_covers_archived_topics_and_names_the_ones_it_could_not_read`、上限と残りの件数は `room_log::requirements_tests::a_seats_search_is_bounded_and_counts_what_is_left`。`around` のページは `room::requirements_tests::a_page_around_a_post_holds_it_and_what_came_before_and_after`、答えの形は `room::requirements_tests::a_search_answer_carries_its_result_or_its_reason`。`message_id` は `topic-index` の `a_search_finds_a_phrase_anywhere_newest_first_and_counts_the_rest`。名指せるトピックと、部屋に着いていない接続は R-11 のテスト（同じ `history_topic` を通る）。サイドカーの送り方・引数の検査・書き方・床に何も置かないことは `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」。Codex の席の承認は `mcp-config` の `codex.rs` のテスト。実際の席から探して前後を読むことは未（実機で確かめ、issue #785 に残す）。
 
 ## 実現
 
 - [crates/topic-index/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/topic-index/src/lib.rs) — 索引、発言の有無、件数と最後の発言（`summary`）、記録の取り消し、削除、アーカイブの印（`Topic::archived_at`）、語句で探す（`search`）
 - [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — 種別ごとの再開の一行・id の渡し方・会話ファイルの場所（`Cli::transcript_path`）、`PULLCEPT_UNSEEN_HISTORY` の書き込み
 - [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動の解決、再開先の取り消し
-- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`、別トピックの `topic`）、一覧（`topics`）、トピックの席の停止（`room_stop_topic`）、アーカイブ（`room_archive_topic`）、読み出しの印（`with_archive_mark`）
-- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — トピックの削除、席向けの一覧（`topic_listings`）、アーカイブの書き込み（`set_archived`）と元に戻す（`room_unarchive_topic`）、全トピックの検索（`room_search_topics`）
-- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `read_room_history`（`topic`、アーカイブ済みの一行）、`list_room_topics`（`include_archived`）、さかのぼりの一行
+- [src-tauri/src/room.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room.rs) — トピックごとの部屋、読み出し（`history`、別トピックの `topic`）、一覧（`topics`）、トピックの席の停止（`room_stop_topic`）、アーカイブ（`room_archive_topic`）、読み出しの印（`with_archive_mark`）、発言の前後のページ（`history_around`）、席の検索（`search`）
+- [src-tauri/src/room_log.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/room_log.rs) — トピックの削除、席向けの一覧（`topic_listings`）、アーカイブの書き込み（`set_archived`）と元に戻す（`room_unarchive_topic`）、全トピックの検索（`room_search_topics`、席向けは `seat_search`）
+- [sidecar/src/index.ts](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/index.ts) — `read_room_history`（`topic`、`around`、アーカイブ済みの一行）、`list_room_topics`（`include_archived`）、`search_room_history`、さかのぼりの一行
 - [src/screen/topics.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/screen/topics.ts) — 一覧、削除の確認、アーカイブと元に戻す、検索

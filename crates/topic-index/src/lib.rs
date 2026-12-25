@@ -990,10 +990,12 @@ pub fn read_posts(dir: &Path, topic_id: &str) -> Result<(Vec<LoggedPost>, usize)
 const FOUND_BEFORE_CHARS: usize = 16;
 const FOUND_AFTER_CHARS: usize = 60;
 
-/// One post a search found (#783): who said it and when, and the text around
-/// the first place the phrase is in it. `…` stands where the text was cut.
+/// One post a search found (#783): which one, who said it and when, and the
+/// text around the first place the phrase is in it. `…` stands where the text was cut.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FoundPost {
+    /// What a seat reads the talk around the post by (#785).
+    pub message_id: String,
     pub speaker: String,
     pub ts: String,
     pub before: String,
@@ -1036,7 +1038,7 @@ pub fn search(
         // The count is taken in the same statement, so a post appended
         // meanwhile is in both answers or in neither.
         let mut stmt = conn.prepare(
-            "SELECT speaker, ts, content, COUNT(*) OVER () FROM posts
+            "SELECT speaker, ts, content, COUNT(*) OVER (), message_id FROM posts
              WHERE content LIKE ?1 ESCAPE '\\' ORDER BY seq DESC LIMIT ?2",
         )?;
         let mut rows = stmt.query(rusqlite::params![pattern, limit as i64])?;
@@ -1045,7 +1047,14 @@ pub fn search(
         while let Some(row) = rows.next()? {
             count = row.get::<_, i64>(3)?.max(0) as usize;
             let (before, hit, after) = excerpt(&row.get::<_, String>(2)?, phrase);
-            found.push(FoundPost { speaker: row.get(0)?, ts: row.get(1)?, before, hit, after });
+            found.push(FoundPost {
+                message_id: row.get(4)?,
+                speaker: row.get(0)?,
+                ts: row.get(1)?,
+                before,
+                hit,
+                after,
+            });
         }
         Ok((count, found))
     })();
@@ -2158,14 +2167,18 @@ mod tests {
     #[test]
     fn a_search_finds_a_phrase_anywhere_newest_first_and_counts_the_rest() {
         let scratch = Scratch::new();
+        let mut last = String::new();
         for content in ["過去の話を検索したい", "関係ない", "Webhook の検索", "検索、三つめ"] {
-            append(scratch.path(), "alpha", &said(content)).expect("append");
+            let post = said(content);
+            append(scratch.path(), "alpha", &post).expect("append");
+            last = post.message_id;
         }
         let (count, found) = search(scratch.path(), "alpha", "検索", 2).expect("search");
         assert_eq!(count, 3);
         let texts: Vec<_> = found.iter().map(|one| format!("{}[{}]{}", one.before, one.hit, one.after)).collect();
         assert_eq!(texts, ["[検索]、三つめ", "Webhook の[検索]"]);
         assert_eq!((found[0].speaker.as_str(), found[0].ts.as_str()), ("Lin", NOW));
+        assert_eq!(found[0].message_id, last, "topics R-17: the post is named by its id");
 
         let (count, found) = search(scratch.path(), "alpha", "wEBHOOK", 3).expect("search");
         assert_eq!((count, found[0].hit.as_str()), (1, "Webhook"), "as the post has it");

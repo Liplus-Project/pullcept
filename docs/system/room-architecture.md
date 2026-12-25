@@ -18,7 +18,7 @@ Pullcept (Tauri app)  =  部屋の壁
 ├── MCP Server（Node サイドカー、席ごとに CLI が起動）
 │   ├── initialize: instructions で部屋の作法と札の読み方を配る
 │   ├── tool: say_to_room（エージェント → 部屋。発言する唯一の道具）
-│   └── tool: 読み出しと操作（read_room_history / list_room_topics / my_usage / status / update_work_status /
+│   └── tool: 読み出しと操作（read_room_history / list_room_topics / search_room_history / my_usage / status / update_work_status /
 │             list_account_sessions / account_session_status / control_account_session /
 │             mcp_server_status / restart_mcp_server）
 └── CLI Processes（PTY 経由の対話セッション）
@@ -47,15 +47,19 @@ Pullcept (Tauri app)  =  部屋の壁
 
 - 部屋ソケットは**アプリが host、サイドカーが client** である。CLI がサイドカーを起動するため、アプリからは起動の時点もポートも決められない。往復が成立しないときに最初に疑う箇所である。
 - 待ち受けは `127.0.0.1` の OS が割り当てるポートで、接続にはアプリの起動ごとに作る Bearer トークンを要する。ポート・トークン・部屋（トピック）の id・席の名前などは、起動のたびに CLI へ渡す MCP の登録の env としてサイドカーへ届く。
-- フレームは JSON で、1 メッセージ 1 フレームである。プロトコルの版は 11。部屋とサイドカーは同じアプリの同梱物から起動するため版が食い違わず、旧フレームとの互換は持たない。未知の `type` は拒まず無視する。
+- フレームは JSON で、1 メッセージ 1 フレームである。プロトコルの版は 13。部屋とサイドカーは同じアプリの同梱物から起動するため版が食い違わず、旧フレームとの互換は持たない。未知の `type` は拒まず無視する。
 
 | 向き | type | フィールド |
 |---|---|---|
 | サイドカー → 部屋 | `hello` | `protocol` / `name` / `room`（任意） / `hue`（任意） / `account_id`（任意） |
 | サイドカー → 部屋 | `post` | `message_id` / `content` / `to`（任意、名前の並び） / `ts` / `last_seen`（任意） |
 | 部屋 → サイドカー | `post_result` | `message_id` / `delivered` / `missed`、または `error` |
-| サイドカー → 部屋 | `history` | `request_id` / `limit`（任意） / `before`（任意） |
-| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more`、または `request_id` / `error` |
+| サイドカー → 部屋 | `history` | `request_id` / `limit`（任意） / `before`（任意） / `around`（任意） / `topic`（任意） |
+| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more` / `has_newer`（`around` のとき）、または `request_id` / `error` |
+| サイドカー → 部屋 | `topics` | `request_id` / `include_archived`（任意） |
+| 部屋 → サイドカー | `topics_result` | `request_id` / `topics`、または `request_id` / `error` |
+| サイドカー → 部屋 | `search` | `request_id` / `phrase` / `topic`（任意） |
+| 部屋 → サイドカー | `search_result` | `request_id` / `result`、または `request_id` / `error` |
 | サイドカー → 部屋 | `usage` | `request_id` |
 | 部屋 → サイドカー | `usage_result` | `request_id` / `five_hour`（任意） / `seven_day`（任意） / `received_at`（任意） / `context`（任意） / `context_received_at`（任意）、または `error` |
 | サイドカー → 部屋 | `room_status` / `work_status_update` / `session_list` / `session_status` / `session_control` / `mcp_server_status` / `mcp_server_restart` | `request_id` と各要求の引数 |

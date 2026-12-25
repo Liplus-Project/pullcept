@@ -185,7 +185,9 @@ use uuid::Uuid;
 /// 11: app-owned session operations and operation status (#415).
 /// 12: `history` may name another `topic` to read, read-only, and `topics` /
 ///     `topics_result` list the topics there are (#729).
-pub const PROTOCOL_VERSION: u32 = 12;
+/// 13: `search` / `search_result` find past posts by phrase, and `history` may
+///     be read `around` a post (#785).
+pub const PROTOCOL_VERSION: u32 = 13;
 
 /// One post of the room, as the frontend sees it.
 ///
@@ -325,7 +327,11 @@ struct IncomingFrame {
     request_id: Option<String>,
     limit: Option<usize>,
     before: Option<String>,
-    /// The topic a `history` reads, when it is not the connection's own
+    /// The post a `history` page is read around, itself included (#785).
+    around: Option<String>,
+    /// What a `search` looks for (#785).
+    phrase: Option<String>,
+    /// The topic a `history` reads or a `search` is kept to, when it is not the connection's own
     /// (#729). Read only: naming one seats nothing and posts nothing there.
     topic: Option<String>,
     /// Whether a `topics` read lists archived topics too (#775). Absent is
@@ -1437,6 +1443,46 @@ fn history_answer(
     })
 }
 
+/// One page of a topic, oldest first, with the post `around` in the middle of
+/// it (#785): what a post found by a search is read in context by.
+///
+/// `has_newer` says whether the topic goes on after the page. Three posts at
+/// the least, so a page read around another's newest post always goes further.
+/// A post the topic does not hold is refused: any other page would be read as
+/// the talk around it.
+fn history_around(
+    request_id: &str,
+    posts: Vec<room_log::LoggedPost>,
+    around: &str,
+    limit: Option<usize>,
+) -> serde_json::Value {
+    let Some(at) = posts.iter().position(|post| post.message_id == around) else {
+        return serde_json::json!({
+            "type": "history_result",
+            "request_id": request_id,
+            "error": format!("no post {around} in that topic; name the topic the post was found in"),
+        });
+    };
+    let limit = limit.unwrap_or(HISTORY_PAGE).clamp(3, HISTORY_MAX);
+    let end = (at.saturating_sub((limit - 1) / 2) + limit).min(posts.len());
+    let start = end.saturating_sub(limit);
+    serde_json::json!({
+        "type": "history_result",
+        "request_id": request_id,
+        "posts": &posts[start..end],
+        "has_more": start > 0,
+        "has_newer": end < posts.len(),
+    })
+}
+
+/// A `search_result` answering `request_id` (#785).
+fn search_answer(request_id: &str, result: Result<room_log::SeatSearch, String>) -> serde_json::Value {
+    match result {
+        Ok(result) => serde_json::json!({ "type": "search_result", "request_id": request_id, "result": result }),
+        Err(error) => serde_json::json!({ "type": "search_result", "request_id": request_id, "error": error }),
+    }
+}
+
 /// A `history_result` for an archived topic carries when it was archived
 /// (#775), so the seat reading it is told before the posts that the topic was
 /// put away. Nothing is added for a normal topic.
@@ -2461,7 +2507,10 @@ async fn serve_participant(
                     // An archived topic says so at the top of its answer (#775):
                     // put away is not finished, and the reader is told which.
                     Ok(posts) => with_archive_mark(
-                        history_answer(&request_id, posts, frame.before.as_deref(), frame.limit),
+                        match frame.around.as_deref() {
+                            Some(around) => history_around(&request_id, posts, around, frame.limit),
+                            None => history_answer(&request_id, posts, frame.before.as_deref(), frame.limit),
+                        },
                         topic.as_ref().ok().and_then(|id| room_log::topic_archived_at(&app, id)),
                     ),
                     Err(err) if topic.is_err() => serde_json::json!({
@@ -2501,6 +2550,25 @@ async fn serve_participant(
                 let _ = room.to_participants.send(Fanout {
                     target: origin.clone(),
                     frame: answer.to_string(),
+                });
+            }
+            // Past posts found by a phrase (#785), in every topic or in the one
+            // the frame names, which is ruled on as a pull's is. It opens every
+            // topic's file, so it is answered from a thread of its own and this
+            // connection goes on reading meanwhile.
+            "search" => {
+                let request_id = frame.request_id.unwrap_or_default();
+                let named = frame.topic.as_deref().is_some_and(|id| !id.trim().is_empty());
+                let topic = history_topic(&app, &room, joined_room.get(), frame.topic.as_deref())
+                    .map_err(|err| err.unwrap_or_else(|| no_room(joined_room.get())));
+                let phrase = frame.phrase.unwrap_or_default();
+                let (task_app, task_room, task_origin) = (app.clone(), room.clone(), origin.clone());
+                tauri::async_runtime::spawn_blocking(move || {
+                    let result = topic.and_then(|id| room_log::seat_search(&task_app, &phrase, named.then_some(id.as_str())));
+                    let _ = task_room.to_participants.send(Fanout {
+                        target: task_origin,
+                        frame: search_answer(&request_id, result).to_string(),
+                    });
                 });
             }
             // A seat reading its own usage-limit figures (#364). The pair is
@@ -2967,6 +3035,34 @@ mod requirements_tests {
         let empty = history_answer("r", Vec::new(), None, None);
         assert!(ids(&empty).is_empty());
         assert_eq!(empty["has_more"], false);
+    }
+
+    /// topics R-17 (#785): a page around a post holds it and both sides of it,
+    /// says which way there is more, and refuses a post the topic lacks.
+    #[test]
+    fn a_page_around_a_post_holds_it_and_what_came_before_and_after() {
+        let all = posts(100);
+        let span = |answer: &serde_json::Value| {
+            let ids = ids(answer);
+            (ids[0].clone(), ids[ids.len() - 1].clone(), answer["has_more"] == true, answer["has_newer"] == true)
+        };
+        let page = |id: &str, limit| span(&history_around("r", all.clone(), id, limit));
+        assert_eq!(page("m-50", Some(5)), ("m-48".into(), "m-52".into(), true, true));
+        assert_eq!(page("m-0", Some(5)), ("m-0".into(), "m-4".into(), false, true));
+        assert_eq!(page("m-99", Some(5)), ("m-95".into(), "m-99".into(), true, false));
+        assert_eq!(page("m-50", Some(1)), ("m-49".into(), "m-51".into(), true, true));
+        assert_eq!(ids(&history_around("r", all.clone(), "m-50", None)).len(), HISTORY_PAGE);
+        assert_eq!(ids(&history_around("r", posts(300), "m-150", Some(1000))).len(), HISTORY_MAX);
+        let refused = history_around("r", all.clone(), "m-500", None);
+        assert!(refused["error"].as_str().unwrap().contains("m-500") && refused.get("posts").is_none());
+    }
+
+    #[test]
+    fn a_search_answer_carries_its_result_or_its_reason() {
+        let found = search_answer("r", Ok(room_log::SeatSearch::default()));
+        assert_eq!((found["type"].as_str(), found["request_id"].as_str()), (Some("search_result"), Some("r")));
+        assert_eq!(found["result"]["more_topics"], 0);
+        assert_eq!(search_answer("r", Err("no room".into()))["error"], "no room");
     }
 }
 
