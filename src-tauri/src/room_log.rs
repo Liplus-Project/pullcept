@@ -713,25 +713,113 @@ pub struct TopicSearch {
     pub unread: Vec<UnreadTopic>,
 }
 
+/// What one topic of the index gave a search: how many posts, and the newest
+/// of them, or why its file could not be read.
+type TopicFinds = (Topic, Result<(usize, Vec<topic_index::FoundPost>), String>);
+
 /// Look for a phrase in every topic of the index, archived ones included
-/// (#783).
+/// (#783), or in the topic `only` names (#785). At most `limit` posts a topic.
+/// The one search behind the screen's and the seats'.
 ///
 /// The index is read under its lock and the lock released before any topic's
 /// file is opened, as in [`topic_listings`]. A topic whose file cannot be read
 /// is answered as unread beside what the others gave.
-fn search_topics(app: &AppHandle, phrase: &str) -> Result<TopicSearch, String> {
+fn search_index(app: &AppHandle, phrase: &str, only: Option<&str>, limit: usize) -> Result<Vec<TopicFinds>, String> {
     let topics = {
         let _guard = INDEX_LOCK.lock();
         read_index(app)?.topics
     };
     let dir = room_dir(app)?;
+    Ok(topics
+        .into_iter()
+        .filter(|topic| only.is_none_or(|id| id == topic.topic_id))
+        .map(|topic| {
+            let found = topic_index::search(&dir, &topic.topic_id, phrase, limit);
+            (topic, found)
+        })
+        .collect())
+}
+
+/// The screen's reading of a search (#783).
+fn search_topics(app: &AppHandle, phrase: &str) -> Result<TopicSearch, String> {
     let mut answer = TopicSearch::default();
-    for topic in topics {
+    for (topic, found) in search_index(app, phrase, None, FOUND_POSTS)? {
         let topic_id = topic.topic_id;
-        match topic_index::search(&dir, &topic_id, phrase, FOUND_POSTS) {
+        match found {
             Ok((0, _)) => {}
             Ok((count, posts)) => answer.found.push(FoundTopic { topic_id, count, posts }),
             Err(reason) => answer.unread.push(UnreadTopic { topic_id, reason }),
+        }
+    }
+    Ok(answer)
+}
+
+/// The most topics one seat's search answers with, of those found or of those
+/// unread (#785). With [`FOUND_POSTS`] each, that is [`SEAT_FOUND_POSTS`].
+const SEAT_FOUND_TOPICS: usize = 10;
+
+/// How many posts a seat's search answers with when it names one topic (#785).
+const SEAT_FOUND_POSTS: usize = 30;
+
+/// The longest phrase a seat may search for, in characters (#785). SQLite
+/// refuses a pattern of a great length file by file, which would read as every
+/// topic being unreadable.
+const SEAT_PHRASE_CHARS: usize = 200;
+
+/// One topic a seat's search found something in (#785). It carries what the
+/// screen's [`FoundTopic`] leaves to its list: a seat has no list beside it.
+#[derive(Debug, Clone, Serialize)]
+pub struct SeatFoundTopic {
+    pub topic_id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<String>,
+    pub count: usize,
+    pub posts: Vec<topic_index::FoundPost>,
+}
+
+/// What a seat's search found (#785), the newest topic first as its topic list
+/// is read. What did not fit is a number, never left unsaid.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct SeatSearch {
+    pub found: Vec<SeatFoundTopic>,
+    /// The topics with a hit that are not in `found`, and the posts in them.
+    pub more_topics: usize,
+    pub more_posts: usize,
+    pub unread: Vec<UnreadTopic>,
+    pub more_unread: usize,
+}
+
+/// A seat's search over the topics, or in the one `only` names (#785). Reads
+/// files, so not for a thread something else is waiting on.
+pub fn seat_search(app: &AppHandle, phrase: &str, only: Option<&str>) -> Result<SeatSearch, String> {
+    let phrase = phrase.trim();
+    if phrase.is_empty() {
+        return Err("a phrase to search for is required".into());
+    }
+    if phrase.chars().count() > SEAT_PHRASE_CHARS {
+        return Err(format!("the phrase is longer than {SEAT_PHRASE_CHARS} characters"));
+    }
+    let limit = if only.is_some() { SEAT_FOUND_POSTS } else { FOUND_POSTS };
+    let mut answer = SeatSearch::default();
+    for (topic, found) in search_index(app, phrase, only, limit)?.into_iter().rev() {
+        match found {
+            Ok((0, _)) => {}
+            Ok((count, posts)) if answer.found.len() < SEAT_FOUND_TOPICS => answer.found.push(SeatFoundTopic {
+                topic_id: topic.topic_id,
+                title: topic.title,
+                archived_at: topic.archived_at,
+                count,
+                posts,
+            }),
+            Ok((count, _)) => {
+                answer.more_topics += 1;
+                answer.more_posts += count;
+            }
+            Err(reason) if answer.unread.len() < SEAT_FOUND_TOPICS => {
+                answer.unread.push(UnreadTopic { topic_id: topic.topic_id, reason });
+            }
+            Err(_) => answer.more_unread += 1,
         }
     }
     Ok(answer)
@@ -976,6 +1064,48 @@ mod requirements_tests {
         let unread: Vec<_> = answer.unread.iter().map(|one| one.topic_id.as_str()).collect();
         assert_eq!(unread, ["broken"]);
         assert!(!answer.unread[0].reason.is_empty());
+
+        // topics R-17 (#785): a seat's search is the same one, with what a
+        // seat has no list to read from, and may be kept to one topic.
+        let seat = seat_search(app, " 話を探 ", None).unwrap();
+        let mut found: Vec<_> = seat.found.iter()
+            .map(|one| (one.topic_id.as_str(), one.count, one.posts.len(), one.archived_at.is_some())).collect();
+        found.sort();
+        assert_eq!(found, [("kept", 5, FOUND_POSTS, false), ("shelved", 1, 1, true)]);
+        assert_eq!(seat.unread.iter().map(|one| one.topic_id.as_str()).collect::<Vec<_>>(), ["broken"]);
+        let one = seat_search(app, "話を探", Some("kept")).unwrap();
+        assert_eq!((one.found.len(), one.found[0].posts.len(), one.unread.len()), (1, 5, 0));
+        assert!(seat_search(app, "無い語", Some("kept")).unwrap().found.is_empty());
+        assert!(seat_search(app, "  ", None).is_err());
+        assert!(seat_search(app, &"長".repeat(SEAT_PHRASE_CHARS + 1), None).is_err());
+    }
+
+    /// topics R-17 (#785): a seat is answered with so many topics and so many
+    /// posts at most, and told how many are left.
+    #[test]
+    fn a_seats_search_is_bounded_and_counts_what_is_left() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let dir = room_dir(app).unwrap();
+        let post = |content: &str| -> LoggedPost {
+            serde_json::from_value(serde_json::json!({
+                "message_id": uuid::Uuid::new_v4().to_string(), "speaker": "Lin",
+                "content": content, "ts": "2026-12-25T10:00:00+09:00",
+            }))
+            .unwrap()
+        };
+        for topic in 0..SEAT_FOUND_TOPICS + 2 {
+            for _ in 0..2 {
+                topic_index::append(&dir, &format!("t{topic}"), &post("よくある語")).unwrap();
+            }
+        }
+        for _ in 0..SEAT_FOUND_POSTS + 5 {
+            topic_index::append(&dir, "long", &post("一か所の語")).unwrap();
+        }
+        let all = seat_search(app, "よくある語", None).unwrap();
+        assert_eq!((all.found.len(), all.more_topics, all.more_posts), (SEAT_FOUND_TOPICS, 2, 4));
+        let one = seat_search(app, "一か所", Some("long")).unwrap();
+        assert_eq!((one.found[0].count, one.found[0].posts.len()), (SEAT_FOUND_POSTS + 5, SEAT_FOUND_POSTS));
     }
 
     /// room-log R-10 (#673): the single log kept before topics is moved, not

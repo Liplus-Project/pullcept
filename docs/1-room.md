@@ -129,10 +129,12 @@ Pullcept (Tauri app)  =  部屋の壁
 | サイドカー → 部屋 | `hello` | `protocol` / `name` / `room` / `hue`（任意） / `account_id`（任意） |
 | サイドカー → 部屋 | `post` | `message_id` / `content` / `to`（任意、名前の並び） / `ts` / `last_seen`（任意） |
 | 部屋 → サイドカー | `post_result` | `message_id` / `delivered` / `missed` |
-| サイドカー → 部屋 | `history` | `request_id` / `limit`（任意） / `before`（任意） / `topic`（任意、#729） |
-| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more`、または `request_id` / `error` |
+| サイドカー → 部屋 | `history` | `request_id` / `limit`（任意） / `before`（任意） / `around`（任意、#785） / `topic`（任意、#729） |
+| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more` / `has_newer`（`around` のとき）、または `request_id` / `error` |
 | サイドカー → 部屋 | `topics` | `request_id` |
 | 部屋 → サイドカー | `topics_result` | `request_id` / `topics`（一件ごとに `topic_id` / `title` / `last_post_at`（任意） / `post_count`）、または `request_id` / `error` |
+| サイドカー → 部屋 | `search` | `request_id` / `phrase` / `topic`（任意） |
+| 部屋 → サイドカー | `search_result` | `request_id` / `result`（`found` / `more_topics` / `more_posts` / `unread` / `more_unread`）、または `request_id` / `error` |
 | サイドカー → 部屋 | `usage` | `request_id` |
 | 部屋 → サイドカー | `usage_result` | `request_id` / `five_hour`（任意） / `seven_day`（任意） / `received_at`（任意）、または `request_id` / `error` |
 
@@ -155,7 +157,7 @@ Pullcept (Tauri app)  =  部屋の壁
 
 `history` は参加者からの**読み出しの要求**であり、`history_result` はその答えである。投稿した接続にのみ返す点も、相関を id（`request_id`）で取る点も `post_result` と同じ形である。**これは pull であって push ではない。** 部屋が自分から過去を配ることは無く、席を取る前の発言が届かないことも変わらない——変わるのは、参加者が自分から取りに行けることだけである（後述の「トピック」）。
 
-未知の `type` は拒否せず無視する。部屋側がフレーム種別を増やしても、旧サイドカーが壊れないため。`protocol` はフレームの形が変わり、サイドカー側が気づく必要があるときに上げる。`say` / `reply` から `post` への統合で `protocol` を 2 へ、`hello` への `hue` の追加で 3 へ、`post` の `last_seen` と `post_result` の追加で 4 へ、`hello` への `account_id` の追加で 5 へ、`history` / `history_result` の追加で 6 へ、`hello` への `room` の追加で 7 へ、部屋から `post` を送らなくなったことで 8 へ（#195）、`to` を一つの名前から名前の並びに変えたことで 9 へ、`usage` / `usage_result` の追加で 10 へ（#364）、セッション操作と状態照会の追加で 11 へ（#415）、`history` の `topic` と `topics` / `topics_result` の追加で 12 へ上げた（#729）。サイドカーはアプリが `.mcp.json` へ書く同梱パスから起動するため、部屋とサイドカーの版が食い違う形が構造上無く、旧フレームとの互換は残していない。
+未知の `type` は拒否せず無視する。部屋側がフレーム種別を増やしても、旧サイドカーが壊れないため。`protocol` はフレームの形が変わり、サイドカー側が気づく必要があるときに上げる。`say` / `reply` から `post` への統合で `protocol` を 2 へ、`hello` への `hue` の追加で 3 へ、`post` の `last_seen` と `post_result` の追加で 4 へ、`hello` への `account_id` の追加で 5 へ、`history` / `history_result` の追加で 6 へ、`hello` への `room` の追加で 7 へ、部屋から `post` を送らなくなったことで 8 へ（#195）、`to` を一つの名前から名前の並びに変えたことで 9 へ、`usage` / `usage_result` の追加で 10 へ（#364）、セッション操作と状態照会の追加で 11 へ（#415）、`history` の `topic` と `topics` / `topics_result` の追加で 12 へ（#729）、`history` の `around` と `search` / `search_result` の追加で 13 へ上げた（#785）。サイドカーはアプリが `.mcp.json` へ書く同梱パスから起動するため、部屋とサイドカーの版が食い違う形が構造上無く、旧フレームとの互換は残していない。
 
 `to` は宛先となる参加者の表示名の並びを入れる（#204）。一人でも並びで送る。サイドカーの `post`、画面へ渡す `room-message`、端末へ打つ札、`post_result` の `missed` と `history_result` の `posts` とで同じ語彙である。任意であり、無いときは `null` や空の並びではなくキーごと省く。部屋は受け取った並びを、各名前の前後の空白を落とし、空の名前と二度目の名前を除いて持つ（`room_floor::addressees`）。除いて何も残らなければ部屋全体宛である。
 
@@ -381,6 +383,11 @@ logs/{部屋名}/jsonl-archive/{トピック}.jsonl
 - **一覧は ID・題・最終発言日時・件数だけを返す。** サイドカーの `list_room_topics` が `topics` フレームを送り、部屋は索引の各トピックについてその四つを返す（`room_log::topic_listings`、件数と最後の発言は `crates/topic-index` の `summary` が本文を読まずに数える）。本文は返さない——中身を読むのは読み出しの道具の役である。最終発言日時は床が最後に置いた発言の時刻であり、発言の無いトピックには無い。ファイルが読めないトピックは件数を `null` にして一覧に残し、「0 件」とは言わない。自分のトピックの印はサイドカーが起動時のトピック ID から付け、部屋の答えには足さない。並びは画面の一覧と同じく新しい順である。
 - **自動では読まない。** 一覧も別トピックの読み出しも、セッションが名指して呼んだときだけ動く。アプリが代わりに呼ばないこと（下記 AI 判断3）は別トピックでも同じである。
 - **何も書かない。** どちらも床にもログにも触れず、発言もしない。Codex の席では `read_room_history` と同じく呼ぶたびの承認を求めない（`approval_mode = "approve"`、`crates/mcp-config/src/codex.rs`）。
+
+**席も過去の発言を語句で探せる（#785）。** 画面の検索（#783）と同じ探す処理（`room_log` の `search_index`）を、サイドカーの `search_room_history` が `search` フレームで呼ぶ。人が前に決めたことを、聞き返す前に席が自分で探すためである。
+- **当たりは入口であり、中身は読み出しの道具で読む。** 返すのは抜き出しと `message_id` であり、前後の会話は `read_room_history` の `around` で読む。`before` は渡した発言より前しか返さず、当たった発言そのものも、その後の返事も読めないためである。`around` の発言がそのトピックに無ければ理由で答える——ほかのページを返せば、それが前後だと読まれる。
+- **量に上限を置き、残りを数で言う。** 上限は、全体を探すとき 10 トピック・各 3 件、一つに絞ったとき 30 件である。席の文脈に載る量だからである。続きを引く引数は足さず、語句を長くするか一つに絞る形で案内する。
+- **接続の読み取りを止めない。** 全トピックのファイルを開くため、部屋は別のスレッドで探して答える。
 
 **文脈を持たないまま席に着いたことは、そのセッション自身へ伝える（#133）。** 道具が在っても、呼ぶべき場面を名指す文が作法に無ければ引かれない。欠けていたのは道具ではなく引き金である。再開先を外した起動は状態行で**人には**言うが（上記「外したことは状態行で述べる」）、席に着いた当人には何も言わない——文脈ゼロで座り、そうと知らないまま話し始める。
 
