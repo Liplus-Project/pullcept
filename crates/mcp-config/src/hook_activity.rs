@@ -78,8 +78,20 @@
 //!
 //! **What reaches the screen is decided here too** (`Reporter`): one
 //! `seat-activity` per change of what is shown. A hook seat has no connection
-//! to lose and no thread status to tell, so `connected` is always true and
-//! `thread_status` always null — with no word the screen keeps its own four.
+//! to lose, so `connected` is always true. `thread_status` is `"idle"` while
+//! there is no word and the seat rests (`Activity::resting`, #781), and null
+//! otherwise: with no word and null the screen keeps its own four, read off
+//! the terminal. It is never `"active"`, for an interrupted turn sends no end.
+//!
+//! **A seat rests** from its launch until its first turn, and from each `Stop`
+//! until the next turn. A turn begins at `UserPromptSubmit`, which the CLI also
+//! runs on the turns it starts itself: a scheduled task, a background task's
+//! report, another session's message (same docs, "UserPromptSubmit", read
+//! 2026-12-25). One turn goes on without it: another `Stop` hook that keeps
+//! Claude from stopping. So a main agent's `PreToolUse` or `PermissionRequest`
+//! says a turn is under way too; until the first of them such a turn reads as
+//! resting. This is not `Activity::idle`, which types into the seat on its
+//! answer and so counts neither a launch not heard yet nor these.
 use serde_json::{json, Value};
 
 /// The most characters of a tool's or an agent type's name shown, as for a
@@ -277,6 +289,9 @@ pub struct Activity {
     /// `UserPromptSubmit`, `false` from `Stop`, and `None` until either is
     /// heard on this launch (#509).
     turn: Option<bool>,
+    /// Whether a turn of the main agent may be under way, for what is shown
+    /// (#781). False from the launch, unlike `turn`; see `resting`.
+    begun: bool,
 }
 
 impl Activity {
@@ -297,10 +312,12 @@ impl Activity {
             ("UserPromptSubmit", _) => {
                 self.main.clear();
                 self.turn = Some(true);
+                self.begun = true;
             }
             ("Stop", heard) => {
                 self.main.clear();
                 self.turn = Some(false);
+                self.begun = false;
                 if heard.and_then(|h| h.subagent_in_flight) == Some(false) {
                     self.subagents.clear();
                 }
@@ -313,6 +330,7 @@ impl Activity {
             }
             (_, None) => {}
             ("PreToolUse", Some(h)) => {
+                self.begun |= h.agent_id.is_none();
                 if let Some(agent) = self.agent(h.agent_id.as_deref()) {
                     agent.pre(h.tool_use_id, h.tool_name);
                 }
@@ -323,6 +341,7 @@ impl Activity {
                 }
             }
             ("PermissionRequest", Some(h)) => {
+                self.begun |= h.agent_id.is_none();
                 if let Some(agent) = self.agent(h.agent_id.as_deref()) {
                     agent.ask(h.tool_name);
                 }
@@ -395,6 +414,14 @@ impl Activity {
             && self.subagents.is_empty()
     }
 
+    /// Whether the screen may say 待機 whatever the terminal prints (#781): no
+    /// turn of the main agent began since the launch or since its last `Stop`,
+    /// and there is nothing to show (`display`). A launch that took no prompt
+    /// yet rests, where `idle` does not count it.
+    pub fn resting(&self) -> bool {
+        !self.begun && self.display().is_none()
+    }
+
     /// A subagent stopped on the usage limit (its `StopFailure`, #509): it no
     /// longer runs, whether or not a `SubagentStop` follows.
     pub fn child_stopped(&mut self, agent_id: &str) {
@@ -462,7 +489,8 @@ pub struct Reporter {
     topic_id: String,
     account_id: String,
     pty_id: String,
-    sent: Option<Option<Display>>,
+    /// What was shown, and whether the seat rested.
+    sent: Option<(Option<Display>, bool)>,
 }
 
 impl Reporter {
@@ -485,19 +513,20 @@ impl Reporter {
     /// The event to send now, or `None` when what is shown has not changed
     /// since the last one. The first call always sends.
     pub fn next(&mut self, activity: &Activity) -> Option<Value> {
-        let now = activity.display();
+        let now = (activity.display(), activity.resting());
         if self.sent.as_ref() == Some(&now) {
             return None;
         }
+        let (shown, resting) = &now;
         let event = json!({
             "topic_id": self.topic_id,
             "account_id": self.account_id,
             "pty_id": self.pty_id,
             "connected": true,
-            "thread_status": null,
-            "word": now.as_ref().map(|d| d.word),
-            "line": now.as_ref().map(|d| d.line.clone()),
-            "waiting": now.as_ref().is_some_and(|d| d.waiting),
+            "thread_status": resting.then_some("idle"),
+            "word": shown.as_ref().map(|d| d.word),
+            "line": shown.as_ref().map(|d| d.line.clone()),
+            "waiting": shown.as_ref().is_some_and(|d| d.waiting),
         });
         self.sent = Some(now);
         Some(event)
@@ -825,8 +854,13 @@ mod tests {
         let mut a = Activity::new();
         let mut r = Reporter::new("topic", "acct", "pty-1");
         assert_eq!(r.pty_id(), "pty-1");
-        assert_eq!(r.next(&a), event(None, None, false));
+        let mut rested = event(None, None, false).unwrap();
+        rested["thread_status"] = "idle".into();
+        assert_eq!(r.next(&a), Some(rested.clone()));
         assert_eq!(r.next(&a), None);
+        // A turn with nothing to show yet is a change, and not idle.
+        a.hear("UserPromptSubmit", &body("UserPromptSubmit", json!({"prompt": "x"})));
+        assert_eq!(r.next(&a), event(None, None, false));
         pre(&mut a, "t1", "Bash");
         assert_eq!(r.next(&a), event(Some("ツール"), Some("ツール使用中（Bash）"), false));
         ask(&mut a, "Bash");
@@ -834,6 +868,51 @@ mod tests {
         post(&mut a, "t1", "Bash");
         assert_eq!(r.next(&a), event(None, None, false));
         assert_eq!(r.next(&a), None);
+        a.hear("Stop", &body("Stop", json!({"background_tasks": []})));
+        assert_eq!(r.next(&a), Some(rested));
+        assert_eq!(r.next(&a), None);
+    }
+
+    #[test]
+    fn a_seat_rests_from_its_launch_and_from_each_turns_end() {
+        let mut a = Activity::new();
+        // No prompt yet: shown as resting, and still not idle (#509).
+        assert!(a.resting() && !a.idle());
+        a.hear("UserPromptSubmit", &body("UserPromptSubmit", json!({"prompt": "x"})));
+        assert!(!a.resting());
+        // Between tools, and after an interrupt that sends no `Stop`.
+        pre(&mut a, "t1", "Bash");
+        post(&mut a, "t1", "Bash");
+        assert!(a.display().is_none() && !a.resting());
+        a.hear("Stop", b"{ cut");
+        assert!(a.resting() && a.idle());
+
+        // A background subagent outlives the turn; its tools begin no turn.
+        a.hear("UserPromptSubmit", &body("UserPromptSubmit", json!({"prompt": "x"})));
+        start(&mut a, "ag1", "Explore");
+        a.hear("Stop", &body("Stop", json!({"background_tasks": [{"type": "subagent"}]})));
+        assert!(!a.resting());
+        sub_pre(&mut a, "ag1", "t2", "Read");
+        stop_sub(&mut a, "ag1", "Explore");
+        assert!(a.resting());
+    }
+
+    #[test]
+    fn a_turn_going_on_past_a_stop_does_not_rest_once_it_uses_a_tool() {
+        // Another `Stop` hook kept Claude going: no `UserPromptSubmit`.
+        let stop = body("Stop", json!({"background_tasks": []}));
+        let mut a = Activity::new();
+        a.hear("Stop", &stop);
+        pre(&mut a, "t1", "Bash");
+        post(&mut a, "t1", "Bash");
+        assert!(!a.resting());
+        // What `idle` answers is not changed by it.
+        assert!(a.idle());
+        a.hear("Stop", &stop);
+        assert!(a.resting());
+        ask(&mut a, "Bash");
+        a.typed("\r");
+        assert!(a.display().is_none() && !a.resting());
     }
 
     #[test]

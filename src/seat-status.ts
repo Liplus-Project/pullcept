@@ -72,10 +72,11 @@ export function limitedByUsage(stats: SessionStats | null): boolean {
  *
  * A Claude Code seat reports through its hooks the same way (#331): 許可待ち,
  * ツール with the tool's name, and 委任中 for a running subagent, in that order.
- * It has no thread status, so with no word the terminal's words stand.
+ * With no word it is idle from its launch to its first turn and from each
+ * turn's end to the next (#781), and the terminal's words stand otherwise.
  *
- * The same seat's thread status settles 待機 (#329). A connected seat whose
- * thread its server says is idle is 待機 (制限中 when limited) whatever the
+ * The thread status settles 待機 (#329). A connected seat whose thread its
+ * server, or its hooks, say is idle is 待機 (制限中 when limited) whatever the
  * terminal does: a TUI that keeps repainting kept the row at 出力中 with
  * nothing running. An active thread with no word — reasoning, writing the
  * answer — keeps the terminal's words, as before. A confirmed Claude parent rejection comes first (#342).
@@ -104,7 +105,7 @@ export function activityNote(view: SessionView | undefined, awaitingReply = fals
       kind: reported.waiting ? "waiting" : "active",
     };
   }
-  // The server says the thread is idle (#329): the terminal's bytes are a
+  // The seat says it is idle (#329, #781): the terminal's bytes are a
   // repaint, not work, so they are not read. 制限中 still says which idle.
   if (reported?.connected && reported.thread_status === "idle") {
     if (limitedByUsage(view.stats)) return { word: "制限中", line: "制限中", kind: "" };

@@ -50,6 +50,8 @@ struct Entry {
     /// The last status line naming another conversation. The CLI runs it and
     /// the `SessionStart` hook side by side, so it can come first (#725).
     early: Option<(String, SessionStats)>,
+    /// Whether this launch's own `SessionStart` was heard (#781).
+    started: bool,
     /// Where this seat's login is kept, and its last reading keyed on the
     /// file's modified time, so a status line does not reread it (#495).
     login_file: Option<PathBuf>,
@@ -128,10 +130,12 @@ impl Entry {
         (!self.parent.is_empty()).then_some(self.state.limited)
     }
 }
-/// A seat that went on in another conversation (#725).
-pub struct Moved {
-    /// Its terminal, once the launch has one.
+/// A seat whose `SessionStart` was taken.
+pub struct Start {
+    /// Its terminal, once the launch has one and while it runs.
     pub pty: Option<String>,
+    /// Whether it went on in another conversation (#725).
+    pub moved: bool,
     /// The new conversation's status line, when it came before the move.
     pub stats: Option<SessionStats>,
 }
@@ -218,6 +222,7 @@ impl ClaudeLimits {
                 stats,
                 first_statusline: None,
                 early: None,
+                started: false,
                 login_file,
                 login: None,
             },
@@ -303,8 +308,8 @@ impl ClaudeLimits {
     /// The seat's `SessionStart` (#725). This launch's own naming another
     /// conversation moves the seat there: what is read of it, its running
     /// session's id and the topic's way back, together or not at all.
-    /// `Ok(None)` when it is in that conversation already, `Err` when the
-    /// report moves nothing.
+    /// One in that conversation already is left as it is. `Err` when the
+    /// report is not to be taken.
     pub fn started(
         &self,
         app: &AppHandle,
@@ -312,15 +317,19 @@ impl ClaudeLimits {
         account: &str,
         nonce: Option<&str>,
         body: &[u8],
-    ) -> Result<Option<Moved>, ()> {
+    ) -> Result<Start, ()> {
         let topic_ref = app.state::<RoomState>().topic_of(topic).ok_or(())?;
         let mut seats = self.seats.lock();
         let e = seats.get_mut(&(topic.into(), account.into())).ok_or(())?;
+        let runs = |pty: &String| app.state::<crate::pty::PtyState>().is_running(pty);
         let to = match policy::started(&e.parent, &e.nonce, nonce, body).ok_or(())? {
-            policy::Started::Same => return Ok(None),
+            policy::Started::Same => {
+                e.started = true;
+                return Ok(Start { pty: e.pty.clone().filter(runs), moved: false, stats: None });
+            }
             policy::Started::Moved(to) => to,
         };
-        if e.pty.as_ref().is_some_and(|pty| !app.state::<crate::pty::PtyState>().is_running(pty)) {
+        if e.pty.as_ref().is_some_and(|pty| !runs(pty)) {
             return Err(());
         }
         crate::room_log::record_session(app, &topic_ref, account, &to)
@@ -337,6 +346,7 @@ impl ClaudeLimits {
             log(app, "dropped", topic, account, "subject=child after=moved");
         }
         e.follow(to);
+        e.started = true;
         let stats = e.early.take().filter(|(id, _)| *id == e.parent).map(|(_, stats)| stats);
         if let Some(stats) = &stats {
             e.take(stats.clone());
@@ -344,11 +354,12 @@ impl ClaudeLimits {
         if e.pty.is_some() {
             e.stats.clone().emit(app);
         }
-        Ok(Some(Moved { pty: e.pty.clone(), stats }))
+        Ok(Start { pty: e.pty.clone(), moved: true, stats })
     }
     /// The launch now holds the seat. One that had already moved while it was
     /// starting was then recorded under the conversation it was launched with:
-    /// put both right (#725).
+    /// put both right (#725). A `SessionStart` that came before the terminal
+    /// was known is passed on to the seat's activity now (#781).
     pub fn settle(
         &self,
         app: &AppHandle,
@@ -361,14 +372,18 @@ impl ClaudeLimits {
         let seats = self.seats.lock();
         let Some(e) = seats
             .get(&(topic.topic_id.clone(), account.into()))
-            .filter(|e| e.nonce == nonce && e.parent != launched)
+            .filter(|e| e.nonce == nonce && e.started)
         else {
             return;
         };
-        app.state::<crate::session::RoomSeats>().follow(&topic.topic_id, account, pty, &e.parent);
-        if let Err(err) = crate::room_log::record_session(app, topic, account, &e.parent) {
-            crate::room_log::report(app, err);
+        if e.parent != launched {
+            app.state::<crate::session::RoomSeats>().follow(&topic.topic_id, account, pty, &e.parent);
+            if let Err(err) = crate::room_log::record_session(app, topic, account, &e.parent) {
+                crate::room_log::report(app, err);
+            }
         }
+        drop(seats);
+        app.state::<crate::hook_activity::HookSeats>().started(app, &topic.topic_id, account, pty, false);
     }
     /// Replayed by the watcher so a reloaded webview can adopt the same state.
     fn emit_current(

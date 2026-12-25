@@ -408,6 +408,7 @@ fn a_stop_and_its_resumes_stay_with_the_conversation_they_were_in() {
 #[test]
 fn a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record() {
     let claude = Claude::new();
+    let activity = claude.events("seat-activity");
     let run = claude.start(LaunchPolicy::Fresh);
     let key = (claude.topic.clone(), claude.account.id.clone());
     let limits = claude.app().state::<ClaudeLimits>();
@@ -417,10 +418,15 @@ fn a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record() {
     assert_eq!(claude.session_start(&run, "fork"), 200);
     let topic = claude.app().state::<RoomState>().topic_of(&claude.topic).unwrap();
     crate::room_log::record_session(claude.app(), &topic, &claude.account.id, &launched).unwrap();
+    assert!(activity.read().is_empty());
     limits.bind(claude.app(), &claude.topic, &claude.account.id, &run.nonce, run.pty());
     limits.settle(claude.app(), &topic, &claude.account.id, &run.nonce, run.pty(), &launched);
     let there = Some(run.parent.clone());
     assert_eq!(conversation(&claude, &run), (there.clone(), there));
+    // The start heard before the terminal was known is told now (#781).
+    let told = activity.read();
+    assert_eq!((told.len(), &told[0]["thread_status"]), (1, &json!("idle")));
+    assert_eq!(told[0]["pty_id"], run.pty());
 }
 
 /// claude-hooks R-13: the hook on the line, run as the CLI runs it.
