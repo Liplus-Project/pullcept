@@ -222,7 +222,58 @@
   opacity: 1;
 }
 
+/* Searching the topics (#783): the field under the heading, and the rows that
+   stand in the list's place while something is typed in it. */
+#topic-search {
+  flex: none;
+  margin: 0 0.7rem 0.45rem;
+  min-width: 0;
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.25rem 0.4rem;
+}
+
+/* A found row is as tall as its posts, so what stands beside them keeps to the
+   line the name is on. */
+#history .topic.found {
+  align-items: flex-start;
+}
+
+#history .topic .archived-mark,
+#history .topic .rest,
+#history .topic .found-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+#history .topic .found-post {
+  display: block;
+  margin-top: 0.3rem;
+}
+
+/* Three lines at most: the excerpt is there to tell one post from another, and
+   reading it whole is what opening the topic is for. */
+#history .topic .found-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+#history .topic .found-text mark {
+  color: inherit;
+  font-weight: 600;
+  background: color-mix(in oklch, var(--accent) 22%, transparent);
+  border-radius: 2px;
+}
+
 #history .empty {
+  overflow-wrap: anywhere;
   padding: 0.45rem 0.9rem;
   color: var(--muted);
 }

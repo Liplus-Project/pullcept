@@ -217,6 +217,18 @@
               data-icon="plus"
             ></button>
           </div>
+          <!-- Searching the topics by a phrase (#783). While something is typed
+               here, what was found stands in the list's place below. -->
+          <input
+            id="topic-search"
+            type="search"
+            placeholder="発言を検索"
+            aria-label="トピックの発言を検索"
+            aria-controls="topic-list"
+            maxlength="200"
+            autocomplete="off"
+            spellcheck="false"
+          />
           <!-- Seeded, because the index is read after the frame is up: an empty
                list in that gap would say "there are no topics" at the one moment
                nothing has been asked yet. -->

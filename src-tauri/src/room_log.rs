@@ -686,6 +686,66 @@ pub fn room_topic_log(app: AppHandle, topic_id: String) -> Result<Vec<LoggedPost
     topic_posts(&app, &topic_id)
 }
 
+/// How many of a topic's found posts the screen is handed; the rest are a
+/// number (#783).
+const FOUND_POSTS: usize = 3;
+
+/// One topic a search found something in (#783). Named by its id alone: the
+/// screen has the list, and draws the name and the archived mark from it.
+#[derive(Debug, Clone, Serialize)]
+pub struct FoundTopic {
+    pub topic_id: String,
+    pub count: usize,
+    pub posts: Vec<topic_index::FoundPost>,
+}
+
+/// One topic a search could not read, and why (#783).
+#[derive(Debug, Clone, Serialize)]
+pub struct UnreadTopic {
+    pub topic_id: String,
+    pub reason: String,
+}
+
+/// What a search found, oldest topic first as the index keeps them (#783).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct TopicSearch {
+    pub found: Vec<FoundTopic>,
+    pub unread: Vec<UnreadTopic>,
+}
+
+/// Look for a phrase in every topic of the index, archived ones included
+/// (#783).
+///
+/// The index is read under its lock and the lock released before any topic's
+/// file is opened, as in [`topic_listings`]. A topic whose file cannot be read
+/// is answered as unread beside what the others gave.
+fn search_topics(app: &AppHandle, phrase: &str) -> Result<TopicSearch, String> {
+    let topics = {
+        let _guard = INDEX_LOCK.lock();
+        read_index(app)?.topics
+    };
+    let dir = room_dir(app)?;
+    let mut answer = TopicSearch::default();
+    for topic in topics {
+        let topic_id = topic.topic_id;
+        match topic_index::search(&dir, &topic_id, phrase, FOUND_POSTS) {
+            Ok((0, _)) => {}
+            Ok((count, posts)) => answer.found.push(FoundTopic { topic_id, count, posts }),
+            Err(reason) => answer.unread.push(UnreadTopic { topic_id, reason }),
+        }
+    }
+    Ok(answer)
+}
+
+/// The screen's search over the topics (#783). Off the main thread: it opens
+/// every topic's file, and the window has to keep answering meanwhile.
+#[tauri::command]
+pub async fn room_search_topics(app: AppHandle, phrase: String) -> Result<TopicSearch, String> {
+    tauri::async_runtime::spawn_blocking(move || search_topics(&app, &phrase))
+        .await
+        .map_err(|e| format!("Failed to search the topics: {e}"))?
+}
+
 /// Drop a session id a resume could not go back into.
 ///
 /// The screen's door to [`forget_session`], and the screen is the caller
@@ -883,6 +943,40 @@ pub async fn room_attachment(
 mod requirements_tests {
     use super::*;
     use crate::codex_requirement_tests::TestApp;
+
+    /// topics R-16 (#783): every topic of the index is searched, archived ones
+    /// too; one that cannot be read is named beside what the others gave, and
+    /// a deleted one is in neither.
+    #[test]
+    fn a_search_covers_archived_topics_and_names_the_ones_it_could_not_read() {
+        let app = TestApp::new();
+        let app = app.handle();
+        let dir = room_dir(app).unwrap();
+        let post = |content: &str| -> LoggedPost {
+            serde_json::from_value(serde_json::json!({
+                "message_id": uuid::Uuid::new_v4().to_string(), "speaker": "Lin",
+                "content": content, "ts": "2026-12-25T10:00:00+09:00",
+            }))
+            .unwrap()
+        };
+        for (topic, posts) in [("kept", 5), ("shelved", 1), ("gone", 1)] {
+            for _ in 0..posts {
+                topic_index::append(&dir, topic, &post("過去の話を探す")).unwrap();
+            }
+        }
+        topic_index::append(&dir, "other", &post("別の話")).unwrap();
+        std::fs::write(topic_index::topic_path(&dir, "broken"), "not a database".repeat(200)).unwrap();
+        set_archived(app, "shelved", Some("2026-12-25T11:00:00+09:00")).unwrap();
+        delete_topic(app, "gone").unwrap();
+
+        let answer = search_topics(app, "話を探").unwrap();
+        let mut found: Vec<_> = answer.found.iter().map(|one| (one.topic_id.as_str(), one.count, one.posts.len())).collect();
+        found.sort();
+        assert_eq!(found, [("kept", 5, FOUND_POSTS), ("shelved", 1, 1)]);
+        let unread: Vec<_> = answer.unread.iter().map(|one| one.topic_id.as_str()).collect();
+        assert_eq!(unread, ["broken"]);
+        assert!(!answer.unread[0].reason.is_empty());
+    }
 
     /// room-log R-10 (#673): the single log kept before topics is moved, not
     /// copied, into the room's directory on the next read of the index, and is
