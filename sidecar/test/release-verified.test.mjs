@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cleanup, release, ReleaseError } from "../../scripts/release-verified.mjs";
@@ -13,15 +13,19 @@ import { cleanup, release, ReleaseError } from "../../scripts/release-verified.m
 const REPO = "owner/pullcept";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const NSIS = Buffer.from("nsis installer bytes");
-const MSI = Buffer.from("msi installer bytes");
+const MSI_EN = Buffer.from("english msi installer bytes");
+const MSI_JA = Buffer.from("japanese msi installer bytes");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const OTHER = "fedcba9876543210fedcba9876543210fedcba98";
 const NSIS_NAME = "pullcept_0.1.7_x64-setup.exe";
-const MSI_NAME = "pullcept_0.1.7_x64_en-US.msi";
+const MSI_EN_NAME = "pullcept_0.1.7_x64_en-US.msi";
+const MSI_JA_NAME = "pullcept_0.1.7_x64_ja-JP.msi";
+const FILES = { [`nsis/${NSIS_NAME}`]: NSIS, [`msi/${MSI_EN_NAME}`]: MSI_EN, [`msi/${MSI_JA_NAME}`]: MSI_JA };
+const without = (path) => Object.fromEntries(Object.entries(FILES).filter(([key]) => key !== path));
 
 /** An acceptance result comment body in the documented format (ci-cd R-8). */
 const recordBody = (over = {}) => {
-  const f = { commit: COMMIT, nsis: `${NSIS_NAME} ${hash(NSIS)}`, msi: `${MSI_NAME} sha256:${hash(MSI).toUpperCase()}`, verdict: "passed", ...over };
+  const f = { commit: COMMIT, nsis: `${NSIS_NAME} ${hash(NSIS)}`, "msi-en-US": `${MSI_EN_NAME} sha256:${hash(MSI_EN).toUpperCase()}`, "msi-ja-JP": `${MSI_JA_NAME} ${hash(MSI_JA)}`, verdict: "passed", ...over };
   return ["実機確認の結果", ...Object.entries(f).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}: ${v}`), "", "— Claude Lin"].join("\r\n");
 };
 
@@ -42,7 +46,7 @@ function fakeGh(state = {}) {
     releases: [],
     runs: [{ id: 42, head_sha: COMMIT, event: "push", head_branch: "main", conclusion: "success", html_url: "https://example.test/run/42" }],
     artifacts: [{ name: `pullcept-installers-${COMMIT}`, expired: false }],
-    files: { [`nsis/${NSIS_NAME}`]: NSIS, [`msi/${MSI_NAME}`]: MSI },
+    files: FILES,
     failUpload: false,
     ...state,
   };
@@ -72,8 +76,7 @@ function fakeGh(state = {}) {
     if (method === "POST" && url.startsWith("https://uploads.github.com/")) {
       if (s.failUpload) throw new Error("upload failed");
       const path = rest[rest.indexOf("--input") + 1];
-      const name = path.endsWith(".msi") ? MSI : NSIS;
-      return JSON.stringify({ digest: `sha256:${hash(name)}` });
+      return JSON.stringify({ digest: `sha256:${hash(readFileSync(path))}` });
     }
     if (method === "PATCH") return JSON.stringify({ id: 7, draft: false, html_url: "https://example.test/release" });
     if (method === "GET" && url === `repos/${REPO}/releases/7`) return `${s.stillDraft ?? true}\n`;
@@ -105,12 +108,14 @@ function withDir(fn) {
 
 const inputs = (over = {}) => ({ tag: "v0.1.7", record: `https://github.com/${REPO}/issues/700#issuecomment-99`, summary: "概要", ...over });
 
-test("release: matching installers are attached to a draft, and the draft is published as Latest only after both", () => {
+test("release: matching installers are attached to a draft, and the draft is published as Latest only after all three", () => {
   withDir((workDir) => {
     const { gh, calls } = fakeGh();
     const published = release({ gh, repo: REPO, workDir, log: () => {}, ...inputs() });
     assert.equal(published.draft, false);
-    assert.deepEqual(kinds(calls), ["read", "read", "read", "read", "read", "read", "download", "draft", "upload", "upload", "publish"]);
+    assert.deepEqual(kinds(calls), ["read", "read", "read", "read", "read", "read", "download", "draft", "upload", "upload", "upload", "publish"]);
+    const attached = calls.filter((args) => kinds([args])[0] === "upload").map((args) => new URL(args.find((arg) => arg.startsWith("https://"))).searchParams.get("name"));
+    assert.deepEqual(attached, [NSIS_NAME, MSI_EN_NAME, MSI_JA_NAME]);
     const draft = calls.find((args) => kinds([args])[0] === "draft");
     for (const field of ["tag_name=v0.1.7", `target_commitish=${COMMIT}`, "body=概要"]) assert.ok(draft.includes(field), field);
     assert.ok(draft.includes("draft=true") && draft.includes("generate_release_notes=true"));
@@ -134,16 +139,24 @@ for (const [label, state, over, reason] of [
   ["the record's issue is not labelled acceptance", { issue: { number: 700, labels: [{ name: "ready" }], body: `candidate: ${COMMIT}` } }, {}, /not labelled acceptance/],
   ["the issue names no current candidate", { issue: { number: 700, labels: [{ name: "acceptance" }], body: "no candidate here" } }, {}, /exactly one "candidate:/],
   ["the record is for an earlier candidate than the issue's current one", { issue: { number: 700, labels: [{ name: "acceptance" }], body: `candidate: ${OTHER}` } }, {}, /current candidate is fedcba/],
-  ["the record lacks a SHA-256 line", { comment: { ...fakeComment(), body: recordBody({ msi: undefined }) } }, {}, /exactly one "msi:" line/],
+  ["the record lacks the English MSI's line", { comment: { ...fakeComment(), body: recordBody({ "msi-en-US": undefined }) } }, {}, /exactly one "msi-en-US:" line/],
+  ["the record lacks the Japanese MSI's line", { comment: { ...fakeComment(), body: recordBody({ "msi-ja-JP": undefined }) } }, {}, /exactly one "msi-ja-JP:" line/],
+  ["the record has the old single msi: line", { comment: { ...fakeComment(), body: recordBody({ "msi-en-US": undefined, "msi-ja-JP": undefined, msi: `${MSI_EN_NAME} ${hash(MSI_EN)}` }) } }, {}, /exactly one "msi-en-US:" line/],
   ["the record's verdict is not passed", { comment: { ...fakeComment(), body: recordBody({ verdict: "broken" }) } }, {}, /verdict is not "passed"/],
   ["the record's commit is malformed", { comment: { ...fakeComment(), body: recordBody({ commit: "0123456" }) } }, {}, /40-digit/],
   ["no successful push-to-main CI run exists for the commit", { runs: [] }, {}, /no successful CI run/],
   ["the run has no installers artifact", { artifacts: [] }, {}, /has no artifact/],
   ["the artifact has expired", { artifacts: [{ name: `pullcept-installers-${COMMIT}`, expired: true }] }, {}, /expired/],
-  ["an installer is missing", { files: { [`msi/${MSI_NAME}`]: MSI } }, {}, /one NSIS .* and one MSI/],
+  ["the NSIS setup is missing", { files: without(`nsis/${NSIS_NAME}`) }, {}, /must hold one each/],
+  ["the English MSI is missing", { files: without(`msi/${MSI_EN_NAME}`) }, {}, /must hold one each/],
+  ["the Japanese MSI is missing", { files: without(`msi/${MSI_JA_NAME}`) }, {}, /must hold one each/],
+  ["the artifact holds an MSI of a third language", { files: { ...FILES, "msi/pullcept_0.1.7_x64_fr-FR.msi": MSI_EN } }, {}, /must hold one each/],
+  ["an MSI of another language stands in for the Japanese one", { files: { ...without(`msi/${MSI_JA_NAME}`), "msi/pullcept_0.1.7_x64_fr-FR.msi": MSI_JA } }, {}, /must hold one each/],
+  ["the record swaps the two MSIs", { comment: { ...fakeComment(), body: recordBody({ "msi-en-US": `${MSI_JA_NAME} ${hash(MSI_JA)}`, "msi-ja-JP": `${MSI_EN_NAME} ${hash(MSI_EN)}` }) } }, {}, /en-US MSI is .* the acceptance record names/],
   ["the record names another file than the artifact holds", { comment: { ...fakeComment(), body: recordBody({ nsis: `pullcept_0.1.7_x64-other.exe ${hash(NSIS)}` }) } }, {}, /the acceptance record names/],
   ["the NSIS SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ nsis: `${NSIS_NAME} ${"f".repeat(64)}` }) } }, {}, /NSIS .* has SHA-256/],
-  ["the MSI SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ msi: `${MSI_NAME} ${"0".repeat(64)}` }) } }, {}, /MSI .* has SHA-256/],
+  ["the English MSI's SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ "msi-en-US": `${MSI_EN_NAME} ${"0".repeat(64)}` }) } }, {}, /en-US MSI .* has SHA-256/],
+  ["the Japanese MSI's SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ "msi-ja-JP": `${MSI_JA_NAME} ${"0".repeat(64)}` }) } }, {}, /ja-JP MSI .* has SHA-256/],
   ["the installers are of another version than the tag", {}, { tag: "v0.1.8" }, /not version 0\.1\.8/],
 ]) {
   test(`release: publishes nothing and creates no draft when ${label}`, () => {

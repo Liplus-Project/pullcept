@@ -38,6 +38,15 @@
       "../NOTICE.txt": "NOTICE.txt",
       "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
       "../THIRD-PARTY-NOTICES-RUST.txt": "THIRD-PARTY-NOTICES-RUST.txt"
+    },
+    "windows": {
+      "nsis": {
+        "languages": ["English", "Japanese"],
+        "displayLanguageSelector": true
+      },
+      "wix": {
+        "language": ["en-US", "ja-JP"]
+      }
     }
   }
 }

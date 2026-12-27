@@ -1,7 +1,7 @@
 name: Release
 
 # Started by hand after the acceptance check passes (#734). It builds nothing.
-# The candidate commit and both installers' SHA-256 are read from the acceptance
+# The candidate commit and every installer's SHA-256 are read from the acceptance
 # result comment (format: docs/requirements/ci-cd.md R-8), which must sit on an
 # `acceptance` issue whose body names that same commit as its current candidate.
 # It takes that commit's push-to-main CI artifact (`pullcept-installers-<commit>`),

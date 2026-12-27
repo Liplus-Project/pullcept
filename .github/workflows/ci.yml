@@ -184,7 +184,7 @@ jobs:
         run: node --test sidecar/test/webhook-bridge.test.mjs
 
   # The installers as CD builds them (#699): Node.js and the bundled sidecar
-  # inside, and the sidecar starting on that Node.js out of the MSI's files.
+  # inside, and the sidecar starting on that Node.js out of each MSI's files.
   installer:
     runs-on: windows-latest
     steps:
@@ -213,8 +213,9 @@ jobs:
 
       - run: npm ci
 
-      # A bundle/ restored from an older version's cache would leave two MSIs
-      # beside each other, and check-bundle.mjs requires exactly one (#701).
+      # A bundle/ restored from an older version's cache would leave its
+      # MSIs beside the new ones, and check-bundle.mjs requires exactly one per
+      # language (#701, #705).
       - name: Drop installers restored from the cache
         shell: bash
         run: rm -rf src-tauri/target/release/bundle
@@ -227,7 +228,7 @@ jobs:
 
       # Keep the checked msvc installers for the pre-release real-device check.
       # bundle/ is cleared before the build and check-bundle.mjs has required
-      # exactly one of each, so a stale installer cannot ride along.
+      # exactly one NSIS setup and one MSI per language, so a stale installer cannot ride along.
       # The release (cd.yml) attaches a push-to-main run's artifact as it is
       # (#734), so those runs keep it 30 days: long enough for an acceptance check
       # that waits on a fix or on a weekend, well inside the 90-day limit; the
