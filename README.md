@@ -18,7 +18,7 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 
 ## 始め方
 
-[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラー（`*-setup.exe` または `.msi`）をダウンロードしてインストールします。配布版は main より古いことがあります。利用するバージョンと機能は Releases で確認してください。部屋のサーバを動かす Node.js はインストーラーに入っているため、別に入れる必要はありません（#699）。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
+[Releases](https://github.com/Liplus-Project/pullcept/releases/latest) から Windows 用のインストーラーをダウンロードしてインストールします。`*-setup.exe` は始めに日本語と英語を選べます。`.msi` は日本語版（`*_ja-JP.msi`）と英語版（`*_en-US.msi`）に分かれています。配布版は main より古いことがあります。利用するバージョンと機能は Releases で確認してください。部屋のサーバを動かす Node.js はインストーラーに入っているため、別に入れる必要はありません（#699）。使用する AI の CLI を別途インストールし、認証を済ませてから Pullcept を起動してください。
 
 ソースから動かす場合は、[Windows での開発](#windows-での開発) を参照してください。
 

@@ -1,10 +1,10 @@
 // Creates a release from the installers the candidate commit's main CI built and
 // checked, after matching them against the acceptance result comment (#734): the
-// commit and both SHA-256 are read from that comment, never taken as inputs.
+// commit and every SHA-256 are read from that comment, never taken as inputs.
 // Nothing is built here, and nothing is published before every match.
 //
 // The release is created as a draft, the installers are attached to it, and it is
-// published as Latest only once both are attached. Any failure deletes the draft
+// published as Latest only once all are attached. Any failure deletes the draft
 // this run made and exits non-zero with the reason.
 //
 // Run by .github/workflows/cd.yml:
@@ -17,6 +17,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+/** The languages an MSI is built in, one file each (tauri.conf.json's bundle.windows.wix.language). */
+export const MSI_LANGUAGES = ["en-US", "ja-JP"];
 
 export class ReleaseError extends Error {}
 
@@ -42,7 +45,8 @@ const RECORD_AUTHORS = ["OWNER", "MEMBER", "COLLABORATOR"];
  * The acceptance result in a comment body: one line each of
  *   commit: <40-digit SHA>
  *   nsis: <file name> <SHA-256>
- *   msi: <file name> <SHA-256>
+ *   msi-en-US: <file name> <SHA-256>
+ *   msi-ja-JP: <file name> <SHA-256>
  *   verdict: passed
  * (docs/requirements/ci-cd.md R-8). A key missing or written twice fails.
  */
@@ -61,7 +65,7 @@ export function parseRecord(body) {
     return { name: match[1], sha256: match[2].toLowerCase() };
   };
   const nsis = file("nsis");
-  const msi = file("msi");
+  const msi = Object.fromEntries(MSI_LANGUAGES.map((language) => [language, file(`msi-${language}`)]));
   if (field("verdict") !== "passed") fail(`the record's verdict is not "passed"`);
   return { commit, nsis, msi };
 }
@@ -138,15 +142,17 @@ export function release({ gh, repo, workDir, log = console.log, ...raw }) {
   mkdirSync(dir, { recursive: true });
   gh(["run", "download", String(run.id), "-R", repo, "-n", artifactName, "-D", dir]);
   const files = filesUnder(dir);
-  const nsis = files.filter((file) => file.endsWith("-setup.exe"));
-  const msi = files.filter((file) => file.endsWith(".msi"));
-  if (nsis.length !== 1 || msi.length !== 1 || files.length !== 2) {
-    fail(`the artifact must hold one NSIS (*-setup.exe) and one MSI, and nothing else; it holds: ${files.map((file) => basename(file)).join(", ") || "nothing"}`);
-  }
   const installers = [
-    { kind: "NSIS", path: nsis[0], recorded: record.nsis },
-    { kind: "MSI", path: msi[0], recorded: record.msi },
+    { kind: "NSIS", suffix: "-setup.exe", recorded: record.nsis },
+    ...MSI_LANGUAGES.map((language) => ({ kind: `${language} MSI`, suffix: `_${language}.msi`, recorded: record.msi[language] })),
   ];
+  for (const installer of installers) {
+    const found = files.filter((file) => file.endsWith(installer.suffix));
+    if (found.length !== 1 || files.length !== installers.length) {
+      fail(`the artifact must hold one each of ${installers.map(({ suffix }) => `*${suffix}`).join(", ")}, and nothing else; it holds: ${files.map((file) => basename(file)).join(", ") || "nothing"}`);
+    }
+    installer.path = found[0];
+  }
   for (const installer of installers) {
     installer.name = basename(installer.path);
     installer.expected = installer.recorded.sha256;

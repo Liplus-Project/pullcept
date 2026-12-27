@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MSI_LANGUAGES } from "../../scripts/release-verified.mjs";
 
 // LF, whatever the checkout wrote.
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n?/g, "\n");
@@ -213,6 +214,14 @@ test("ci-cd R-6: push-to-main runs keep the installers artifact longer than pull
   assert.match(keep.text, /name: pullcept-installers-\$\{\{ github\.sha \}\}/);
   assert.match(keep.text, /retention-days: \$\{\{ github\.event_name == 'push' && 30 \|\| 7 \}\}/);
   assert.match(keep.text, /if-no-files-found: error/);
+});
+
+test("ci-cd R-9: the setup asks for English or Japanese, English first, and an MSI is built in each", () => {
+  const { windows } = JSON.parse(read("../../src-tauri/tauri.conf.json")).bundle;
+  assert.deepEqual(windows.nsis.languages, ["English", "Japanese"]);
+  assert.equal(windows.nsis.displayLanguageSelector, true);
+  assert.deepEqual(windows.wix.language, ["en-US", "ja-JP"]);
+  assert.deepEqual(MSI_LANGUAGES, windows.wix.language, "the bundle check and the release expect the MSIs that are built");
 });
 
 test("ci-cd R-7: CI checks the Cargo.lock files before any other cargo step", () => {

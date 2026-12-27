@@ -25,7 +25,7 @@
 
 ## 合格条件
 
-- **R-1**・**R-2** — インストーラー（MSI と NSIS）の中に、`pullcept.exe` の隣の `node.exe` と、`sidecar/` の `index.mjs`・`webhook-bridge.mjs`・補助がある。
+- **R-1**・**R-2** — インストーラー（NSIS と、英語・日本語の MSI）のそれぞれの中に、`pullcept.exe` の隣の `node.exe` と、`sidecar/` の `index.mjs`・`webhook-bridge.mjs`・補助がある。
 - **R-2**・**R-5** — 同梱の `node.exe` で `sidecar/index.mjs` を起動すると、stdio の MCP の `initialize` に答える。部屋の往復のテストが、tsx の代わりにまとめた束と同梱の Node.js で通る。
 - **R-3** — 同梱の `node.exe` で `sidecar/webhook-bridge.mjs` を起動すると、モジュールが見つからずに落ちることなく、標準入力の終わりで終わる。webhook のブリッジのテストが、まとめた束と同梱の Node.js で通る。
 - **R-5** — インストール版の Claude Code の席の `.mcp.json` は、`command` に同梱の Node.js、`args` に `index.mjs` だけを持つ。Codex の部屋のサーバの表も同じ Node.js とランナーの無い引数を持つ。
@@ -37,8 +37,8 @@
 
 ## 確認方法
 
-- **R-1**・**R-2** — CI の `installer` ジョブ（`npm run tauri:build` の後の `scripts/check-bundle.mjs`：MSI を `msiexec /a` で展開して中身を確かめ、NSIS は 7-Zip で一覧する）。`sidecar/test/third-party-notices.test.mjs`「the sidecar bundle's packages and the shipped Node.js carry notices, and the installer carries both (#699)」（`tauri.bundle.conf.json` の `externalBin` と `resources`）。
-- **R-2**・**R-3**・**R-5** — CI の `check` ジョブの「Test the bundled sidecar on the Node.js the installer ships」（`PULLCEPT_TEST_NODE`・`PULLCEPT_TEST_SIDECAR_DIR` で `sidecar/test/round-trip.test.mjs` と `sidecar/test/webhook-bridge.test.mjs` を束に向ける）。`scripts/check-bundle.mjs` が MSI から展開した `node.exe` で `index.mjs` の `initialize` と `webhook-bridge.mjs` の起動を確かめる。R-3 の束の検査は `scripts/build-sidecar.mjs` の `checkBundle`。
+- **R-1**・**R-2** — CI の `installer` ジョブ（`npm run tauri:build` の後の `scripts/check-bundle.mjs`：二つの MSI をそれぞれ `msiexec /a` で展開して中身を確かめ、NSIS は 7-Zip で一覧する）。`sidecar/test/third-party-notices.test.mjs`「the sidecar bundle's packages and the shipped Node.js carry notices, and the installer carries both (#699)」（`tauri.bundle.conf.json` の `externalBin` と `resources`）。
+- **R-2**・**R-3**・**R-5** — CI の `check` ジョブの「Test the bundled sidecar on the Node.js the installer ships」（`PULLCEPT_TEST_NODE`・`PULLCEPT_TEST_SIDECAR_DIR` で `sidecar/test/round-trip.test.mjs` と `sidecar/test/webhook-bridge.test.mjs` を束に向ける）。`scripts/check-bundle.mjs` が二つの MSI のそれぞれから展開した `node.exe` で `index.mjs` の `initialize` と `webhook-bridge.mjs` の起動を確かめる。R-3 の束の検査は `scripts/build-sidecar.mjs` の `checkBundle`。
 - **R-5** — `mcp-config` の `an_installed_app_registers_its_own_node_and_the_bundled_entry`、`an_installed_app_runs_the_room_server_on_its_own_node_with_no_runner`。`sidecar/test/shared-seat.test.mjs`「seat bootstrap runs a bundled entry alone, with it as argv[1] (#699)」。
 - **R-6** — `mcp-config` の `the_status_line_runs_on_the_node_the_app_ships_written_as_a_line_word`、`a_line_word_takes_a_tilde_inside_a_path_and_nothing_else_more`、`the_session_hook_runs_on_the_node_it_is_given_as_a_line_word`、`a_session_hook_whose_node_has_no_line_word_is_skipped_and_writes_nothing`。8.3 形式への変換そのもの（`session::line_path`）は未。
 - **R-7** — `mcp-servers` の `an_installed_app_moves_the_bridge_a_development_tree_wrote_onto_its_own_node`、`a_verbatim_bridge_entry_is_moved_onto_a_plain_path`、`a_bridge_on_a_node_it_names_is_left_unless_its_files_are_gone`、`the_own_bridge_is_recognised_by_shape_only`。

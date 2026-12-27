@@ -4,13 +4,15 @@
 //
 //   node scripts/check-bundle.mjs [target dir]   default src-tauri/target/release
 //
-// - both installers must also carry LICENSE, NOTICE.txt and the two
+// - the bundle must hold one NSIS setup and one MSI per language (ci-cd R-9),
+//   and nothing else beside the MSIs;
+// - every installer must also carry LICENSE, NOTICE.txt and the two
 //   THIRD-PARTY-NOTICES files beside pullcept.exe (third-party-notices R-5);
-// - the MSI is unpacked with `msiexec /a` (an administrative image: nothing is
+// - each MSI is unpacked with `msiexec /a` (an administrative image: nothing is
 //   installed) and must hold node.exe beside pullcept.exe and sidecar/ beside
 //   them with index.mjs, webhook-bridge.mjs and the helpers;
 // - the NSIS setup is listed with 7-Zip where it is on PATH (CI's runner);
-// - from the unpacked MSI, node.exe runs sidecar/index.mjs and answers MCP
+// - from each unpacked MSI, node.exe runs sidecar/index.mjs and answers MCP
 //   `initialize` over stdio, and runs sidecar/webhook-bridge.mjs to a clean
 //   exit on stdin EOF, with no module missing.
 //
@@ -21,6 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COPIED } from "./build-sidecar.mjs";
+import { MSI_LANGUAGES } from "./release-verified.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TARGET = process.argv[2] ?? join(REPO, "src-tauri", "target", "release");
@@ -53,25 +56,13 @@ for (const file of ["node.exe", "sidecar/index.mjs"]) {
   if (!existsSync(join(TARGET, file))) fail(`${file} is not beside the built executable in ${TARGET}`);
 }
 
-const msi = only(join(TARGET, "bundle", "msi"), ".msi");
+const msiDir = join(TARGET, "bundle", "msi");
+const msis = MSI_LANGUAGES.map((language) => ({ language, path: only(msiDir, `_${language}.msi`) }));
+const allMsis = readdirSync(msiDir).filter((name) => name.endsWith(".msi"));
+if (allMsis.length !== msis.length) fail(`expected ${msis.length} MSIs in ${msiDir}, found ${allMsis.join(", ")}`);
 const nsis = only(join(TARGET, "bundle", "nsis"), "-setup.exe");
-console.log(`MSI  ${mib(msi)}  ${msi}`);
+for (const { path } of msis) console.log(`MSI  ${mib(path)}  ${path}`);
 console.log(`NSIS ${mib(nsis)}  ${nsis}`);
-
-// The MSI's files, unpacked without installing.
-const image = mkdtempSync(join(tmpdir(), "pullcept-msi-"));
-process.on("exit", () => rmSync(image, { recursive: true, force: true }));
-const unpack = spawnSync("msiexec", ["/a", msi, "/qn", `TARGETDIR=${image}`], { stdio: "inherit", windowsHide: true });
-if (unpack.status !== 0) fail(`msiexec /a exited ${unpack.status}`);
-const files = walk(image);
-const exe = files.find((file) => file.toLowerCase().endsWith("/pullcept.exe"));
-if (!exe) fail("the MSI holds no pullcept.exe");
-const appDir = dirname(exe);
-for (const file of ["node.exe", ...SIDECAR_FILES.map((name) => `sidecar/${name}`), ...NOTICE_FILES]) {
-  if (!files.includes(`${appDir}/${file}`)) fail(`the MSI holds no ${file} beside pullcept.exe`);
-}
-const node = join(image, appDir, "node.exe");
-const sidecar = join(image, appDir, "sidecar");
 
 // The NSIS setup's file list, where 7-Zip can read it.
 const sevenZip = spawnSync("7z", ["l", nsis], { encoding: "utf8", windowsHide: true });
@@ -89,11 +80,24 @@ if (sevenZip.error) {
   console.log("NSIS setup holds node.exe, the sidecar and the notices");
 }
 
-const version = execFileSync(node, ["--version"], { encoding: "utf8" }).trim();
-console.log(`bundled Node.js ${version}`);
+/** An MSI's files, unpacked without installing: its node.exe and sidecar/, once everything is found there. */
+function unpackMsi({ language, path }) {
+  const image = mkdtempSync(join(tmpdir(), "pullcept-msi-"));
+  process.on("exit", () => rmSync(image, { recursive: true, force: true }));
+  const unpack = spawnSync("msiexec", ["/a", path, "/qn", `TARGETDIR=${image}`], { stdio: "inherit", windowsHide: true });
+  if (unpack.status !== 0) fail(`msiexec /a exited ${unpack.status} on the ${language} MSI`);
+  const files = walk(image);
+  const exe = files.find((file) => file.toLowerCase().endsWith("/pullcept.exe"));
+  if (!exe) fail(`the ${language} MSI holds no pullcept.exe`);
+  const appDir = dirname(exe);
+  for (const file of ["node.exe", ...SIDECAR_FILES.map((name) => `sidecar/${name}`), ...NOTICE_FILES]) {
+    if (!files.includes(`${appDir}/${file}`)) fail(`the ${language} MSI holds no ${file} beside pullcept.exe`);
+  }
+  return { node: join(image, appDir, "node.exe"), sidecar: join(image, appDir, "sidecar") };
+}
 
-/** Run `script` on the bundled node, send `input`, and collect until `done` or a timeout. */
-function run(script, input, env, done) {
+/** Run `script` of `sidecar` on `node`, send `input`, and collect until `done` or a timeout. */
+function run({ node, sidecar }, script, input, env, done) {
   return new Promise((resolve) => {
     const child = spawn(node, [join(sidecar, script)], { env: { ...process.env, ...env }, windowsHide: true });
     let stdout = "";
@@ -125,18 +129,25 @@ const initialize = JSON.stringify({
   method: "initialize",
   params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "check-bundle", version: "1" } },
 });
-// No room: the sidecar answers `initialize` offline (round-trip.test.mjs).
-const room = await run(`index.mjs`, `${initialize}\n`, { PULLCEPT_ROOM_ADMISSION: "0", PULLCEPT_ROOM_URL: "", PULLCEPT_LAUNCH_ID: "" }, (out) =>
-  out.includes('"pullcept-room"'),
-);
-if (room.code !== "done") fail(`sidecar/index.mjs did not answer initialize (${room.code}): ${room.stderr}`);
-console.log("sidecar/index.mjs answers initialize on the bundled Node.js");
 
-// A fresh home with no token file: the bridge has nothing to open and ends on EOF.
-const home = mkdtempSync(join(tmpdir(), "pullcept-bridge-home-"));
-process.on("exit", () => rmSync(home, { recursive: true, force: true }));
-const bridge = await run("webhook-bridge.mjs", "", { USERPROFILE: home, HOME: home });
-if (bridge.code !== 0 || /Cannot find (module|package)|ERR_MODULE_NOT_FOUND|package\.json/.test(bridge.stderr)) {
-  fail(`sidecar/webhook-bridge.mjs exited ${bridge.code}: ${bridge.stderr}`);
+for (const msi of msis) {
+  const app = unpackMsi(msi);
+  const version = execFileSync(app.node, ["--version"], { encoding: "utf8" }).trim();
+  console.log(`${msi.language} MSI: holds the sidecar, the notices and Node.js ${version}`);
+
+  // No room: the sidecar answers `initialize` offline (round-trip.test.mjs).
+  const room = await run(app, "index.mjs", `${initialize}\n`, { PULLCEPT_ROOM_ADMISSION: "0", PULLCEPT_ROOM_URL: "", PULLCEPT_LAUNCH_ID: "" }, (out) =>
+    out.includes('"pullcept-room"'),
+  );
+  if (room.code !== "done") fail(`the ${msi.language} MSI's sidecar/index.mjs did not answer initialize (${room.code}): ${room.stderr}`);
+  console.log(`${msi.language} MSI: sidecar/index.mjs answers initialize on the bundled Node.js`);
+
+  // A fresh home with no token file: the bridge has nothing to open and ends on EOF.
+  const home = mkdtempSync(join(tmpdir(), "pullcept-bridge-home-"));
+  process.on("exit", () => rmSync(home, { recursive: true, force: true }));
+  const bridge = await run(app, "webhook-bridge.mjs", "", { USERPROFILE: home, HOME: home });
+  if (bridge.code !== 0 || /Cannot find (module|package)|ERR_MODULE_NOT_FOUND|package\.json/.test(bridge.stderr)) {
+    fail(`the ${msi.language} MSI's sidecar/webhook-bridge.mjs exited ${bridge.code}: ${bridge.stderr}`);
+  }
+  console.log(`${msi.language} MSI: sidecar/webhook-bridge.mjs starts and ends on EOF on the bundled Node.js`);
 }
-console.log("sidecar/webhook-bridge.mjs starts and ends on EOF on the bundled Node.js");
