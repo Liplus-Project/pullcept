@@ -1,7 +1,8 @@
 // Creates a release from the installers the candidate commit's main CI built and
 // checked, after matching them against the acceptance result comment (#734): the
 // commit and every SHA-256 are read from that comment, never taken as inputs.
-// Nothing is built here, and nothing is published before every match.
+// Nothing is built here, and nothing is published before every match. A commit
+// whose workflow files GitHub would refuse a release for stops the run too (#788).
 //
 // The release is created as a draft, the installers are attached to it, and it is
 // published as Latest only once all are attached. Any failure deletes the draft
@@ -106,6 +107,32 @@ function filesUnder(dir) {
 
 const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
+/** The files under `.github/workflows/` at `ref`, as a map of path to blob SHA. */
+function workflowFilesAt(gh, repo, ref) {
+  const { tree, truncated } = JSON.parse(gh(["api", `repos/${repo}/git/trees/${ref}?recursive=1`]));
+  if (truncated) fail(`the file list of ${repo} at ${ref} came back incomplete, so its workflow files cannot be compared`);
+  return new Map(tree.filter((entry) => entry.type === "blob" && entry.path.startsWith(".github/workflows/")).map((entry) => [entry.path, entry.sha]));
+}
+
+/**
+ * GitHub refuses GITHUB_TOKEN a release whose target commit adds or changes a file
+ * under `.github/workflows/` compared with the default branch, answering only 404 or
+ * "403 Resource not accessible by integration" (#788). Fails naming those files.
+ * A file only the default branch has does not stop the release.
+ */
+export function checkWorkflows(gh, repo, commit) {
+  const branch = JSON.parse(gh(["api", `repos/${repo}`])).default_branch;
+  const candidate = workflowFilesAt(gh, repo, commit);
+  const current = workflowFilesAt(gh, repo, branch);
+  const differing = [...candidate].filter(([path, sha]) => current.get(path) !== sha).map(([path]) => path);
+  if (differing.length) {
+    fail(
+      `the candidate ${commit} holds workflow files that differ from ${branch} or are not on it: ${differing.join(", ")}. GitHub does not let this workflow's token create a release at such a commit. ` +
+        `Take a newer commit of ${branch} as the candidate, run the real-device check again on its installers, and start this workflow with the new acceptance record`,
+    );
+  }
+}
+
 /**
  * The release. `gh(args, options)` runs the GitHub CLI and returns its stdout,
  * throwing on a non-zero exit; tests pass a fake one.
@@ -163,7 +190,11 @@ export function release({ gh, repo, workDir, log = console.log, ...raw }) {
     log(`${installer.kind} ${installer.name}: SHA-256 matches`);
   }
 
-  // 5. Draft, attach, then publish as Latest. A failure deletes the draft.
+  // 5. The commit's workflow files are the default branch's. Read last, right before
+  //    the draft, so that a workflow change merged meanwhile is still seen.
+  checkWorkflows(gh, repo, commit);
+
+  // 6. Draft, attach, then publish as Latest. A failure deletes the draft.
   const marker = join(workDir, "release-draft-id");
   const created = JSON.parse(
     gh(["api", "--method", "POST", `repos/${repo}/releases`, "-f", `tag_name=${tag}`, "-f", `target_commitish=${commit}`, "-f", `name=${tag}`, "-f", `body=${input.summary}`, "-F", "draft=true", "-F", "generate_release_notes=true"]),

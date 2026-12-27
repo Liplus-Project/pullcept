@@ -21,6 +21,9 @@ const NSIS_NAME = "pullcept_0.1.7_x64-setup.exe";
 const MSI_EN_NAME = "pullcept_0.1.7_x64_en-US.msi";
 const MSI_JA_NAME = "pullcept_0.1.7_x64_ja-JP.msi";
 const FILES = { [`nsis/${NSIS_NAME}`]: NSIS, [`msi/${MSI_EN_NAME}`]: MSI_EN, [`msi/${MSI_JA_NAME}`]: MSI_JA };
+const CI_YML = ".github/workflows/ci.yml";
+const CD_YML = ".github/workflows/cd.yml";
+const WORKFLOWS = { [CI_YML]: "c1", [CD_YML]: "d1" };
 const without = (path) => Object.fromEntries(Object.entries(FILES).filter(([key]) => key !== path));
 
 /** An acceptance result comment body in the documented format (ci-cd R-8). */
@@ -47,6 +50,9 @@ function fakeGh(state = {}) {
     runs: [{ id: 42, head_sha: COMMIT, event: "push", head_branch: "main", conclusion: "success", html_url: "https://example.test/run/42" }],
     artifacts: [{ name: `pullcept-installers-${COMMIT}`, expired: false }],
     files: FILES,
+    candidateWorkflows: WORKFLOWS,
+    defaultWorkflows: WORKFLOWS,
+    treeTruncated: false,
     failUpload: false,
     ...state,
   };
@@ -68,6 +74,18 @@ function fakeGh(state = {}) {
       return JSON.stringify(s.comment);
     }
     if (method === "GET" && url === `repos/${REPO}/issues/700`) return JSON.stringify(s.issue);
+    if (method === "GET" && url === `repos/${REPO}`) return JSON.stringify({ default_branch: "trunk" });
+    if (method === "GET" && url.includes("/git/trees/")) {
+      const ref = url.match(/\/git\/trees\/([^?]+)\?recursive=1$/)?.[1];
+      assert.ok([COMMIT, "trunk"].includes(ref), "the workflow files are read at the recorded commit and the default branch");
+      // A file outside .github/workflows/ always differs: it must not count.
+      const tree = [
+        { path: ".github/workflows", type: "tree", sha: `tree-${ref}` },
+        { path: "README.md", type: "blob", sha: `readme-${ref}` },
+        ...Object.entries(ref === COMMIT ? s.candidateWorkflows : s.defaultWorkflows).map(([path, sha]) => ({ path, type: "blob", sha })),
+      ];
+      return JSON.stringify({ tree, truncated: s.treeTruncated });
+    }
     if (method === "GET" && url.includes("/git/matching-refs/tags/")) return JSON.stringify(s.tags.map((tag) => ({ ref: `refs/tags/${tag}` })));
     if (method === "GET" && url.startsWith(`repos/${REPO}/releases?`)) return s.releases.join("\n");
     if (method === "GET" && url.includes("/actions/workflows/ci.yml/runs?")) return JSON.stringify({ workflow_runs: s.runs });
@@ -113,7 +131,7 @@ test("release: matching installers are attached to a draft, and the draft is pub
     const { gh, calls } = fakeGh();
     const published = release({ gh, repo: REPO, workDir, log: () => {}, ...inputs() });
     assert.equal(published.draft, false);
-    assert.deepEqual(kinds(calls), ["read", "read", "read", "read", "read", "read", "download", "draft", "upload", "upload", "upload", "publish"]);
+    assert.deepEqual(kinds(calls), ["read", "read", "read", "read", "read", "read", "download", "read", "read", "read", "draft", "upload", "upload", "upload", "publish"]);
     const attached = calls.filter((args) => kinds([args])[0] === "upload").map((args) => new URL(args.find((arg) => arg.startsWith("https://"))).searchParams.get("name"));
     assert.deepEqual(attached, [NSIS_NAME, MSI_EN_NAME, MSI_JA_NAME]);
     const draft = calls.find((args) => kinds([args])[0] === "draft");
@@ -157,6 +175,9 @@ for (const [label, state, over, reason] of [
   ["the NSIS SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ nsis: `${NSIS_NAME} ${"f".repeat(64)}` }) } }, {}, /NSIS .* has SHA-256/],
   ["the English MSI's SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ "msi-en-US": `${MSI_EN_NAME} ${"0".repeat(64)}` }) } }, {}, /en-US MSI .* has SHA-256/],
   ["the Japanese MSI's SHA-256 does not match the record", { comment: { ...fakeComment(), body: recordBody({ "msi-ja-JP": `${MSI_JA_NAME} ${"0".repeat(64)}` }) } }, {}, /ja-JP MSI .* has SHA-256/],
+  ["a workflow file of the commit differs from the default branch", { candidateWorkflows: { ...WORKFLOWS, [CD_YML]: "d0" } }, {}, /differ from trunk .*cd\.yml/],
+  ["the commit holds a workflow file the default branch lacks", { defaultWorkflows: { [CI_YML]: "c1" } }, {}, /not on it: \.github\/workflows\/cd\.yml/],
+  ["the file list comes back incomplete", { treeTruncated: true }, {}, /came back incomplete/],
   ["the installers are of another version than the tag", {}, { tag: "v0.1.8" }, /not version 0\.1\.8/],
 ]) {
   test(`release: publishes nothing and creates no draft when ${label}`, () => {
@@ -167,6 +188,23 @@ for (const [label, state, over, reason] of [
     });
   });
 }
+
+test("release: a workflow file only the default branch has does not stop the release", () => {
+  withDir((workDir) => {
+    const { gh } = fakeGh({ defaultWorkflows: { ...WORKFLOWS, ".github/workflows/new.yml": "n1" } });
+    assert.equal(release({ gh, repo: REPO, workDir, log: () => {}, ...inputs() }).draft, false);
+  });
+});
+
+test("release: the workflow file failure names only the differing files and says how to go on", () => {
+  withDir((workDir) => {
+    const { gh } = fakeGh({ candidateWorkflows: { ...WORKFLOWS, [CD_YML]: "d0", ".github/workflows/old.yml": "o1" } });
+    assert.throws(
+      () => release({ gh, repo: REPO, workDir, log: () => {}, ...inputs() }),
+      ({ message }) => /: \.github\/workflows\/cd\.yml, \.github\/workflows\/old\.yml\./.test(message) && !message.includes("ci.yml") && /newer commit of trunk as the candidate, run the real-device check again/.test(message),
+    );
+  });
+});
 
 test("release: a failed attach deletes the draft and publishes nothing", () => {
   withDir((workDir) => {
