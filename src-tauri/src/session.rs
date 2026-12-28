@@ -2247,6 +2247,7 @@ fn log_session_hook_skip(app: &AppHandle, topic_id: &str, account_id: &str, reas
 /// `codex-session.mjs` hook — the thread id comes from `thread/start`, and
 /// the server's environment carries no `PULLCEPT_NATIVE_URL`, so a
 /// registration an earlier launch left in `hooks.json` exits without a post.
+/// One whose files are gone would fail instead, and is taken out (#795).
 #[allow(clippy::too_many_arguments)]
 fn launch_codex_app_server(
     app: AppHandle,
@@ -2280,6 +2281,9 @@ fn launch_codex_app_server(
     // The `.codex` folder native discovery lists a project layer for, and the
     // removal of what builds before #297 left in it.
     mcp_config::codex::prepare_project(&project_cwd)?;
+    // Before `codex_delivery` lists the hooks. The hook is not this seat's, so
+    // failing to take it out does not stop the launch (#795).
+    let _ = mcp_config::codex::remove_stale_session_hook(&project_cwd, &style_home);
     let scoped_options = if account.codex_output_style != Some(false) && (account.codex_output_style == Some(true) || character.is_some_and(|c| !c.trim().is_empty())) {
         mcp_config::codex::style_setup::scoped_options(&account.args, &project_cwd, &style_home)?
     } else { mcp_config::codex::transport_options(&account.args)? };

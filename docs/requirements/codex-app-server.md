@@ -21,6 +21,7 @@ Codex の席を、アプリが立てた app-server の上に本物の TUI を繋
 - **R-8 答えの照合** — server の答えに入る model・承認・sandbox・effort を渡した値と照らし、違えば起動を止める。
 - **R-9 server を必ず止める** — 席の端末が終われば（席ごとの見張りが 500 ms ごとに見る）server を木ごと止める。全端末を閉じるときとアプリのイベントループの終わりに全部の server を止める。server は作った直後に `KILL_ON_JOB_CLOSE` の job object に入り、アプリのプロセスが消えれば OS が木ごと止める（Windows）。起動の途中や端末の起動で失敗したときは、作った会話を `thread/delete` で消してから server を止める。
 - **R-10 プレビュー** — アカウントの窓のプレビューは、方式・server の行・端末の行を出す。起動の時に決まるトークンの digest・港・会話 id は `<sha256>`・`<port>`・`<会話 id>` の印で示す。
+- **R-11 ファイルの無い hook の登録を外す** — 席の起動で、作業ディレクトリの `hooks.json` に以前の hook 方式が残した `codex-session.mjs` の SessionStart の登録があり、指す Node.js かスクリプトのファイルが無ければ、その登録を外す。ファイルがある登録と、指す先を読み取れない登録は残す。他の hook とその信頼には触れない。信頼は並びの位置に結び付くので、後ろに他の登録があるときは、その場所を空の登録（`{"hooks":[]}`）にして位置を保つ。外す登録が無ければファイルを書き直さず、フォルダーも作らない。`.codex` が `CODEX_HOME` そのもののときは触れない。外せなくても起動は止めない。
 
 ## 適用範囲
 
@@ -39,6 +40,7 @@ Codex の席を、アプリが立てた app-server の上に本物の TUI を繋
 - **R-7** — `--search` を書いた席は起動せず、理由が出る。`-c tui.alternate_screen=always` は端末の行にだけ載る。
 - **R-8** — server が別の model を答えたら起動が止まる。
 - **R-9** — 席の端末を閉じると、その席の server のプロセスが残らない。
+- **R-11** — 指すファイルの無い登録だけが消え、他の hook の中身と位置が変わらない。
 
 ## 確認方法
 
@@ -51,9 +53,11 @@ Codex の席を、アプリが立てた app-server の上に本物の TUI を繋
 - **R-8** — `mcp-config` の `answers_are_checked_against_what_was_asked`。
 - **R-9** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（端末終了）、`abandoned_launch_removes_its_thread_before_stopping_the_native_server`（失敗時の後始末）、`windows_job_stops_the_server_when_its_app_process_exits`（Windows の job object）。
 - **R-10** — `src-tauri` の `app_server_seat_authenticates_records_its_thread_and_emits_rollout_stats_until_exit`（行の生成）。`tests/account-dialog.browser.test.mjs`「app-server preview displays the mode and both placeholder command lines」。
+- **R-11** — `mcp-config` の `codex_app_server_r11_` で始まる各テスト、`codex_directory_link_cannot_redirect_config_or_hook_outside_the_boundary`（配置先の外へ書かない）。外せなくても起動が続くことは、`launch_codex_app_server` が結果を捨てることをコードで確かめる。
 
 ## 実現
 
+- [crates/mcp-config/src/codex.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex.rs) — ファイルの無い hook の登録を外す（`remove_stale_session_hook`）
 - [crates/mcp-config/src/codex/app_server.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/app_server.rs) — option の振り分け（`plan`）、server と端末の行、要求の中身、答えの照合、港の読み取り
 - [src-tauri/src/codex_app_server.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/codex_app_server.rs) — server の起動・接続・会話の用意・見張り・停止
 - [sidecar/src/codex-style.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-style.mjs) — file mode の本文の受け取り
