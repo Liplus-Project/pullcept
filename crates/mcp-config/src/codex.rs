@@ -517,6 +517,69 @@ fn is_session_hook(handler: &Value) -> bool {
             .is_some_and(|command| command.ends_with("/codex-session.mjs\""))
 }
 
+/// Whether a session hook names a Node.js or a script that is no longer there
+/// (#795). Only an absolute path can be looked up from here: a bare `node` is
+/// left to the shell, and a command of any other shape than the one
+/// `register_hook` writes is not read. A path that cannot be looked up is not
+/// taken as missing.
+fn session_hook_is_stale(handler: &Value) -> bool {
+    let Some((node, script)) = handler["hooks"][0]["command"]
+        .as_str()
+        .and_then(|command| command.strip_suffix('"')?.split_once(" \""))
+    else {
+        return false;
+    };
+    if node.contains([' ', '"']) || script.contains('"') {
+        return false;
+    }
+    [node, script]
+        .iter()
+        .map(Path::new)
+        .any(|path| path.is_absolute() && matches!(path.try_exists(), Ok(false)))
+}
+
+/// Takes a session hook whose files are gone out of the `hooks.json` a seat in
+/// `cwd` reads, and says whether it wrote (#795).
+///
+/// For the app-server launch, which registers no such hook and so never
+/// replaces one (`register_hook`). `cwd` is the effective cwd `prepare_project`
+/// readied: its own `.codex` is the project layer nearest to it, so the file is
+/// found without asking the CLI. Nothing is created. The user-wide file (`cwd`'s
+/// `.codex` being `codex_home`) never held this hook and is left alone.
+///
+/// Codex keys a hook's trust by its place in `SessionStart`, so an entry with
+/// others after it is emptied where it stands; only one at the end is dropped.
+pub fn remove_stale_session_hook(cwd: &Path, codex_home: &Path) -> Result<bool, String> {
+    let same = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    if same(&cwd.join(".codex"), codex_home) {
+        return Ok(false);
+    }
+    let dir = native_hook_dir(cwd, cwd)?;
+    check_write_path(&dir, "hooks.json")?;
+    let path = dir.join(".codex/hooks.json");
+    let mut root = read_config(&path)?;
+    let Some(handlers) = root
+        .get_mut("hooks")
+        .and_then(|hooks| hooks.get_mut("SessionStart"))
+        .and_then(Value::as_array_mut)
+    else {
+        return Ok(false);
+    };
+    let stale = |handler: &Value| is_session_hook(handler) && session_hook_is_stale(handler);
+    if !handlers.iter().any(stale) {
+        return Ok(false);
+    }
+    while handlers.last().is_some_and(stale) {
+        handlers.pop();
+    }
+    for handler in handlers.iter_mut().filter(|handler| stale(handler)) {
+        *handler = json!({"hooks": []});
+    }
+    check_write_path(&dir, "hooks.json")?;
+    std::fs::write(path, serde_json::to_string_pretty(&root).unwrap()).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 pub fn hook_dir_from_layers(cwd: &Path, layers: &[Value]) -> Result<PathBuf, String> {
     let cwd = std::fs::canonicalize(cwd).map_err(|e| e.to_string())?;
     for layer in layers {
@@ -939,6 +1002,105 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         assert!(commands.iter().all(|c| !c.contains("D:/dev")), "{commands:?}");
         std::fs::remove_dir_all(dir).unwrap();
     }
+    /// `hooks.json` of `dir` with these SessionStart commands, one per entry.
+    fn write_start_hooks(dir: &Path, commands: &[&str]) -> String {
+        let starts: Vec<Value> = commands
+            .iter()
+            .map(|command| json!({"hooks":[{"type":"command","command":command,"timeout":10}]}))
+            .collect();
+        // Compact, so that any rewrite (pretty) shows.
+        let text = json!({"other":"keep","hooks":{"SessionStart":starts,"Stop":[]}}).to_string();
+        std::fs::write(dir.join(".codex/hooks.json"), &text).unwrap();
+        text
+    }
+    fn hooks_text(dir: &Path) -> String {
+        std::fs::read_to_string(dir.join(".codex/hooks.json")).unwrap()
+    }
+    /// A folder with a Node.js and a session script, as `hooks.json` spells them.
+    fn sidecar_files(dir: &Path) -> (String, String) {
+        let spell = |name: &str| {
+            std::fs::write(dir.join(name), "").unwrap();
+            dir.join(name).to_string_lossy().replace('\\', "/")
+        };
+        (spell("node.exe"), spell("codex-session.mjs"))
+    }
+    #[test]
+    fn codex_app_server_r11_a_session_hook_with_a_missing_file_is_removed() {
+        let dir = scratch();
+        let home = dir.join("home");
+        let (node, script) = sidecar_files(&dir);
+        let gone = dir.join("gone").to_string_lossy().replace('\\', "/");
+        for stale in [
+            format!("{gone}/node.exe \"{script}\""),
+            format!("{node} \"{gone}/codex-session.mjs\""),
+            format!("node \"{gone}/codex-session.mjs\""),
+        ] {
+            write_start_hooks(&dir, &["user-hook", &stale]);
+            assert_eq!(remove_stale_session_hook(&dir, &home), Ok(true), "{stale}");
+            let doc: Value = serde_json::from_str(&hooks_text(&dir)).unwrap();
+            assert_eq!(doc, json!({"other":"keep","hooks":{
+                "SessionStart":[{"hooks":[{"type":"command","command":"user-hook","timeout":10}]}],"Stop":[]}}));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn codex_app_server_r11_hooks_after_a_removed_one_keep_their_place() {
+        let dir = scratch();
+        let (node, script) = sidecar_files(&dir);
+        let live = format!("{node} \"{script}\"");
+        let stale = format!("{node} \"{script}.gone/codex-session.mjs\"");
+        write_start_hooks(&dir, &[&stale, "user-hook", &live, &stale]);
+        assert_eq!(remove_stale_session_hook(&dir, &dir.join("home")), Ok(true));
+        let doc: Value = serde_json::from_str(&hooks_text(&dir)).unwrap();
+        let starts = doc["hooks"]["SessionStart"].as_array().unwrap();
+        assert_eq!(starts.len(), 3, "{starts:?}");
+        assert_eq!(starts[0], json!({"hooks":[]}));
+        assert_eq!(starts[1]["hooks"][0]["command"], "user-hook");
+        assert_eq!(starts[2]["hooks"][0]["command"], live.as_str());
+        // The emptied entry is not a registration: the next launch writes nothing.
+        let before = hooks_text(&dir);
+        assert_eq!(remove_stale_session_hook(&dir, &dir.join("home")), Ok(false));
+        assert_eq!(hooks_text(&dir), before);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn codex_app_server_r11_live_unreadable_and_other_hooks_leave_the_file_unwritten() {
+        let dir = scratch();
+        let (node, script) = sidecar_files(&dir);
+        let gone = dir.join("gone").to_string_lossy().replace('\\', "/");
+        let text = write_start_hooks(&dir, &[
+            &format!("{node} \"{script}\""),
+            &format!("node \"{script}\""),
+            // Targets that cannot be read from the command.
+            &format!("\"{gone}/node.exe\" \"{gone}/codex-session.mjs\""),
+            &format!("{gone}/node.exe --flag \"{gone}/codex-session.mjs\""),
+            "%APP%/node.exe \"%APP%/codex-session.mjs\"",
+            // Not this hook, though its files are gone too.
+            &format!("{gone}/node.exe \"{gone}/other.mjs\""),
+            &format!("{gone}/python.exe {gone}/codex-output-style.py"),
+        ]);
+        assert_eq!(remove_stale_session_hook(&dir, &dir.join("home")), Ok(false));
+        assert_eq!(hooks_text(&dir), text);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn codex_app_server_r11_absent_broken_and_user_wide_files_are_left_as_they_are() {
+        let dir = scratch();
+        let home = dir.join("home");
+        assert_eq!(remove_stale_session_hook(&dir, &home), Ok(false));
+        assert!(!dir.join(".codex/hooks.json").exists());
+        std::fs::write(dir.join(".codex/hooks.json"), "{broken").unwrap();
+        assert!(remove_stale_session_hook(&dir, &home).is_err());
+        assert_eq!(hooks_text(&dir), "{broken");
+        let gone = dir.join("gone").to_string_lossy().replace('\\', "/");
+        let text = write_start_hooks(&dir, &[&format!("{gone}/node.exe \"{gone}/codex-session.mjs\"")]);
+        assert_eq!(remove_stale_session_hook(&dir, &dir.join(".codex")), Ok(false));
+        assert_eq!(hooks_text(&dir), text);
+        std::fs::remove_dir_all(dir.join(".codex")).unwrap();
+        assert_eq!(remove_stale_session_hook(&dir, &home), Ok(false));
+        assert!(!dir.join(".codex").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn invalid_foreign_toml_never_returns_source_values_in_diagnostics() {
         let dir = scratch();
@@ -974,6 +1136,7 @@ PULLCEPT_ACCOUNT_ID = \"a\"
         std::os::unix::fs::symlink(&outside, &link).unwrap();
         assert!(prepare_project(&dir).is_err());
         assert!(register_hook(&dir, Path::new("node"), Path::new("script")).is_err());
+        assert!(remove_stale_session_hook(&dir, &dir.join("home")).is_err());
         assert!(!outside.join("config.toml").exists());
         assert!(!outside.join("hooks.json").exists());
         #[cfg(windows)]
