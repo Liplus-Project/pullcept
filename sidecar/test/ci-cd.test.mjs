@@ -224,6 +224,12 @@ test("ci-cd R-9: the setup asks for English or Japanese, English first, and an M
   assert.deepEqual(MSI_LANGUAGES, windows.wix.language, "the bundle check and the release expect the MSIs that are built");
 });
 
+test("ci-cd R-9: the setup asks for the language even where an earlier version was installed", () => {
+  const { installerHooks } = JSON.parse(read("../../src-tauri/tauri.conf.json")).bundle.windows.nsis;
+  // Tauri resolves the path from src-tauri.
+  assert.match(read(`../../src-tauri/${installerHooks}`), /^!define MUI_LANGDLL_ALWAYSSHOW$/m);
+});
+
 test("ci-cd R-7: CI checks the Cargo.lock files before any other cargo step", () => {
   const { check } = jobs(CI);
   const at = stepIndex(check, "checks the Cargo.lock files", runs("node scripts/check-cargo-locks.mjs"));

@@ -42,7 +42,8 @@
     "windows": {
       "nsis": {
         "languages": ["English", "Japanese"],
-        "displayLanguageSelector": true
+        "displayLanguageSelector": true,
+        "installerHooks": "nsis/hooks.nsh"
       },
       "wix": {
         "language": ["en-US", "ja-JP"]

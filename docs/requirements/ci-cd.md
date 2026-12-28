@@ -24,7 +24,7 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
   ```
 
   SHA-256 は 64 桁の 16 進で、前に `sha256:` を付けてもよい。R-5 のワークフローへは、このコメントの URL か id を渡す。
-- **R-9 インストーラーの表示を日本語と英語から選べる** — NSIS（`*-setup.exe`）は一つで、始めに言語（英語・日本語）を選ぶ画面を出す。OS の言語がどちらでもないときは英語を使う。MSI は Tauri が言語ごとに別のファイルとして作るので、英語版（`*_en-US.msi`）と日本語版（`*_ja-JP.msi`）の二つを配る。
+- **R-9 インストーラーの表示を日本語と英語から選べる** — NSIS（`*-setup.exe`）は一つで、始めに言語（英語・日本語）を選ぶ画面を出す。前の版を入れたことのある PC でも出し、そのときの初期値は前に選んだ言語である。静かに入れるとき（`/S`）は出さない。OS の言語がどちらでもないときは英語を使う。MSI は Tauri が言語ごとに別のファイルとして作るので、英語版（`*_en-US.msi`）と日本語版（`*_ja-JP.msi`）の二つを配る。
 
 ## 適用範囲
 
@@ -39,7 +39,7 @@ main へ入る変更を、アプリが動く Windows の上で型・ビルド・
 - **R-6** — 同梱物が欠けたインストーラーでは `installer` が失敗する。成功した `installer` の run には、NSIS と英語・日本語の MSI を一つずつ持つ artifact が残り、main への push の run では 30 日、pull request の run では 7 日残る。
 - **R-7** — path で依存する crate の `Cargo.toml` だけが変わり、依存する側の `Cargo.lock` が古いままの pull request で、その lock の名前が出て `check` が失敗する。
 - **R-8** — `acceptance` issue の本文に `candidate:` の行が一つあり、合格した候補の結果のコメントに `commit:`・`nsis:`・`msi-en-US:`・`msi-ja-JP:`・`verdict: passed` の行がある。
-- **R-9** — `*-setup.exe` の始めに言語を選べ、日本語と英語のどちらでも最後まで入る。日本語の MSI の画面が文字化けせず日本語で出る。英語の MSI で入れた版に日本語の MSI を上書きすると、アプリの一覧に一つだけ残る。
+- **R-9** — 前の版を入れたことのある PC でも、`*-setup.exe` の始めに言語を選べ、日本語と英語のどちらでも最後まで入る。日本語の MSI の画面が文字化けせず日本語で出る。英語の MSI で入れた版に日本語の MSI を上書きすると、アプリの一覧に一つだけ残る。
 
 ## 確認方法
 
@@ -53,11 +53,12 @@ R-1〜R-6 のテストと、R-7 の一つめのテストは `.github/workflows/c
 - **R-6** — `scripts/check-bundle.mjs`（ジョブそのもの）。保存期間は `sidecar/test/ci-cd.test.mjs`「ci-cd R-6: push-to-main runs keep the installers artifact longer than pull request runs」。
 - **R-7** — `sidecar/test/ci-cd.test.mjs`「ci-cd R-7: CI checks the Cargo.lock files before any other cargo step」、「ci-cd R-7: the lock check finds every tracked Cargo.lock itself and names the ones that are out of date」（作った git リポジトリで `scripts/check-cargo-locks.mjs` を走らせる。cargo が要る）。このリポジトリの lock は、CI の `check` の段そのものが確かめる。
 - **R-8** — 書式は `sidecar/test/release-verified.test.mjs` が R-5 の照合を通して確かめる（行が欠ける・二つある・判定が `passed` でない・候補が違う、で失敗する）。各リリースの `acceptance` issue がこの形で書かれていることは未（issue の記録であり、テストから読まない）。
-- **R-9** — 設定は `sidecar/test/ci-cd.test.mjs`「ci-cd R-9: the setup asks for English or Japanese, English first, and an MSI is built in each」。二つの MSI ができることは `scripts/check-bundle.mjs`（`installer` ジョブ）。画面の表示と、言語の違う MSI の上書きは未（実機で入れて確かめる。リリース候補の受入テストで行う）。
+- **R-9** — 設定は `sidecar/test/ci-cd.test.mjs`「ci-cd R-9: the setup asks for English or Japanese, English first, and an MSI is built in each」と「ci-cd R-9: the setup asks for the language even where an earlier version was installed」（インストーラーに読み込ませるファイルの定義を見る）。二つの MSI ができることは `scripts/check-bundle.mjs`（`installer` ジョブ）。画面の表示と、言語の違う MSI の上書きは未（実機で入れて確かめる。リリース候補の受入テストで行う）。
 
 ## 実現
 
 - [src-tauri/tauri.conf.json](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/tauri.conf.json) — インストーラーの言語（`bundle.windows`）
+- [src-tauri/nsis/hooks.nsh](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/nsis/hooks.nsh) — 前の版があっても言語を選ぶ画面を出す定義
 - [.github/workflows/ci.yml](https://github.com/Liplus-Project/pullcept/blob/main/.github/workflows/ci.yml) — `check`・`bridge-node24`・`installer`・関門の `CI`、Rust の版とキャッシュの鍵
 - [scripts/check-bundle.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/check-bundle.mjs) — インストーラーの中身と起動の検査
 - [scripts/check-cargo-locks.mjs](https://github.com/Liplus-Project/pullcept/blob/main/scripts/check-cargo-locks.mjs) — `Cargo.lock` の検査
