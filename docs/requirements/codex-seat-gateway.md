@@ -52,7 +52,7 @@
 - **R-2** — `codex-remote` の `thread_methods_fail_closed_and_approvals_are_correlated_per_connection`。
 - **R-3** — `codex-remote` の `only_native_spawn_on_owned_parent_grants_child_scope`、`authoritative_snapshot_reconstructs_offline_children_without_granting_foreign_ids`。
 - **R-4** — `codex-remote` の `thread_methods_fail_closed_and_approvals_are_correlated_per_connection`、`socket_auth_and_cross_seat_approval_ids_are_enforced`。
-- **R-5** — `codex-remote` の `hooks_list_accepts_own_thread_or_own_cwd_and_rejects_other_scopes`。
+- **R-5** — `codex-remote` の `hooks_list_accepts_own_thread_or_own_cwd_and_rejects_other_scopes`。固定版の CLI が `threadId` を無視して返した答えを断り、自席の `cwds` は通して別席の `cwds` は断ることは `native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui`。
 - **R-6** — `codex-remote` の `hooks_write_reaches_only_own_hooks_enabled_and_current_trust`、`hooks_write_is_checked_against_a_hooks_list_read_at_write_time`、`native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui`。
 - **R-7** — `codex-remote` の `attach_consumes_settings_and_null_clears_in_actual_upstream_message`、`attach_rejects_history_unknown_malformed_and_original_foreign_scope`、`attach_accepts_unrecognized_setting_values_by_type`、`attach_rejection_names_every_offending_field_without_values`、`native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui`。
 

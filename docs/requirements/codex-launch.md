@@ -24,6 +24,8 @@
 
 - このアプリが起動する種別 `Codex CLI` の席。app-server 方式の起動の順序と option の振り分けは [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md)、キャラクターの届け方は [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) が持つ。
 - スマホからの接続は [Codex の席へスマホから接続する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-remote-control.md)、共有の Codex 接続は [共通の Codex 接続](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-shared-backend.md) が持つ。
+- 旧い登録を消すのは、起動した有効 cwd の `config.toml` だけである（R-4）。ほかのフォルダーに残った無効の欄は、そこで席が起動するまで残る。
+- 部屋の MCP の定義を載せる分（R-2）、起動の行は長くなる。
 
 ## 合格条件
 

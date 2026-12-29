@@ -33,7 +33,8 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
 ## 適用範囲
 
 - 種別 `Claude Code` の席。種別 `Codex CLI` の席の同じ値は [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) が持つ。値の見せ方は [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) が持つ。
-- CLI がステータスラインを走らせる時点と、JSON の欄名は Claude Code の公式 docs による。CLI が欄を改名すれば、その欄は「—」になる。受け入れた範囲である。
+- CLI がステータスラインを走らせる時点と、JSON の欄名は Claude Code の公式 docs による。CLI が欄を改名すれば、その欄は「—」になる。5 時間と週次の欄なら、使用率から読む「制限中」も出なくなる。受け入れた範囲である。
+- 自前の `--settings` をそのまま使う席（R-2）では、五つの欄は「—」のままで、使用率から読む「制限中」も出ない。受け入れた範囲である。
 - `rate_limits` は claude.ai の Pro / Max の契約でなければ届かず、`effort` はその欄を持たないモデルでは届かない。契約が在っても、最初の API の応答までは `rate_limits` が届かず、セッションの始めは `context_window.used_percentage` が null のことがある。そのときの欄は「—」である。
 
 ## 合格条件
