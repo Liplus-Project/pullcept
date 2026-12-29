@@ -36,6 +36,14 @@ const fail = (message) => {
   process.exit(1);
 };
 
+/**
+ * Remove a temporary folder when the check ends. A file in it may still be held
+ * for a moment (#816), so a busy one is retried a bounded number of times; one
+ * that stays held throws and fails the check.
+ */
+const removeOnExit = (dir) =>
+  process.on("exit", () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
 /** Every file under `dir`, as paths relative to it with `/`. */
 function walk(dir, base = dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((one) =>
@@ -83,7 +91,7 @@ if (sevenZip.error) {
 /** An MSI's files, unpacked without installing: its node.exe and sidecar/, once everything is found there. */
 function unpackMsi({ language, path }) {
   const image = mkdtempSync(join(tmpdir(), "pullcept-msi-"));
-  process.on("exit", () => rmSync(image, { recursive: true, force: true }));
+  removeOnExit(image);
   const unpack = spawnSync("msiexec", ["/a", path, "/qn", `TARGETDIR=${image}`], { stdio: "inherit", windowsHide: true });
   if (unpack.status !== 0) fail(`msiexec /a exited ${unpack.status} on the ${language} MSI`);
   const files = walk(image);
@@ -144,7 +152,7 @@ for (const msi of msis) {
 
   // A fresh home with no token file: the bridge has nothing to open and ends on EOF.
   const home = mkdtempSync(join(tmpdir(), "pullcept-bridge-home-"));
-  process.on("exit", () => rmSync(home, { recursive: true, force: true }));
+  removeOnExit(home);
   const bridge = await run(app, "webhook-bridge.mjs", "", { USERPROFILE: home, HOME: home });
   if (bridge.code !== 0 || /Cannot find (module|package)|ERR_MODULE_NOT_FOUND|package\.json/.test(bridge.stderr)) {
     fail(`the ${msi.language} MSI's sidecar/webhook-bridge.mjs exited ${bridge.code}: ${bridge.stderr}`);
