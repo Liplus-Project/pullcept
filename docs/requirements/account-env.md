@@ -12,13 +12,14 @@
 - **R-4 Windows 以外** — DPAPI の無い環境では暗号化せず、値のある欄の保存を理由を示して止め、保存済みの値は開けない。平文で保存する代わりの形は採らない。
 - **R-5 画面は値を持たない** — 欄に描くのはアプリの側が作った `名前=<隠し表示>` の行だけである。隠し表示は値の先頭（最大 10 文字）と末尾（最大 4 文字）を見せ、間を `...` で置く。先頭と末尾はそれぞれ値の 4 分の 1 を超えず、4 文字未満の値は `...` だけになる。数えるのは文字であり、バイトではない。
 - **R-6 出たままの行は元の値** — 名前がそのままで、値がその変数の隠し表示と同じ行は、保存済みの暗号文をそのまま使う。それ以外の行は打たれた値として暗号化して保存する。消した行の変数は消える。欄に触れていなければ暗号化の往復は起きない。欄の表示に失敗したときは欄を読み取り専用のまま残し、保存しても保存済みの変数を変えない。
-- **R-7 両端の引用符** — 同じ種類の引用符（`"` か `'`）一組で囲まれた値は、その一組を外して保存する。片方の端にしか無い引用符や、両端で種類の違う引用符は、行と名前を名指して保存を止める。出たままの行の判定は外す前の値で行う。
-- **R-8 隠し表示の書き換えを拒む** — 保存済みの名前（大文字小文字を区別しない）の行の値が、その隠し表示を書き換えたものに見えるとき（引用符を足した・外した、先頭と末尾を保ったまま `...` の周りを打ち直した）は、保存を止め、隠し表示をそのまま残すか本当の値を貼り直すよう促す。新しい変数の値や、`...` を含むだけの値は普通の値として保存する。
+- **R-7 両端の引用符** — 同じ種類の引用符（`"` か `'`）一組で囲まれた値は、その一組を外して保存する。片方の端にしか無い引用符や、両端で種類の違う引用符は、行と名前を名指して保存を止める。出たままの行の判定は外す前の値で行う。引用符で終わる値は、もう一方の種類の引用符で囲めば書ける（`"abc'"` は `abc'` になる）。
+- **R-8 隠し表示の書き換えを拒む** — 保存済みの名前（大文字小文字を区別しない）の行の値が、その隠し表示を書き換えたものに見えるとき（引用符を足した・外した、先頭と末尾を保ったまま `...` の周りを打ち直した）は、保存を止め、隠し表示をそのまま残すか本当の値を貼り直すよう促す。打ち直したと見るのは、長さが隠し表示より 4 文字を超えて長くないときだけである。隠し表示が `...` だけの短い値では、`...` そのもの（引用符付きを含む）だけを書き換えとみなす。新しい変数の値や、`...` を含むだけの値は普通の値として保存する。
 - **R-9 値を出さない** — 拒否もエラーもログも、行の番号と変数の名前だけを名指し、値を名指さない。
 - **R-10 開けない値** — 開けない値（別のユーザーや別の機械で暗号化されたもの、壊れたもの）は `（復号できません）` と描き、行は残す。そのままなら元の暗号文を保つ。そのアカウントの起動は、席を取る前に、変数の名前を名指して拒む。
 - **R-11 アプリの変数は書けない** — アプリが起動で置く変数（`crates/mcp-config` の `APP_LAUNCH_ENV` の一覧）を欄に書けば、保存を止める。起動ではアカウントの変数を先に、アプリの変数を後に置き、アプリの値が勝つ。
-- **R-12 子の実行ファイルは PATH から** — Windows では、アプリは起動の最初に自分のプロセスへ `NoDefaultCurrentDirectoryInExePath=1` を置き、すべての子がそれを継ぐ。名前だけのコマンドは作業ディレクトリより先に探さず、PATH だけから探す。この名前も `APP_LAUNCH_ENV` に在り、予約より前に保存された値は子へ届けず、継いだ値を上書きも削除もしない。
-- **R-13 起動の識別** — 起動した CLI のプロセスには、どのアカウント（`PULLCEPT_LAUNCHED_AS`）としてどの部屋（`PULLCEPT_ROOM_ID` と `PULLCEPT_LAUNCHED_ROOM`、どちらもトピックの id）で起動したかを載せる。サイドカーはこのうち `PULLCEPT_LAUNCHED_AS` と `PULLCEPT_LAUNCHED_ROOM` で起動した者を確かめる（[他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md) R-7）。部屋の id は、その起動が書いた登録の `env` の同じ名前の値と同じである。
+- **R-12 子の実行ファイルは PATH から** — Windows では、アプリは起動の最初に自分のプロセスへ `NoDefaultCurrentDirectoryInExePath=1` を置き、すべての子がそれを継ぐ。名前だけのコマンドは作業ディレクトリより先に探さず、PATH だけから探す。コマンドが絶対パスのアカウントは変わらない。この名前も `APP_LAUNCH_ENV` に在り、予約より前に保存された値は子へ届けず、継いだ値を上書きも削除もしない。
+- **R-13 起動の識別** — 起動した CLI のプロセスには、どのアカウント（`PULLCEPT_LAUNCHED_AS`）としてどの部屋（`PULLCEPT_ROOM_ID` と `PULLCEPT_LAUNCHED_ROOM`、どちらもトピックの id）で起動したかを載せる。サイドカーはこのうち `PULLCEPT_LAUNCHED_AS` と `PULLCEPT_LAUNCHED_ROOM` で起動した者を確かめる（[他の部屋の登録を起動しない](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/sibling-registrations.md) R-7）。部屋の id は、その起動が書いた登録の `env` の同じ名前の値と同じである。プロセスの環境しか読めない外部の hook は、アカウントと部屋の id の二つで自分の登録を選べる。
+- **R-14 Claude Code の計画ツール** — 種別 `Claude Code` の窓の「起動」の「計画ツール」は、この欄の `CLAUDE_CODE_ENABLE_TODO_TOOLS` の行をそのまま映す。オンにすると `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` の行を足し、オフにするとその名前の行を取り除く。欄に打ち込んだときも、その行の有無から決める。保存する項目は別に持たず、欄がまだ描かれていない間は操作できない。次の席の起動から効く。
 
 ## 適用範囲
 
@@ -35,6 +36,7 @@
 - **R-8** — 隠し表示から先頭の `"` だけを消して保存すると止まり、元の値が残る。
 - **R-10** — 別の機械で暗号化された値を持つアカウントは起動を拒まれ、理由に変数の名前だけが出る。
 - **R-11** — `PULLCEPT_ROOM_TOKEN=x` を書いて保存すると止まる。
+- **R-14** — 「計画ツール」をオンにすると欄に `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` が入り、オフにすると消える。欄にその行を打つとオンになる。
 
 ## 確認方法
 
@@ -51,6 +53,7 @@
 - **R-11** — `account-env` の `settle_refuses_a_name_the_app_sets_itself`。`mcp-config` の `optional_nickname_has_no_original_name_alias`（一覧に在る名前）。
 - **R-12** — `mcp-config` の `optional_nickname_has_no_original_name_alias`（`NO_CWD_EXE_ENV` が一覧に在ること）。子が継ぐこと、保存された値を届けないこと、作業ディレクトリから探さないことは `src-tauri` の `claude_requirements_tests::a_bare_command_is_found_on_path_and_not_in_the_working_directory`。アプリが起動の最初に自分のプロセスへ置くことは未（`run` は窓を開くため、CI では走らない）。
 - **R-13** — `mcp-config` の `registers_the_room_server_when_no_config_exists`（登録の `PULLCEPT_ROOM_ID` と一覧の名前）。
+- **R-14** — `tests/account-dialog.browser.test.mjs`「account save stays open, retries preserve identity and Codex options」。欄が描かれるまで操作できないことは `src/account-dialog.ts` の `drawDialogEnv` をコードで確かめる。
 
 ## 実現
 
@@ -58,4 +61,4 @@
 - [crates/mcp-config/src/lib.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/lib.rs) — アプリの変数の一覧（`APP_LAUNCH_ENV`）、`NO_CWD_EXE_ENV`、`ROOM_ID_ENV`
 - [src-tauri/src/config.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/config.rs) — 窓との受け渡し（`account_env_text`・`seal_account_env`）、起動で開く（`open_account_env`）
 - [src-tauri/src/pty.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/pty.rs) — 子のプロセスの環境（`spawn_pty_with_env`）
-- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 「環境変数」の欄
+- [src/account-dialog.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/account-dialog.ts) — 「環境変数」の欄、「計画ツール」のスイッチ（書き換えは [src/codex-plan.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/codex-plan.ts)）

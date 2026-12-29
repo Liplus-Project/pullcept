@@ -109,3 +109,4 @@
 
 - [[部屋の判断の理由|records-room-decisions]]
 - [[画面の判断の理由|records-screen-decisions]]
+- [[起動とアカウントの判断の理由|records-account-decisions]]

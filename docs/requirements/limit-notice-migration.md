@@ -14,14 +14,14 @@
   - それ以外（印の無い旧い起動、一般の API エラー）は、退避した元の処理へ本文をそのまま渡す。
   - 旧い予約の `-Resume` の呼び出しは、task 名・登録の server 名・project の絶対 path の組が移行設定の抑止の一覧に完全に一致するものだけ何もせず、それ以外は元の処理へ渡す。
   - 自分の失敗で hook を失敗させない。
-- **R-4 移行の installer** — `scripts/install-notify-stop-migration.ps1` は人が明示に実行するもので、アプリの起動では走らない。`-WhatIf` で対象を確かめられる。実行すると次の順で行う。
+- **R-4 移行の installer** — `scripts/install-notify-stop-migration.ps1` は人が明示に実行するもので、アプリの起動では走らない。対象の hook を `-HookPath`、抑止の一覧の JSON を `-SuppressedResumeFile` で渡す（例 `.\scripts\install-notify-stop-migration.ps1 -HookPath '<hook の絶対 path>' -SuppressedResumeFile .\selected-resume-scopes.json -WhatIf`）。`-WhatIf` を付けると対象を確かめるだけで、外すと実行する。実行すると次の順で行う。
   1. 元の hook を同じフォルダの一意な名前（`<hook>.legacy-<時刻>-<guid>.ps1`）にバイト一致で退避し、ハッシュで確かめる。退避したファイルは以後変えない。
   2. 退避の写しから実行用の `.fallback.ps1` を作り、旧い予約の式（既知の一つの形）だけ、予約先を元の hook の path（つまり wrapper）に向ける。知らない予約の式なら元の hook を変えずに止まる。
   3. 退避先・実行用の path・抑止の一覧を `<hook>.pullcept.json` に保存する。抑止の一覧は人が渡す JSON 配列で、各項目は `task`・`server`（`pullcept-room-` で始まる）・`project` の三つを要し、欠ければ止まる。
   4. wrapper を元の hook の場所に置く。
   
   `<hook>.pullcept.json` が既にあれば、もう一度の移行は拒んで元の退避を保つ。settings.json やほかの hook は編集せず、予約された task を一括で消さない。戻すときは、表示された退避を元の hook の path へ戻し、確かめた後に `.pullcept.json` を除く。
-- **R-5 移行の手順** — まず対応したアプリで、新しい親・子の知らせと解除予定が本体の発言で出ることを確かめる。続いて既存の hook をレビューし、抑止したい旧い予約の task 名・server 名・project の絶対 path の組だけを抑止の一覧に書く。別のトピックや過去の未移行の予約を一括で選ばない。抑止するのは、実機で本体の知らせを確かめた停止だけにする。
+- **R-5 移行の手順** — まず対応したアプリで、新しい親・子の知らせと解除予定が本体の発言で出ることを確かめる。続いて既存の hook をレビューし、抑止したい旧い予約の task 名・server 名・project の絶対 path の組だけを抑止の一覧に書く。別のトピックや過去の未移行の予約を一括で選ばない。抑止するのは、実機で本体の知らせを確かめた停止だけにする。旧い予約をアプリが引き継いで知らせる保証は無い。
 
 ## 適用範囲
 

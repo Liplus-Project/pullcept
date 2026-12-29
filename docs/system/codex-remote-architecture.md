@@ -58,6 +58,13 @@ Codex の席をスマホから続けるための server・関所・資格の置�
 
 server 自身は保存先のログ DB に接続ごとの要求を記録している。`held` の行の pid と時刻から、その server のプロセスの行を引ける。
 
+引き方（CLI 0.170.0、2026-11-22 に見た形）:
+
+- ログ DB は `sqlite_home` の `logs_2.sqlite` の表 `logs` で、`RUST_LOG` に関係なく書かれる。行の `process_uuid` は `pid:<pid>:` で始まる。
+- 接続の相手は span の `app_server.client_name` で分かる。見張りは `pullcept`、TUI は `codex-tui`、子の会話の取り直しは `pullcept-seat-scope`、スマホは `codex_chatgpt_android_remote` などである。スマホの通知用の購読は、要求の id が `__slingshot_backend_notification_thread_resume__:` で始まる。
+- 会話を開き直した接続は `app-server request: thread/resume connection_id=ConnectionId(<n>)` の行、閉じた時は `thread <id> has no subscribers and is idle; shutting down` の行で分かる。
+- 会話を持たない行はプロセスごとに 1000 行しか残らず、使っている間は十数分で古い行が消える。server が終われば、そのプロセスの行はそれ以上消えない。
+
 ## 機能と部品の対応
 
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |

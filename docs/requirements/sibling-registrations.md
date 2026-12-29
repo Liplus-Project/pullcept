@@ -14,7 +14,7 @@
 - **R-6 走る行の表示にも載る** — アカウントの窓の走る行の表示にも同じ名指しが載る。表示は作業ディレクトリの欄が指すディレクトリを読み、そこに `.mcp.json` が読めなければ何も名指さない。
 - **R-7 サイドカーが起動した者を確かめる** — サイドカーは、自分を起動した CLI のプロセスから受け継いだ `PULLCEPT_LAUNCHED_AS`（起動したアカウント）と `PULLCEPT_LAUNCHED_ROOM`（起動したトピック）を、自分のエントリの `PULLCEPT_ACCOUNT_ID` と `PULLCEPT_ROOM_ID` と比べる。アカウントが違うとき、アカウントを名指すエントリで部屋が違うとき、部屋に入らない。名指しを読んでから CLI がファイルを読むまでの間に別の起動が足したエントリも、これで閉じる。
 - **R-8 アプリが起動していない CLI** — `PULLCEPT_LAUNCHED_AS` を持たない CLI（共有ディレクトリで手で起動した `claude` など）が起動したサイドカーは、アカウントを名指すエントリなら部屋に入らない。アカウントを名指さないエントリを、アカウントを持たない起動が読んだときは一致とみなし、アカウントを持たない接続として入る。
-- **R-9 断ったサイドカー** — 断ったサイドカーは部屋のソケットを開かず、終了もしない。理由を stderr に `room socket: not joining: …` として残す。部屋のアドレスを持たないサイドカーにはこの突き合わせをせず、アドレスが無いことを理由として言う。
+- **R-9 断ったサイドカー** — 断ったサイドカーは部屋のソケットを開かず、`instructions` を持たず、道具の一覧を空にする。終了はしない。理由を stderr に `room socket: not joining: …` として残す。部屋のアドレスを持たないサイドカーにはこの突き合わせをせず、アドレスが無いことを理由として言う。
 - **R-10 名指しは残す** — 突き合わせがあっても R-1 の名指しは続ける。名指しは CLI が起動するサイドカーの数を減らし、突き合わせは名指しで閉じない分だけを閉じる。
 
 ## 適用範囲
@@ -39,7 +39,7 @@
 - **R-3**・**R-4** — `mcp-config` の `the_siblings_are_read_from_the_file_as_the_registration_leaves_it`、`a_config_that_is_not_json_is_refused_before_anything_is_written`。
 - **R-5** — `mcp-config` の `a_sibling_registration_puts_settings_on_a_line_with_no_character`、`settings_written_by_hand_is_visible_to_the_caller`。拒否の文面は `src-tauri` の `session::sibling_requirements_tests::a_launch_with_its_own_settings_is_refused_for_the_reason_that_needs_the_flag`。
 - **R-6** — `src-tauri` の `session::sibling_requirements_tests::the_shown_line_names_the_siblings_of_the_directory_in_the_form`。
-- **R-7**・**R-8**・**R-9** — `sidecar/test/round-trip.test.mjs`「a registration started by another account's CLI stays out of the room」「a registration started by a CLI the app did not launch stays out of the room」「a registration started by the same account in another topic stays out of the room」。
+- **R-7**・**R-8**・**R-9** — `sidecar/test/round-trip.test.mjs`「a registration started by another account's CLI stays out of the room」「a registration started by a CLI the app did not launch stays out of the room」「a registration started by the same account in another topic stays out of the room」。道具と `instructions` を出さないことは、同じ断り方（`SEAT_REFUSAL`）を通る `sidecar/test/admission.test.mjs`「real MCP parent admitted before initialize, child empty, same sidecar reconnects」。
 - **R-10** — `mcp-config` の `a_live_sibling_is_still_named_though_its_sidecar_would_refuse_the_launch`。
 
 ## 実現
