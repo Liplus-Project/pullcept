@@ -1707,7 +1707,7 @@ pub(crate) fn start_session_with_policy(
             mcp_config::codex::app_server::plan(&mcp_config::codex::transport_options(&account.args)?)?;
         }
     }
-    if let Err(flag) = reject_incompatible_flags(&launch_line.args) {
+    if let Err(flag) = reject_incompatible_flags(account.kind.cli(), &launch_line.args) {
         return Err(format!(
             "Account \"{name}\" passes {flag}, which stops the session reading what is typed into its terminal, \
              and every room post reaches a session typed there. Remove it from the launch options."

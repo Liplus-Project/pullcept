@@ -896,8 +896,8 @@ fn one_seat_per_topic_is_decided_before_anything_is_written_and_freed_by_the_ter
     assert_eq!(seated().len(), 1);
 }
 
-/// account-env R-10, launch-field-check R-3 and working-directory R-2: the
-/// refusal says why, names no value, and leaves no seat and no file.
+/// account-env R-10, launch-field-check R-3, launch-options R-9 and
+/// working-directory R-2: the refusal says why, names no value, and leaves no seat and no file.
 #[test]
 fn a_launch_that_cannot_stand_is_refused_by_name_before_the_seat_is_taken() {
     let claude = Claude::new();
@@ -924,6 +924,8 @@ fn a_launch_that_cannot_stand_is_refused_by_name_before_the_seat_is_taken() {
         let refused = refuse(json!({"cwd": cwd}));
         assert!(refused.contains("has no working directory"), "{refused}");
     }
+    let short_print = refuse(json!({"args": ["-p"]}));
+    assert!(short_print.contains("passes -p,"), "{short_print}");
 }
 
 /// account-env R-12: what the app's own process carries reaches the child as
