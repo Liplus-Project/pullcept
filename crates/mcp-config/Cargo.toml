@@ -6,10 +6,9 @@ authors = ["Liplus Project Contributors"]
 license = "Apache-2.0"
 edition = "2021"
 
-# Deliberately free of tauri. This crate writes into the user's own project
-# directory, which is the part of Pullcept that most needs test coverage,
-# and a test binary that links the tauri dependency tree does not load on the
-# GNU target (see the CI note in docs/5-development.md).
+# Kept independent of Tauri so its logic can be tested without building
+# the Tauri dependency tree. See docs/system/development-architecture.md.
+# This crate writes into the user's own project directory and needs test coverage.
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

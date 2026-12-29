@@ -6,9 +6,9 @@ authors = ["Liplus Project Contributors"]
 license = "Apache-2.0"
 edition = "2021"
 
-# Deliberately free of tauri, for the reason docs/5-development.md gives under
-# テストの配置: a test binary that links the tauri dependency tree does not load
-# on the GNU target. What is here is the part that holds a person's secrets —
+# Kept independent of Tauri so its logic can be tested without building
+# the Tauri dependency tree. See docs/system/development-architecture.md.
+# What is here is the part that holds a person's secrets —
 # how a value is sealed, and what of it is ever shown — and that is the part
 # least fit to be left to "read it and check" (#163).
 
