@@ -41,6 +41,8 @@
 
 画面のテストは実際の CLI も Tauri も起動しない。キーと描画（Enter で送ること、入力規則、日本語入力など）は実機で見る。
 
+Claude Code の席の会話の記録を実機の確認の証拠にする時は、アプリを起動する環境から `CLAUDE_CODE_CHILD_SESSION` を外す。付いたままだと、起動した CLI は会話の記録を残さない（2026-08-30 に見た動き。今の版では確かめ直していない）。アプリはこの変数を外さない。
+
 ### HTML のプレビューの試験
 
 `npm run preview:test` は Windows の通常の Edge の配置から実行ファイルを探し、別の配置では `PREVIEW_BROWSER` で指す。ブラウザが無ければ skip せずに失敗する。CI に入っている。CSP が止めた試行は DevTools に出ても通信の成立とは数えず、外部 scheme は CSP による失敗、local file は opaque frame による失敗であることを別に検査する。`PREVIEW_SCREENSHOTS` を指すと最後に横の領域と独立ウィンドウの画像を保存する。
