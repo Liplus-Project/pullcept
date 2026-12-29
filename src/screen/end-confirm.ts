@@ -31,10 +31,11 @@ export function createEndConfirm(deps: Dependencies) {
    *
    * Separate from `quitAnswer`, which is only set once the app has answered who
    * is running — the window can be closed again inside that gap, and a flag that
-   * is not up yet would let a second decision start. The title bar is the native
-   * one (`tauri.conf.json` leaves `decorations` at its default), so its `✕` sits
-   * outside the webview and stays clickable while the modal is up: a second close
-   * while the question stands is a normal thing to do, not a corner.
+   * is not up yet would let a second decision start. The title bar is this
+   * screen's own (`tauri.conf.json` sets `decorations` to false), so the modal
+   * covers its `✕`, but Alt+F4 and the OS's own close still reach the window
+   * while the modal is up: a second close while the question stands is a normal
+   * thing to do, not a corner.
    */
   let quitPending = false;
 
