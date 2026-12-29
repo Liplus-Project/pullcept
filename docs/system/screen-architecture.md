@@ -162,4 +162,4 @@ GPL など縛りの強いものは入れない。採用した版ごとの名前�
 | [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md) | `participant-details.ts`・`codex-plan.ts` | `work_status.rs` |
 | [アカウントの窓の見た目](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-dialog-view.md) | `account-dialog.ts` | — |
 
-`src-tauri` の単体テストは CI で走らない。画面の判断のうち CI で確かめるものは、`sidecar/test/` のテスト（画面のモジュールを Node で読む）と `tests/*.browser.test.mjs`（製品の `index.html` とスタイルを Chromium で開く）に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。
+`src-tauri` の単体テストは、名前に `requirements_tests::` を含むもの（`scripts/test-tauri-codex.mjs`、CI の「Test the native Codex seat requirements」）と `activity_probe.rs` のもの（CI の「Test activity probe bounds and process locking」）だけが CI で走る。画面の判断のうち CI で確かめるものは、`sidecar/test/` のテスト（画面のモジュールを Node で読む）と `tests/*.browser.test.mjs`（製品の `index.html` とスタイルを Chromium で開く）に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。
