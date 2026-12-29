@@ -55,7 +55,7 @@
 - **R-8** — `topic-index` の `a_long_topic_keeps_every_post_in_one_file`（床の保持窓より多い発言が一つのファイルにすべて残ること）。
 - **R-9** — 未（画面が読むトピックを名指すことは `room_topic_log` の引数の形であり、テストで確かめる振る舞いが無い）。
 - **R-10** — `src-tauri` の `room_log::requirements_tests::the_log_from_before_topics_becomes_one_topic_with_every_line`。写しへの退避（移せないとき）は未（同じボリュームの中では起こせない）。
-- **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実機の `logs/main/` での取り込みは未（利用者の記録を CI に持ち込めない）。
+- **R-11** — `topic-index` の `an_old_jsonl_is_carried_in_and_set_aside_unchanged`、`a_jsonl_left_after_its_rows_went_in_is_only_set_aside`、`an_append_to_a_topic_with_an_old_jsonl_comes_after_its_posts`。実際の記録の取り込みは CI では未（利用者の記録を持ち込めない）。実機では 2026-12-08 に、2528 行の `.jsonl` が全行取り込まれ、元のファイルが退避されたことを確かめた（[#687](https://github.com/Liplus-Project/pullcept/issues/687)）。
 - **R-12** — `topic-index` の `deleting_takes_the_sqlite_file_and_every_old_jsonl`。
 - **R-13** — `topic-index` の `the_first_posts_of_a_topic_go_in_while_it_is_read`、`a_post_waits_for_what_is_in_the_way_of_the_switch`、`a_post_that_cannot_be_written_in_time_is_answered_as_a_failure`、`reading_a_file_with_no_tables_yet_prepares_nothing`。
 - **R-14** — 未（書いている途中でプロセスや電源が落ちることを CI で起こさない）。読んでいる間も追記が入ることは R-13 のテスト。

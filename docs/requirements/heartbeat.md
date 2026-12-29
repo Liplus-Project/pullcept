@@ -33,9 +33,11 @@
 ## 確認方法
 
 - **R-1**・**R-2** — `sidecar/test/frontend-lifecycle.test.mjs`「heartbeat: legacy accounts are off at 30 minutes from 07:00 with no instruction, values round-trip, saved off for other kinds (#683, #777)」。項目が `Claude Code` と `Codex CLI` にだけ在ることは `tests/account-dialog-view.browser.test.mjs`「account-dialog-view R-5: …」。`mcp-config` の `heartbeat_missing_is_off_with_defaults_and_saved_values_survive`、`saved_values_are_read_within_range`。
-- **R-3**〜**R-5** — `mcp-config` の `heartbeat::tests`（`a_free_seat_gets_one_heartbeat_per_interval`、`a_busy_seat_is_skipped_and_nothing_is_saved_up`、`nothing_is_handed_before_the_start_of_day`、`off_or_gone_seats_are_forgotten_and_start_over`、`changed_settings_start_the_seat_over`、`seats_seen_together_have_different_first_times`）と、`codex::prompt_turn` の `ready_needs_a_free_line_and_an_idle_thread`。席の空きの読み取りと配送は未（実機で `logs/heartbeat.log` を見る）。
-- **R-7** — `mcp-config` の `heartbeat::tests` の `the_instruction_follows_the_word_and_blank_is_the_word_alone`（文面の組み立て）。席に届く文面は未（実機）。
-- **R-6**、**R-8**、**R-9** — 未（実機）。
+- **R-3**〜**R-5** — `mcp-config` の `heartbeat::tests`（`a_free_seat_gets_one_heartbeat_per_interval`、`a_busy_seat_is_skipped_and_nothing_is_saved_up`、`nothing_is_handed_before_the_start_of_day`、`off_or_gone_seats_are_forgotten_and_start_over`、`changed_settings_start_the_seat_over`、`seats_seen_together_have_different_first_times`）と、`codex::prompt_turn` の `ready_needs_a_free_line_and_an_idle_thread`。席の空きの読み取りと配送は CI では未。実機では 2026-12-09 に、30 分おきの配送と、作業中・開始時刻前の飛ばしを `logs/heartbeat.log` と席で確かめた（[#683](https://github.com/Liplus-Project/pullcept/issues/683)）。利用上限中の飛ばしは実機でも未。
+- **R-7** — `mcp-config` の `heartbeat::tests` の `the_instruction_follows_the_word_and_blank_is_the_word_alone`（文面の組み立て）。席に届く文面は CI では未。実機では、一語だけの文面を 2026-12-17 に（[#683](https://github.com/Liplus-Project/pullcept/issues/683)）、指示文の付いた文面を 2026-12-28 に（[#792](https://github.com/Liplus-Project/pullcept/issues/792)）確かめた。
+- **R-6** — CI では未。`Claude Code` の席に `message_id` の無い `app` の入力として届き、部屋の投稿にならないことは、実機で 2026-12-17 に確かめた（同上）。
+- **R-8** — 未（実機）。
+- **R-9** — CI では未。`delivered`・`skipped busy`・`skipped before_start` の行は実機で確かめた（同上）。
 
 ## 実現
 

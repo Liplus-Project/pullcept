@@ -25,7 +25,7 @@
 - 複数の席で進める作業では、作業名・参照・進捗をメモに残し、進むたびに更新し、終わったら完了にできる。作業メモの登録は自動ではなく、メモは排他の錠でもない。相手の状況や担当は部屋で直接確かめる。
 - 計画の欄を誰に出すか（Claude Code の席は計画のツールのスイッチ、環境変数 `CLAUDE_CODE_ENABLE_TODO_TOOLS`。Claude Code 2.1.304 は、この変数が無ければ計画の道具を持たない）は [参加者の作業と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/participant-details.md) R-7 が持つ。
 - 計画の知らせの形の根拠は CLI 0.162.1 の安定版の schema であり、実機での受信の観測ではない。
-- R-8 は同梱の `github-webhook-mcp` で観測の契約を持つ版だけに当たる。持たない版では観測を取らず、未対応と出す。
+- R-8 は同梱の `github-webhook-mcp` で観測の契約を持つ版（0.12.1 から）だけに当たる。持たない版では観測を取らず、未対応と出す。
 
 ## 合格条件
 

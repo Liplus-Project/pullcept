@@ -28,7 +28,7 @@
 
 ## 確認方法
 
-- **R-1** — `tests/window-chrome.browser.test.mjs`「app-quit R-1, R-4, R-5: …」（「終了」で `kill_all_ptys` と `destroy` が呼ばれること）と R-6 のテスト。CLI のプロセスが実際に残らないことは未（実機）。
+- **R-1** — `tests/window-chrome.browser.test.mjs`「app-quit R-1, R-4, R-5: …」（「終了」で `kill_all_ptys` と `destroy` が呼ばれること）と R-6 のテスト。CLI のプロセスが実際に残らないことは CI では未（実機では 2026-08-26 に一度確かめた。[画面の判断の理由](https://github.com/Liplus-Project/pullcept/blob/main/docs/records/screen-decisions.md)「終了の確認」）。
 - **R-2**・**R-3** — `tests/window-chrome.browser.test.mjs`「app-quit R-2, R-3: …」。
 - **R-4**・**R-5** — `tests/window-chrome.browser.test.mjs`「app-quit R-1, R-4, R-5: …」。
 - **R-6** — `src-tauri` の `pty::quit_requirements_tests::the_sweep_ends_every_session_in_the_map_and_goes_on_past_a_failed_kill`。

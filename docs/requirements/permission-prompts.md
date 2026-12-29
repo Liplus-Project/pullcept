@@ -23,6 +23,7 @@ Claude Code の席が許可の画面で止まったとき、画面の人が部�
 
 - Claude Code の席の許可の確認。app-server 方式の Codex の席の承認に部屋から答えることは対象外である。
 - R-9〜R-12 は [発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) R-8 の詳細である。
+- 待ちの終わりは hook と端末のキーから読むので、終わりの知らせが届かなければ、次の知らせかキーが来るまで、部屋の発言は預かったままになる。時間では放さない。
 
 ## 合格条件
 
