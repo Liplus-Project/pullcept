@@ -26,15 +26,15 @@ Claude Code の席が何を使って走っているか（モデル・エフォ�
   | 5 時間・週次のリセット | `rate_limits.five_hour.resets_at` / `rate_limits.seven_day.resets_at`（Unix 秒。`epoch_seconds`） |
 
 - **R-10 無い欄は無いまま** — 見つからない欄は 0 にせず、無いものとして画面へ渡す。JSON として読めない本文は何も変えず、パネルは前の値のままである。
-- **R-11 ログイン欄はファイルから** — パネルの「ログイン」欄は、ステータスラインではなく CLI のログイン情報のファイルから出す。その席の設定ディレクトリ（`CLAUDE_CONFIG_DIR`、アプリの環境、`~/.claude` の順）の `.claude.json` を読み、既定の `~/.claude` だけはホームの `~/.claude.json` を読む。読むのは `oauthAccount` の `accountUuid` と、表示名としてのメールアドレス（`emailAddress`。無ければ `displayName`）だけである。報告が届くたびにファイルの更新時刻を見て、変わったときだけ読み直す。
-- **R-12 更新は席が動いたときだけ** — 値はステータスラインが走ったとき（セッションの開始、アシスタントの発言など CLI が決める時点）にだけ変わる。止まっている間とセッションが終わった後は最後の値のまま残す。席の見張りは、端末が走っている間、最後の値を毎秒画面へ送り直し、再読み込みした画面もそれを受け取る。
+- **R-11 ログイン欄はファイルから** — パネルの「ログイン」欄は、ステータスラインではなく CLI のログイン情報のファイルから出す。その席の設定ディレクトリ（`CLAUDE_CONFIG_DIR`、アプリの環境、`~/.claude` の順）の `.claude.json` を読み、既定の `~/.claude` だけはホームの `~/.claude.json` を読む。読むのは `oauthAccount` の `accountUuid` と、表示名としてのメールアドレス（`emailAddress`。無ければ `displayName`）だけである。報告が届くたびにファイルの更新時刻を見て、変わったときだけ読み直す。`CLAUDE_CONFIG_DIR` を持たない席どうしは同じファイルを読むので、同じログインとして出る。
+- **R-12 更新は席が動いたときだけ** — 値はステータスラインが走ったとき（セッションの開始、アシスタントの発言、`/compact` の完了、許可モードの変更など CLI が決める時点）にだけ変わる。止まっている間とセッションが終わった後は最後の値のまま残す。席の見張りは、端末が走っている間、最後の値を毎秒画面へ送り直し、再読み込みした画面もそれを受け取る。値は起動の端末の id を持ち、画面はその席の今の端末の値だけを採る。
 - **R-13 利用者のステータスラインは出ない** — `statusLine` は `--settings` の層が丸ごと勝つため、このアプリから起動した席では利用者が書いたステータスラインは出ない。二つを合成しない。
 
 ## 適用範囲
 
 - 種別 `Claude Code` の席。種別 `Codex CLI` の席の同じ値は [Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md) が持つ。値の見せ方は [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) が持つ。
 - CLI がステータスラインを走らせる時点と、JSON の欄名は Claude Code の公式 docs による。CLI が欄を改名すれば、その欄は「—」になる。受け入れた範囲である。
-- `rate_limits` は claude.ai の Pro / Max の契約でなければ届かず、`effort` はその欄を持たないモデルでは届かない。そのときの欄は「—」である。
+- `rate_limits` は claude.ai の Pro / Max の契約でなければ届かず、`effort` はその欄を持たないモデルでは届かない。契約が在っても、最初の API の応答までは `rate_limits` が届かず、セッションの始めは `context_window.used_percentage` が null のことがある。そのときの欄は「—」である。
 
 ## 合格条件
 

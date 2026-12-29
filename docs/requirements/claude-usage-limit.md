@@ -28,6 +28,7 @@ Claude Code の席の親セッションが利用上限で止まったこと、�
 ## 適用範囲
 
 - 種別 `Claude Code` の席。親の停止は記録から読み、ステータスラインの使用率の 100% から読む「制限中」（[席の様子](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/seat-activity.md) R-3）とは別である。
+- Claude Code には制限を問い合わせる口が無い。ログイン先が替わっても聞き直さず、「制限中」は次の正常な応答で外れる。
 - 記録の行の形（`isApiErrorMessage`・`error`・`quotaLimits`）は Claude Code の公開仕様ではなく、実際の記録で観測した形である。
 - アカウントが再開の指示を切っているときの知らせの違いは [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md) が持つ。
 - 実機での親の制限 → 再開 → 正常な応答の確認は、合成試験の成功だけでは完了としない。

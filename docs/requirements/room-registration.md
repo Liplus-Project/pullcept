@@ -13,7 +13,7 @@
 - **R-5 前回の実行の残りを消す** — 登録のたびに、鍵が `pullcept-room` で始まり、`env` の `PULLCEPT_ROOM_URL` が今の部屋のアドレスと異なるエントリを消す。今のアドレスを持つエントリ（同じ実行の別の席）は残す。`PULLCEPT_ROOM_URL` を持たないエントリは、名前が前方一致しても消さない。
 - **R-6 自分の一本を承認する** — 起動の行の `--settings` に `enabledMcpjsonServers` を載せ、この起動自身の一本（このアカウントのこの部屋のエントリ）を承認する。新規の行にも再開の行にも載る。承認は `--dangerously-skip-permissions` の有無に依らない。
 - **R-7 承認をファイルに書かない** — 承認はその起動にだけ効くインラインの値であり、作業ディレクトリの `settings.local.json` に書かない。
-- **R-8 拒否は覆さない** — 利用者が CLI の確認で拒んだ名前（`settings.local.json` の `disabledMcpjsonServers`）は、行に承認を載せても覆らない。そのファイルはアプリが書き換えない。
+- **R-8 拒否は覆さない** — 利用者が CLI の確認で拒んだ名前（`settings.local.json` の `disabledMcpjsonServers`）は、行に承認を載せても覆らない。その席は部屋に繋がらない。そのファイルはアプリが書き換えない。
 - **R-9 自前の `--settings` の行** — 起動オプションに自前の `--settings` があり、ほかに載せるもの（キャラクター・止める登録）が無い行には承認を載せず、そのまま使う。承認のために二つの `--settings` の拒否（[起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md) R-4）を広げない。
 
 ## 適用範囲
