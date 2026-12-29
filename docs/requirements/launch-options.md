@@ -14,10 +14,12 @@
 - **R-6 汎用の CLI と id** — 種別 `CLI（汎用）` にはセッション id の作法が無い。起動オプションに `{session_id}` を書けば、新しいセッションを始めるときにアプリが決めた UUID がそこへ入り、書かなければ id は配られない。
 - **R-7 差し込みは一度だけ** — id の差し込みは行を組み立て終えてから一度だけ行う。種別が載せた置換子と人が書いた置換子は同じ一つの置換子である。既に id の置き場を持つ行（再開の行、自分でフラグを書いた行）へ、種別の側から二本目を足さない。
 - **R-8 載せられない欄は落とす** — `cmd.exe` が反応する文字を持つ引数が一つでもあれば、起動オプションの欄ごと載せずに起動する。起動は止めない。アプリが足すもの（`--settings`・`--session-id`）は残る。落ちた欄にだけ `{session_id}` が在った起動には id を配らず、トピックにも記録しない。
+- **R-9 端末を読まなくするフラグは拒む** — 起動の行に `--print`・`--input-format`・`--output-format` のどれかがあれば（`--output-format=…` の形も）、フラグを名指して起動を止める。黙って外さない。部屋の発言は端末へ打たれるので、端末の入力を読まない起動には何も届かない（[発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) R-2）。
 
 ## 適用範囲
 
 - 種別 `Claude Code` と `CLI（汎用）` の起動オプション。種別 `Codex CLI` の起動オプションの扱いは [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) と [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) が持つ。再開の行は [再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md) が持つ。
+- 欄ごと落ちた起動（R-8）は、落ちたフラグの分だけ動きが変わる。`--dangerously-skip-permissions` を書いていた席は、その起動だけ許可の確認で止まる。
 
 ## 合格条件
 
@@ -26,6 +28,7 @@
 - **R-4** — キャラクターを持つアカウントの起動オプションに `--settings` を書くと、起動が拒まれる。
 - **R-6** — `CLI（汎用）` の起動オプションに `--session-id={session_id}` と書くと、そこに UUID が入る。
 - **R-8** — `--add-dir C:/Program(1)` を書いたアカウントは起動し、行にはその人のオプションが無く、`--settings` と `--session-id` は残る。
+- **R-9** — 起動オプションに `--print` を書いたアカウントの起動が、フラグの名前を出して止まる。
 
 ## 確認方法
 
@@ -36,6 +39,7 @@
 - **R-6** — `mcp-config` の `a_session_id_is_substituted_wherever_the_account_wrote_it`、`a_session_id_is_substituted_inside_one_argument_too`、`options_with_no_placeholder_declare_no_session_id`、`options_naming_the_placeholder_declare_a_session_id`。
 - **R-7** — `mcp-config` の `a_line_that_already_names_the_flag_is_not_given_a_second_one`。
 - **R-8** — `mcp-config` の `launch_options_the_line_cannot_carry_are_left_off_whole_and_the_launch_stands`、`what_the_console_acts_on_is_refused_and_what_it_reads_as_written_is_not`。
+- **R-9** — `mcp-config` の `rejects_flags_that_stop_the_terminal_being_read`、`rejects_an_incompatible_flag_written_with_an_equals_sign`、`accepts_arguments_that_do_not_touch_that_axis`。
 
 ## 実現
 

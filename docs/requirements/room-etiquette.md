@@ -37,7 +37,7 @@
 
 ## 確認方法
 
-- **R-1**〜**R-4**・**R-7**・**R-8** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（作法と道具の説明を全文で照合し、長さの上限と札の綴りを Rust の定数と突き合わせる）。
+- **R-1**〜**R-4**・**R-7**・**R-8** — `sidecar/test/round-trip.test.mjs`「say_to_room reaches the room, and the room pushes nothing back」（作法と道具の説明を全文で照合し、長さの上限と札の綴りを Rust の定数と突き合わせる。R-3 の項目は冒頭の 512 字の中にあることも見る）。
 - **R-2** — 同上。さかのぼりの二つの形は同ファイルの「a session seated in a topic that already holds posts is told so」。
 - **R-5** — `sidecar/test/room-requirements.test.mjs`「room-etiquette R-5: the manners and every tool description are written in short English」（日本語の文字が無いこと、`=` と `->` の断片の書き方）。特定のモデルだけに通じる略記を使わないことは機械で判定できず、未。
 - **R-6** — `sidecar/test/room-requirements.test.mjs`「room-etiquette R-6: a seat is told its nickname and original name, signs with the original, and hears a rename」。

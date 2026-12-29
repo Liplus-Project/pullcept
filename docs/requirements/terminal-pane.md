@@ -26,6 +26,7 @@
 - 診断面と、その中の端末。セッションの値は [セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md)、アプリの終了は [アプリの終了](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/app-quit.md) が持つ。
 - 端末の出力から部屋へ読むものは無い（[発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) R-9）。
 - 画面の再読み込みの後に席から繋ぎ直した端末に戻るのは、出力・入力・終了だけである。それまでのスクロールバックは消えた端末にだけあり、戻らない。
+- 終了した端末は、タブを閉じるまで出力をメモリに持つ（R-12）。閉じずに置いたタブの分だけ、メモリを使い続ける。
 
 ## 合格条件
 
@@ -54,7 +55,7 @@
 - **R-11** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-11: …」。
 - **R-12** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-12: …」。
 - **R-13** — `tests/display-terminal.browser.test.mjs`「terminal-pane R-13: …」。
-- **R-14** — `portable-pty-patch` の `conpty_exit` のテスト（子が自分で終わっても出力は終わらず、master を捨てると終わること）。
+- **R-14** — `portable-pty-patch` の `conpty_exit` のテスト（子が自分で終わっても出力は終わらず、master を捨てると終わること。別のスレッドが待っている子を複製した killer で止めると、待ちが返ること）。
 
 ## 実現
 

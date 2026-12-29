@@ -25,7 +25,7 @@
 
 - **R-1** — `sidecar/test/screen-static.test.mjs`「app-icon R-1: …」。
 - **R-2** — `sidecar/test/screen-static.test.mjs`「app-icon R-2: …」（`bundle.icon` の名前と、PNG と `icon.ico` の各サイズの四隅が透明であること）。`tauri icon` で SVG から作り直したことは未（作り方の手順であり、出来上がったファイルからは区別できない）。
-- **R-3** — CI の「Check native Windows large icon lifetime」（`scripts/window-icon-check`）。
+- **R-3** — CI の「Check native Windows large icon lifetime」（`scripts/window-icon-check`）。今の ICO を埋め込んだ別の exe で製品と同じ関数を呼び、表示・最小化・復帰・非表示・題の変更を 100 回繰り返した後と窓の破棄の後にも絵が有効なこと、小さいアイコンと前面の窓が変わらないことを見る。稼働中の Pullcept には触れない。resource のコンパイラーとリンカーの形をそろえるため、target を指定せずに走らせる。
 
 ## 実現
 
