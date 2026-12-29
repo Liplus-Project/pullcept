@@ -404,9 +404,8 @@ const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 /// may hold a path separator, which would put the file somewhere else. `%` is
 /// itself among the bytes written out, so two ids never share a file name.
 ///
-/// Pure logic on the side whose tests do not run (docs/5-development.md), and
-/// left here knowingly: it is one pass over the bytes, read rather than run,
-/// and #236 keeps its change to this side.
+/// The filename encoding is a single pass over the bytes. #236 kept it here
+/// beside the Tauri path resolution. See `docs/system/development-architecture.md`.
 fn avatar_path(app: &AppHandle, account_id: &str) -> Result<PathBuf, String> {
     if account_id.is_empty() {
         return Err("画像の持ち主のアカウントが届きませんでした。".to_string());

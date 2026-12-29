@@ -6,8 +6,9 @@ authors = ["Liplus Project Contributors"]
 license = "Apache-2.0"
 edition = "2021"
 
-# Free of tauri for the reason docs/5-development.md gives: a test binary that
-# links the tauri dependency tree does not load on the GNU target. This writes a
+# Kept independent of Tauri so its logic can be tested without building
+# the Tauri dependency tree. See docs/system/development-architecture.md.
+# This writes a
 # file a person wrote by hand, at a path built from what they typed (#100) — the
 # containment and the no-overwrite-of-what-changed are run here, not read.
 

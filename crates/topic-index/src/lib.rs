@@ -36,9 +36,8 @@
 //! Everything in this crate takes the room's directory as an argument. The path
 //! to it is resolved by the app (`src-tauri/src/room_log.rs`), which is also
 //! where the lock over read-modify-write of the index lives, and where the
-//! screen is told the list has changed. What is here is the part that had to be
-//! reachable by `cargo test`: `src-tauri` is compiled but not tested, for the
-//! reason docs/5-development.md gives under テストの配置.
+//! screen is told the list has changed. Keeping the index logic here lets
+//! `cargo test` cover it without building Tauri. See `docs/system/development-architecture.md`.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

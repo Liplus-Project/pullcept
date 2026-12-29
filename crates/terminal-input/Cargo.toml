@@ -6,8 +6,9 @@ authors = ["Liplus Project Contributors"]
 license = "Apache-2.0"
 edition = "2021"
 
-# Free of tauri for the reason docs/5-development.md gives: a test binary that
-# links the tauri dependency tree does not load on the GNU target. What a post
+# Kept independent of Tauri so its logic can be tested without building
+# the Tauri dependency tree. See docs/system/development-architecture.md.
+# What a post
 # reads as once it is typed, the role on its label, that nothing in it can press
 # the submit key, which terminals it reaches, and what the terminal pane's keys
 # leave unsent are the parts of #183 / #195 a reader cannot settle by reading.

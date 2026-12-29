@@ -28,8 +28,8 @@
 //! what assumed the first one (#131, decision 3; #156).
 //!
 //! This crate holds no tauri: it writes into the user's own project directory,
-//! which is the part of Pullcept that most needs test coverage, and a test
-//! binary linking the tauri tree does not load on the GNU target.
+//! so its tests exercise the write logic without building Tauri.
+//! See `docs/system/development-architecture.md`.
 
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
@@ -578,8 +578,8 @@ fn migrated_cli(command: &str, resume: Option<&str>) -> Option<Cli> {
 ///
 /// **Here rather than beside the file it rewrites.** What this has to know is
 /// what this crate knows — which CLI a command names, and what that CLI's
-/// conventions carry now — and this crate is the one that can be tested (see
-/// the テストの配置 in `docs/5-development.md`). A step that rewrites a
+/// conventions carry now. Tests here exercise the migration without building
+/// Tauri (see `docs/system/development-architecture.md`). A step that rewrites a
 /// person's saved accounts is the kind of thing that has to be.
 ///
 /// What it does not know is what the app calls a kind. `legacy_kind` is the

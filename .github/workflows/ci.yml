@@ -109,7 +109,8 @@ jobs:
         run: cargo test --test conpty_exit
 
       # The logic that most needs covering lives in tauri-free crates, whose
-      # tests build without the tauri dependency tree. See docs/5-development.md.
+      # tests build without the tauri dependency tree.
+      # See docs/system/development-architecture.md.
       - name: Test the mcp-config crate
         working-directory: crates/mcp-config
         run: cargo test
