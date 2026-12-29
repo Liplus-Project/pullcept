@@ -78,6 +78,12 @@
 
 端末は CLI を映す表示器であり、部屋の発言の出所ではない。部屋に並ぶ発言は、画面の入力欄・`say_to_room`・アプリが受ける通知からだけ来る。アプリは部屋の発言を端末へ打ち、端末ペインのキーから打ちかけの有無と許可への答えのキーだけを読む。CLI の出力を解析して発言を取り出す形（liplus-desktop の `stream_parser.rs`）は採らない。
 
+## セッションの終わり
+
+- **子の終了で見る。** ConPTY の擬似コンソールは、開いている限り出力のパイプの書き込み側を持ち続けるため、CLI が自分で終わっても出力は終わらない。アプリは子の終了を待つスレッドを別に立て、待ちが返ったらセッションを一覧から外し、ロックの外でインスタンスを捨てる。捨てると擬似コンソールが閉じ、出力を読むスレッドが終わりに着いて、受け取った出力を渡し終えてから `pty-exit-{id}` を出す。
+- **頼んだ終了の印。** 止める経路（`kill_pty`・`kill_each`・`kill_all`）は、どれもセッションを一覧から外してから止める。待ちが返ったとき既に一覧に無いことが、頼んだ終了（`requested`）の記録であり、別の記録は持たない。終了コードが無いことは印にならない（頼んでいない終了でも取れないことがある）。一覧への登録を待つスレッドより先に済ませるのは、起動直後に終わる子を頼んだ終了と読まないためである。
+- **木を落とすのは破棄。** インスタンスを捨てて master が閉じると、その ConPTY に繋がったプロセスが道連れになる。`TerminateProcess` だけでは木は落ちない。CLI が自分で終わった後にそのコンソールに残っていたプロセスも同じく終わる。
+
 ## 窓の枠
 
 本体の窓は `decorations(false)` で開き、タイトルバーを画面が描く（`index.html` の `#titlebar`）。窓の題は設定ファイルの `app.windows[].title` で決まり、`index.html` の `<title>` は題に届かない（Tauri が文書の題を窓へ写すのは `on_document_title_changed` の受け手を置いたときだけであり、アプリはそれを置かない）。枠を外した窓の操作の多くは Tauri と tao が持ち、画面の側で足すのは三つのボタンと掴む帯の指定だけである。
@@ -86,7 +92,7 @@
 - **掴む帯。** `data-tauri-drag-region` は Tauri が webview に入れる `drag.js` が見る。押したところから上へ辿り、属性を持たないボタン・リンク・欄に当たれば掴まない。値 `deep` は、属性を持つ要素の中のどこを押しても掴む。一度押しで `start_dragging`（tao の `drag_window`。`HTCAPTION` を押した扱いを OS に渡すので、画面端へのスナップは標準の枠と同じ経路を通る）、二度押しで `internal_toggle_maximize` を呼ぶ。
 - **スナップの配置の一覧。** 最大化ボタンに重ねて出る一覧は出ない。出すには最大化ボタンの上で `WM_NCHITTEST` に `HTMAXBUTTON` を返す窓が要るが、画面のボタンは webview の中の要素であり、その窓を持たない。
 - **権限。** `core:default` に入るのは問い合わせと `internal_toggle_maximize` だけなので、`src-tauri/capabilities/default.json` に `core:window:allow-close`・`allow-minimize`・`allow-toggle-maximize`・`allow-start-dragging` を足している。
-- **閉じる。** `@tauri-apps/api` の `close()` は OS の閉じると同じ `CloseRequested` を出し、画面はそれを `onCloseRequested` で受けて終了の確認を通す。問わずに壊す `destroy()` は使わない。
+- **閉じる。** `@tauri-apps/api` の `close()` は OS の閉じると同じ `CloseRequested` を出し、画面はそれを `onCloseRequested` で受けて終了の確認を通す。閉じるのボタンから、問わずに壊す `destroy()` は呼ばない。Tauri は webview が `CloseRequested` を購読していれば自ら閉じるのを差し止め（`tauri::manager::window::on_window_event`）、`onCloseRequested` は受け手が `preventDefault` せずに戻った後に自分で `window.destroy()` を呼んで閉じるを完了させる。その `destroy` も ACL を通るため `core:window:allow-destroy` が要る。権限が無いと、拒否は画面に出ず、`✕` を押しても閉じない窓になる。
 - **角と影。** `shadow` が `true` の枠の無い窓は、Windows 11 では角が丸くなり、DWM が 1 ピクセルの縁と影を描く。
 
 ## アプリのコマンドの権限
@@ -100,11 +106,11 @@
 
 ## HTML のプレビューの隔て方
 
-- **横の領域は子ビュー。** 見出しとコード表示は本体の DOM に残し、中身の表示領域の上にだけ Tauri の child webview（ラベル `html-preview-pane`）を重ねる。本体のページの中に iframe を置くと main の権限で invoke が通ってしまうためである。子ビューは本体のページより常に手前に描かれるため、重なりうる要素（開いている `<dialog>`、`#account-menu`、`.lang-menu`）が開いている間は子ビューを隠す（`OVERLAYS`）。位置と大きさは物理ピクセルで `html_preview` コマンドの `pane` 引数として送り、変わったものだけを送る。
-- **独立ウィンドウ。** `decorations(false)` で開き、capability を持たない。帯の操作は `/html-preview-window/{drag,toggle-maximize,minimize,close}` への移動として出し、窓の `on_navigation` が止めて Rust 側で行う（`start_dragging`、最大化、`minimize`、`close`）。最大化の状態は窓の大きさが変わるたびに `eval` で知らせる。
-- **固定の文書。** 独立ウィンドウと子ビューのトップ文書は固定の `html-preview.html`（子ビューは `?pane`）であり、投稿の文書へ移動しない。文書・名前・コードは `window.eval` で JSON 文字列として渡す。受け取る側は、更新の合図より先に置かれていた文書も一度描く。`on_navigation` は固定の文書以外への移動を止める。
-- **投稿の組み直し。** `parse5` で読み、静的な要素と表示用の属性だけを組み直す。インラインの script はその中の `<!--`・`<script`・`</script` の `<` を `\x3C` に置き換え、parse5 が閉じた位置で閉じる。`html` のインライン CSS は CSP より後の `html` ルールへ移す。
-- **CSP と sandbox。** 文書の先頭に固定の CSP を置き、通信・画像・フォント・フレーム・フォーム・`base`・CSS の URL を禁止し、インラインの CSS と `script-src 'unsafe-inline'` だけを許す。投稿は opaque-origin の srcdoc iframe に入れ、sandbox は `allow-scripts` だけを足す。`html-preview.html` の `frame-src` は `about:` だけにする。
+- **横の領域は子ビュー。** 見出しとコード表示は本体の DOM に残し、中身の表示領域の上にだけ Tauri の child webview（ラベル `html-preview-pane`）を重ねる。本体のページの中に iframe を置くと main の権限で invoke が通ってしまうためである。子ビューは本体のページより常に手前に描かれるため、重なりうる要素（開いている `<dialog>`、`#account-menu`、`.lang-menu`）が開いている間は子ビューを隠す（`OVERLAYS`）。位置と大きさは物理ピクセルで `html_preview` コマンドの `pane` 引数として送り、変わったものだけを送る。位置と大きさは `getBoundingClientRect()` に `devicePixelRatio` を掛けて求め、領域の開閉・幅と窓の大きさの変化・コード表示への切り替え・重なる要素の開閉のたびに測り直す。隠すときは位置を持たない配置を送り、子ビューは文書を持ったまま隠れる。閉じる・トピックの切り替え・本体の起動と再読み込みでは空の文書を送って隠す。ここに無い浮く要素を横の領域に重ねるときは `OVERLAYS` に足す。
+- **独立ウィンドウ。** `decorations(false)` で開き、capability を持たない。帯の操作は `/html-preview-window/{drag,toggle-maximize,minimize,close}` への移動として出し、窓の `on_navigation` が止めて Rust 側で行う（`start_dragging`、最大化、`minimize`、`close`）。「メインウィンドウで開く」も同じく `/html-preview-return` への移動であり、本体が止めて独立ウィンドウを閉じ、本体の画面へ事象（`html-preview-return`）で知らせる。掴む判定は `drag.js` が Windows で行うのと同じである。投稿の枠は自分の枠しか移動できず、その移動も `frame-src` で止まるため、枠からこれらの操作は起こせない。最大化の状態は窓の大きさが変わるたびに `eval` で知らせる。
+- **固定の文書。** 独立ウィンドウと子ビューのトップ文書は固定の `html-preview.html`（子ビューは `?pane`）であり、投稿の文書へ移動しない。`?pane` では帯・注記・コード表示を描かず、枠だけを出す。文書・名前・コードは `window.eval` で JSON 文字列として渡す。受け取る側は、更新の合図より先に置かれていた文書も一度描く。`on_navigation` は固定の文書以外への移動を止める。
+- **投稿の組み直し。** `parse5` で読み、静的な要素と表示用の属性だけを組み直す。インラインの script はその中の `<!--`・`<script`・`</script` の `<` を `\x3C` に置き換え、parse5 が閉じた位置で閉じる。`html` のインライン CSS は CSP より後の `html` ルールへ移す。そのため、元のインライン指定より詳細度が低くなる場合がある。`html` と `body` の `class`・`id` などの表示用の属性と、`body` のインライン CSS は残す。`html` のイベント属性は CSP より前に来るため残さない。
+- **CSP と sandbox。** 文書の先頭に固定の CSP を置き、通信・画像・フォント・フレーム・フォーム・`base`・CSS の URL を禁止し、インラインの CSS と `script-src 'unsafe-inline'` だけを許す。投稿は opaque-origin の srcdoc iframe に入れ、sandbox は `allow-scripts` だけを足す。`allow-same-origin`・`allow-top-navigation*`・`allow-popups`・`allow-forms`・`allow-modals` は付けない。srcdoc の枠は `html-preview.html` の CSP も引き継ぐため、その `script-src` にも `'unsafe-inline'` がある。枠のスクリプトは自分の枠を `location` で移動でき、その可否は親の `frame-src` が決める。`html-preview.html` の `frame-src` は `about:` だけにする。
 - **ACL。** Windows の WebView2 では Tauri の初期化スクリプトが枠の中にも入るが、子ビューにも独立ウィンドウにも capability が無いため invoke は拒否される。ACL は「webview が一致、または window が一致」で許すため、main の capability はウィンドウではなく本体の webview（`webviews: ["main"]`）を指す。専用の Rust コマンドは呼び出し元の webview のラベル `main` を確かめ、本体ウィンドウは `get_window` で引く。
 - **ドロップの購読。** 子ビューに要る Tauri の `unstable` では本体の webview もウィンドウの子になり、ファイルのドロップは webview 宛てにだけ届く。入力欄へのドロップは `getCurrentWebview().onDragDropEvent` で受ける。
 
