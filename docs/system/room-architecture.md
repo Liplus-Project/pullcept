@@ -1,6 +1,6 @@
 # 部屋の構成
 
-部屋の機能を支える部品、その責任分担、部品の間を流れるもの、部屋とサイドカーの間の約束をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが持つ。
+部屋の機能を支える部品、その責任分担、部品の間を流れるもの、部屋とサイドカーの間の約束をまとめる。各機能が何を満たすかは `docs/requirements/` の各ページが、今の形を選んだ理由は [部屋の判断の理由](https://github.com/Liplus-Project/pullcept/blob/main/docs/records/room-decisions.md) が持つ。
 
 ## 部品
 
@@ -46,8 +46,8 @@ Pullcept (Tauri app)  =  部屋の壁
 ## 部屋プロトコル（アプリ ⇔ サイドカー）
 
 - 部屋ソケットは**アプリが host、サイドカーが client** である。CLI がサイドカーを起動するため、アプリからは起動の時点もポートも決められない。往復が成立しないときに最初に疑う箇所である。
-- 待ち受けは `127.0.0.1` の OS が割り当てるポートで、接続にはアプリの起動ごとに作る Bearer トークンを要する。ポート・トークン・部屋（トピック）の id・席の名前などは、起動のたびに CLI へ渡す MCP の登録の env としてサイドカーへ届く。
-- フレームは JSON で、1 メッセージ 1 フレームである。プロトコルの版は 13。部屋とサイドカーは同じアプリの同梱物から起動するため版が食い違わず、旧フレームとの互換は持たない。未知の `type` は拒まず無視する。
+- 待ち受けは `127.0.0.1` の OS が割り当てるポートで、接続にはアプリの起動ごとに作る Bearer トークンを要する（同じ PC のほかのプロセスも届くため）。ポート・トークン・部屋（トピック）の id・席の名前などは、起動のたびに CLI へ渡す MCP の登録の env としてサイドカーへ届く。
+- フレームは JSON で、1 メッセージ 1 フレームである。プロトコルの版は 13。部屋とサイドカーは同じアプリの同梱物から起動するため版が食い違わず、旧フレームとの互換は持たない。フレームの形が変わり、サイドカーの側が気づく必要があるときに版を上げる。未知の `type` は拒まず無視する。
 
 | 向き | type | フィールド |
 |---|---|---|
@@ -55,11 +55,11 @@ Pullcept (Tauri app)  =  部屋の壁
 | サイドカー → 部屋 | `post` | `message_id` / `content` / `to`（任意、名前の並び） / `ts` / `last_seen`（任意） |
 | 部屋 → サイドカー | `post_result` | `message_id` / `delivered` / `missed`、または `error` |
 | サイドカー → 部屋 | `history` | `request_id` / `limit`（任意） / `before`（任意） / `around`（任意） / `topic`（任意） |
-| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more` / `has_newer`（`around` のとき）、または `request_id` / `error` |
+| 部屋 → サイドカー | `history_result` | `request_id` / `posts` / `has_more` / `has_newer`（`around` のとき） / `archived_at`（アーカイブ済みのとき）、または `request_id` / `error` |
 | サイドカー → 部屋 | `topics` | `request_id` / `include_archived`（任意） |
-| 部屋 → サイドカー | `topics_result` | `request_id` / `topics`、または `request_id` / `error` |
+| 部屋 → サイドカー | `topics_result` | `request_id` / `topics`（一件ごとに `topic_id` / `title` / `last_post_at`（任意） / `post_count`（読めなければ null） / `archived_at`（`include_archived` のとき））、または `request_id` / `error` |
 | サイドカー → 部屋 | `search` | `request_id` / `phrase` / `topic`（任意） |
-| 部屋 → サイドカー | `search_result` | `request_id` / `result`、または `request_id` / `error` |
+| 部屋 → サイドカー | `search_result` | `request_id` / `result`（`found` / `more_topics` / `more_posts` / `unread` / `more_unread`）、または `request_id` / `error` |
 | サイドカー → 部屋 | `usage` | `request_id` |
 | 部屋 → サイドカー | `usage_result` | `request_id` / `five_hour`（任意） / `seven_day`（任意） / `received_at`（任意） / `context`（任意） / `context_received_at`（任意）、または `error` |
 | サイドカー → 部屋 | `room_status` / `work_status_update` / `session_list` / `session_status` / `session_control` / `mcp_server_status` / `mcp_server_restart` | `request_id` と各要求の引数 |
@@ -69,9 +69,10 @@ Pullcept (Tauri app)  =  部屋の壁
 - **部屋はサイドカーへ `post` を送らない。** 部屋で言われたことは、アプリが端末へ打って届ける。
 - **`speaker` はサイドカーが送らない。** 部屋が、フレームの届いた接続の `hello` の名前から刻む。送り手は他人を騙れない。
 - **要求と答えは id で対応させる。** `post_result` は `message_id`、その他は `request_id` で対応を取り、答えは要求した接続にだけ返す。到着の順では決めない。
-- **部屋はトピックごとに在り、接続は最初の `hello` が名指した部屋に留まる。** 名指しの無い接続、アプリが持たない部屋を名指した接続は、どの部屋にも着席せず、要求には理由（`error`）を返す。
+- **部屋はトピックごとに在り、接続は最初の `hello` が名指した部屋に留まる。** 名指しの無い接続、アプリが持たない部屋を名指した接続は、どの部屋にも着席せず、要求には理由（`error`）を返す。別の部屋を名指す二度目の `hello` は、席の移動にならない。
+- **色相は宣言したときだけ送る。** 色を選ばずに参加する接続は `hue` を鍵ごと省き、部屋は名前から色を導く。
 - **名簿の同一性は接続に置く。** `account_id` は任意の名乗りであり、同一性には使わない。読むのは、打つ端末、札の `role`、自分の数字を引く席、の三つだけである。自分の発言の抑止は、部屋が接続ごとに振る origin で行い、origin は wire に出ない。
-- **画面の人も同じ席の種類で各部屋に座る。** 画面の発言は `room_post` でトピックを名指して送る。画面へは、どの発言も `topic_id` を持つ同じ `room-message` イベントで届く。
+- **画面の人も同じ席の種類で各部屋に座る。** 画面の人は `room_join` で名乗り、アプリがそれを持って、画面が開いた部屋（後から開くものも）のすべてに同じ接続 id で座らせる。名乗り直しもその全部に届く。画面の発言は `room_post` でトピックを名指して送る。画面へは、どの発言も `topic_id` と `own`（この画面の人の発言か）を持つ同じ `room-message` イベントで届き、名簿のイベント（`room-participants`）も部屋を名指す。画面は送った時に自分で行を足さず、届いたイベントで描く。
 
 同じポートは、プロトコルではない POST も受ける（最初のバイトで WebSocket の upgrade と分ける。どれも部屋のトークンを要し、席・床・ログに触れない）。
 
@@ -105,6 +106,7 @@ PTY 層と config 層は liplus-desktop から移植して使う。CLI の出力
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
 | [発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md) | `room.rs`・`pty.rs` | `terminal-input`・`mcp-config`（`prompt_hold`） | 作法 | — |
+| [再起動の後の受け渡しと最初の挨拶](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/restart-delivery.md) | `session_control.rs`・`room.rs`・`codex_app_server.rs` | `mcp-config`（`prompt_hold`・`session_control`・`codex::prompt_turn`）・`terminal-input` | 作法 | — |
 | [添付](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-attachments.md) | `room_log.rs` | `topic-index` | — | `screen/composer.ts`・`screen/messages.ts` |
 | [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md) | `room.rs` | `room-floor` | `say_to_room` の `to` | `main.ts`・`screen/messages.ts` |
 | [床](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-floor.md) | `room.rs` | `room-floor` | `say_to_room`・下書き | `main.ts`・`screen/messages.ts` |
@@ -119,4 +121,4 @@ PTY 層と config 層は liplus-desktop から移植して使う。CLI の出力
 | [作業記録と判断待ち](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/work-status.md) | `work_status.rs`・`webhook.rs` | `mcp-config`（`work_status`・`status_projection`・`mcp_observer`） | `update_work_status`・`status` | — |
 | [設定メニューと表示の寸法](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/display-settings.md) | — | — | — | `display-settings.ts` |
 
-`src-tauri` の単体テストは CI で走らない（tauri の依存を持つテストバイナリが GNU ターゲットで読み込めないため）。CI で確かめたい判断は tauri に依らない crate に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。
+`src-tauri` の単体テストは、名前に `requirements_tests::` を含むものだけが CI で走る（`scripts/test-tauri-codex.mjs`、CI の「Test the native Codex seat requirements」）。それ以外の判断で CI で確かめたいものは tauri に依らない crate に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。

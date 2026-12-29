@@ -14,8 +14,8 @@ GitHub の webhook イベントをアプリ本体が受け、AI の席が居る�
 - **R-6 署名を読む** — 本文を今書いた書き込みの通知（`issue_comment`・`pull_request_review_comment`・`discussion_comment` の `comment.body`、`issues` の `issue.body`、`pull_request` の `pull_request.body`、`pull_request_review` の `review.body` で、action が `created`・`opened`・`submitted`）を受けたら、ブリッジの `get_event` で全 payload を読み、本文の最後の空でない行が `— <名前>`（全角ダッシュ・半角スペース一つ・名前）なら、通知の先頭に `署名: <名前>` の一行を足す。それ以外の形は署名ではない。`edited` など他の action の本文は読まない。
 - **R-7 読めなければそのまま出す** — `get_event` の失敗、5 秒以内に答えが無いこと、署名の無い本文、ブリッジの終了のいずれでも、通知を目印なしで出す。
 - **R-8 順番を保つ** — 通知は届いた順に部屋へ出す。読み待ちの通知の後ろに届いた通知は、それが出るまで待つ（待ちは上の 5 秒で区切られる）。
-- **R-9 ブリッジの寿命** — ブリッジはアプリのパイプ（標準入力）が閉じたら終わる。終わったブリッジをアプリは自動で起動し直さない（設定画面・`restart_mcp_server`・アプリの再起動で立て直す）。WebSocket の繋ぎ直しはブリッジ自身が行う。アプリは認可を始めず、ブリッジはトークンファイルが既にあるときだけ接続する。
-- **R-10 画面では畳む** — 画面は、行が運ぶアカウントの種別が `mcp` の行を畳んで出し、クリックで開く。同じサーバの連続した行は「〈アカウントの名前〉 N 件」の一つの畳みにまとめる。まとめるのは表示だけで、部屋・ログ・端末では一件ずつ別の発言のままである。畳みの色と見出しはアカウントの今の値を使う。アカウントを持たない古いログの話し手 `webhook` の行も一つの畳みに入れる。
+- **R-9 ブリッジの寿命** — ブリッジはアプリのパイプ（標準入力）が閉じたら終わる。終わったブリッジをアプリは自動で起動し直さない（設定画面・`restart_mcp_server`・アプリの再起動で立て直す）。WebSocket の繋ぎ直しはブリッジ自身が行う。ブリッジは包みの worker の中で動き、標準入力が閉じると、包みが worker ごと WebSocket・タイマー・途中の HTTP を終わらせ、プロセスは自然に終わる。worker の予期しない例外と 0 でない終了は、失敗として終わる。アプリは認可を始めず、ブリッジはトークンファイルが既にあるときだけ接続する。
+- **R-10 画面では畳む** — 画面は、行が運ぶアカウントの種別が `mcp` の行を畳んで出し、クリックで開く。同じサーバの連続した行は「〈アカウントの名前〉 N 件」の一つの畳みにまとめる。まとめるのは表示だけで、部屋・ログ・端末では一件ずつ別の発言のままである。畳みの色と見出しはアカウントの今の値を使う。開くと、各件が普通の行として並ぶ。アカウントが削除されて種別を引けない行は畳まない。アカウントを持たない古いログの話し手 `webhook` の行も一つの畳みに入れる。
 
 ## 適用範囲
 
@@ -50,8 +50,8 @@ CI テストは `crates/webhook-bridge` を `cargo test`、`sidecar/test/webhook
 - **R-6** — `webhook-bridge` の `the_signature_is_the_last_line_with_anything_on_it`、`anything_but_the_one_form_on_the_last_line_is_unsigned`、`only_a_freshly_written_body_is_read`、`the_signer_is_read_from_where_each_kind_keeps_its_body`、`no_signer_is_read_where_none_can_be`、`a_signed_notice_opens_with_the_name`、`get_event_is_a_tool_call_on_one_line`、`a_signed_body_marks_its_notice`。
 - **R-7** — `webhook-bridge` の `a_failed_slow_or_unsigned_read_posts_the_notice_as_it_was`、`what_is_held_when_the_bridge_ends_goes_out_unsigned`、`a_notice_with_no_body_to_read_goes_out_at_once`。
 - **R-8** — `webhook-bridge` の `notices_go_out_in_the_order_they_were_pushed`、`an_answer_to_no_request_changes_nothing`。
-- **R-9** — `sidecar/test/webhook-bridge.test.mjs`「the receiver ends when its stdin does, with its socket open」。自動で起動し直さないことは `src-tauri` の `app_mcp::requirements_tests::listed_servers_start_without_a_shell_and_an_ended_one_stays_ended`。
-- **R-10** — `tests/room-notices.browser.test.mjs`「webhook-notification R-10: notices fold per run of one server, headed by the account as it is now」。
+- **R-9** — `sidecar/test/webhook-bridge.test.mjs`「the receiver ends when its stdin does, with its socket open」「observer EOF cancels a pending HTTP snapshot and closes its connection」「unexpected bridge worker errors and nonzero exits remain failures」。自動で起動し直さないことは `src-tauri` の `app_mcp::requirements_tests::listed_servers_start_without_a_shell_and_an_ended_one_stays_ended`。
+- **R-10** — `tests/room-notices.browser.test.mjs`「webhook-notification R-10: notices fold per run of one server, headed by the account as it is now」。削除されたアカウントの行を畳まないことは未。
 
 ## 実現
 

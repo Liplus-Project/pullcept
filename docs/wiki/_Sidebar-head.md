@@ -63,6 +63,7 @@
 - [[会話の中の添付|requirements-post-attachments-view]]
 - [[発言の URL とパス|requirements-post-links]]
 - [[発言の描画|requirements-post-rendering]]
+- [[再起動の後の受け渡しと最初の挨拶|requirements-restart-delivery]]
 - [[再開コマンド|requirements-resume-command]]
 - [[再開の指示を切る|requirements-resume-notice]]
 - [[宛先|requirements-room-addressing]]
@@ -103,3 +104,7 @@
 - [[席の起動の構成|system-seat-launch-architecture]]
 - [[席の報告の構成|system-seat-report-architecture]]
 - [[利用上限の構成|system-usage-limit-architecture]]
+
+**判断の記録**
+
+- [[部屋の判断の理由|records-room-decisions]]
