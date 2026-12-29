@@ -22,7 +22,8 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
   - **移す条件** — 印がその席の今の起動のものであり、その起動の端末が生きていて（端末がまだ無い起動の途中は、印だけで見る）、`hook_event_name` が `SessionStart` で、`agent_id` が無く、`session_id` が UUID の形で、今の会話と違うとき。`source` の値では分けない。今の会話と同じ id なら会話は何も変えずに受ける。どれかが合わなければ `409` で答え、何も変えない。起動の会話 id をアプリが知らない席（[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-1）は移さない。
   - **一緒に移るもの** — トピックの再開の記録（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-12）、走っているセッションの会話 id（再起動の照合が見る）、ステータスラインと hook の照合、利用上限の判定（[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-18）。再開の記録を書けなければ、どれも移さず、書けなかったことを画面に出す。席の様子は空から始める。部屋から預かっている発言は残す。
   - **裏で走る写しには付いていかない** — `/fork` などが作る裏のセッションは、この席の `--settings` を引き継いで同じ hook を走らせるが、席は元の会話に居る。スクリプトは、裏のセッションにだけ在る環境変数 `CLAUDE_JOB_DIR` があれば何も送らない。
-  - **黙って終わる** — スクリプトは何も印字せず（`SessionStart` の hook の出力は会話に足されるため）、失敗しても終了コード 0 で終わる。
+  - **席の起動を止めない** — スクリプトは標準出力に何も書かず（`SessionStart` の hook の標準出力は会話に足されるため）、失敗しても終了コード 0 で終わる。
+  - **失敗の種類を残す（#822）** — 失敗したら、標準エラーに一行だけ `pullcept claude-session: <種類>` を書く。種類は、時間切れ（`timed out`）、つながらない（`could not connect`）、成功でない応答の番号（`the app answered 409` など）、入力が読めない（`could not read the input`）の四つである。トークン・起動の印・アドレス・本文・エラーの原文は書かない。裏のセッションと、アドレス・トークン・起動の印のどれかが無い起動は失敗ではなく、何も書かない。終了コード 0 の hook の標準エラーは Claude には見えず、debug log で読む（Claude Code の公式 docs `hooks` の「Exit code 0」、2026-12-30 確認）。
 
 ## 適用範囲
 
@@ -37,7 +38,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - **R-6** — 同じ席を起動し直した後に前の起動から届いた hook は、席の様子を変えない。4 MiB を超えた本文でも、別の会話のものは席の様子を変えない。
 - **R-7** — `PreToolUse` の `tool_input` に書かれたコマンドが、語にも一行にも出ない。
 - **R-9** — 起動し直した席の様子が、前の起動のツールを言わない。
-- **R-13** — 写しで続けた席の値と様子が画面に届き、起動し直すと写しの続きから始まる。前の起動の `SessionStart` と、裏で走る写しの `SessionStart` では、席の会話は変わらない。
+- **R-13** — 写しで続けた席の値と様子が画面に届き、起動し直すと写しの続きから始まる。前の起動の `SessionStart` と、裏で走る写しの `SessionStart` では、席の会話は変わらない。スクリプトの失敗は、種類だけが標準エラーに残り、標準出力は空で、終了コードは 0 である。
 
 ## 確認方法
 
