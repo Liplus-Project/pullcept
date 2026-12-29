@@ -13,7 +13,7 @@
 - **R-5 手の空いている席にだけ渡す** — 時刻が来たとき、席が作業中か利用上限で止まっていれば渡さない。開始時刻より前（この PC の時刻で 0:00 から開始時刻まで）も渡さない。飛ばした分はあとからまとめて渡さず、次の時刻は一間隔後とする。PC が眠っていて時刻を何度か過ぎていても、渡すのは一度である。
   - `Claude Code`：その起動の hook が待機中を言い（`HookSeats::idle`）、親が利用上限で止まっていない。
   - `Codex CLI`：app-server 方式の席で、非公開の入力が一つも途中に無く、会話が待機中であり（`PromptTurns::ready`）、利用上限で止まっていない。hook 方式の席には渡さない。
-- **R-6 部屋に出さない** — ハートビートは部屋に投稿せず、部屋のログにも残らない。席の入力にだけ、`role` が `app` で `message_id` の無い非公開の入力として届く（再起動の保留と同じ経路、[部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md)）。`Claude Code` では端末へ打ち、`Codex CLI` では席の会話へ `turn/start` でターンを始める。
+- **R-6 部屋に出さない** — ハートビートは部屋に投稿せず、部屋のログにも残らない。席の入力にだけ、`role` が `app` で `message_id` の無い非公開の入力として届く（[再起動の後の受け渡しと最初の挨拶](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/restart-delivery.md) R-1、読み方は [部屋の作法と署名](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-etiquette.md) R-4）。`Claude Code` では端末へ打ち、`Codex CLI` では席の会話へ `turn/start` でターンを始める。
 - **R-7 文面** — 文面は「ハートビート」の一語で始まる。アカウントに指示文があれば、次の行に続ける。指示文が空（空白だけを含む）なら一語だけを渡す。指示文に何を書くかはアカウントの持ち主が決め、そのほかの指示や説明は足さない。続けるか何もせずに終えるかは席が決める（#777 で、一語だけとした #683 の決まりを改めた）。
 - **R-8 毎回読む** — 設定は起動の時点で持たず、タイマーの一回ごとに `config.json` から読む。稼働中の席にも効く。
 - **R-9 記録** — 時刻が来た席ごとに、app data の `logs/heartbeat.log` へ一行を書く：時刻・結果（`delivered`／`undelivered`／`skipped busy`／`skipped before_start`）・トピック・アカウント・端末。
