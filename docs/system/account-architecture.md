@@ -46,4 +46,4 @@ config.json（無ければ既定のアカウント一つ）
 | [アカウントの席と繋ぎ直し](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-seats.md) | `session.rs` | — | `session-controller.ts` |
 | [既存設定からの移行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/config-migration.md) | `config.rs`・`config/account.rs` | `mcp-config`・`mcp-servers` | — |
 
-`src-tauri` の単体テストは CI で走らない。アカウントの判断のうち CI で確かめるものは crate（`mcp-config`・`account-env`・`character-file`・`mcp-servers`）と画面のテストに置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。
+`src-tauri` の単体テストは、名前に `requirements_tests::` を含むもの（`scripts/test-tauri-codex.mjs`、CI の「Test the native Codex seat requirements」）と `activity_probe.rs` のもの（CI の「Test activity probe bounds and process locking」）だけが CI で走る。それ以外のアカウントの判断で CI で確かめるものは crate（`mcp-config`・`account-env`・`character-file`・`mcp-servers`）と画面のテストに置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。

@@ -47,4 +47,4 @@ Codex CLI の席
 | [再開の指示を切る](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-notice.md) | `config.rs`・`config/account.rs`・`claude_limit.rs`・`codex_limit.rs` | — | — | `account-dialog.ts` |
 | [利用上限の知らせの移行](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/limit-notice-migration.md) | `room.rs`・`session.rs` | `room-floor`・`mcp-config`（`claude_notice`） | `scripts/notify-stop-migration.ps1`・`scripts/install-notify-stop-migration.ps1` | — |
 
-`src-tauri` の単体テストは CI で走らない。判断のうち CI で確かめるものは `crates/mcp-config` に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。
+`src-tauri` の単体テストは、名前に `requirements_tests::` を含むもの（`scripts/test-tauri-codex.mjs`、CI の「Test the native Codex seat requirements」）と `activity_probe.rs` のもの（CI の「Test activity probe bounds and process locking」）だけが CI で走る。それ以外の判断で CI で確かめるものは `crates/mcp-config` に置く（[開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md)）。
