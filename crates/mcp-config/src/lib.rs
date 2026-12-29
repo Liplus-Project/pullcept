@@ -270,16 +270,31 @@ pub fn plain_path(path: &Path) -> PathBuf {
 ///
 /// Rejected rather than stripped: a session that launches with the flag quietly
 /// removed looks like it worked, and the failure then surfaces as silence.
-/// Returns the offending flag.
-pub fn reject_incompatible_flags(args: &[String]) -> Result<(), &'static str> {
+/// Returns the offending flag as the line writes it, without its value.
+///
+/// `cli` is the CLI the account launches. The long names are refused on every
+/// line; the short form of `--print` only on Claude Code's, since `-p` is
+/// `--profile` to Codex CLI and unknown on a line of no known CLI (#814).
+pub fn reject_incompatible_flags(cli: Option<Cli>, args: &[String]) -> Result<(), &str> {
     for arg in args {
         // `--flag=value` counts; matching the bare flag alone would miss it.
         let head = arg.split('=').next().unwrap_or(arg);
-        if let Some(found) = INCOMPATIBLE_FLAGS.iter().find(|flag| **flag == head) {
-            return Err(found);
+        if INCOMPATIBLE_FLAGS.contains(&head) || (cli == Some(Cli::ClaudeCode) && is_short_print(head)) {
+            return Err(head);
         }
     }
     Ok(())
+}
+
+/// Whether `arg` is Claude Code's `-p`, alone or bundled with `-c` (`-cp`,
+/// `-pc`).
+///
+/// Only bundles of those two: neither takes a value, while in `-dp` the `p` is
+/// the value of `-d` and the session stays interactive (measured on 2.1.358,
+/// #814).
+fn is_short_print(arg: &str) -> bool {
+    arg.strip_prefix('-')
+        .is_some_and(|letters| letters.contains('p') && letters.chars().all(|letter| matches!(letter, 'c' | 'p')))
 }
 
 /// The flag that hands a launch its settings, as a path or as JSON.
@@ -2269,20 +2284,37 @@ mod tests {
     fn rejects_flags_that_stop_the_terminal_being_read() {
         for arg in ["--print", "--input-format", "--output-format"] {
             let args = vec!["--verbose".to_string(), arg.to_string()];
-            assert_eq!(reject_incompatible_flags(&args), Err(arg));
+            for cli in [Some(Cli::ClaudeCode), Some(Cli::CodexCli), None] {
+                assert_eq!(reject_incompatible_flags(cli, &args), Err(arg));
+            }
         }
     }
 
     #[test]
     fn rejects_an_incompatible_flag_written_with_an_equals_sign() {
         let args = vec!["--output-format=stream-json".to_string()];
-        assert_eq!(reject_incompatible_flags(&args), Err("--output-format"));
+        assert_eq!(reject_incompatible_flags(Some(Cli::ClaudeCode), &args), Err("--output-format"));
+    }
+
+    #[test]
+    fn rejects_the_short_print_flag_on_a_claude_code_line_only() {
+        for arg in ["-p", "-cp", "-pc"] {
+            let args = vec!["--verbose".to_string(), arg.to_string()];
+            assert_eq!(reject_incompatible_flags(Some(Cli::ClaudeCode), &args), Err(arg));
+            assert_eq!(reject_incompatible_flags(Some(Cli::CodexCli), &args), Ok(()), "{arg}");
+            assert_eq!(reject_incompatible_flags(None, &args), Ok(()), "{arg}");
+        }
+        // `-d` takes the `p` as its value, and neither `-c` nor `-` prints.
+        for arg in ["-dp", "-c", "-"] {
+            let args = vec![arg.to_string()];
+            assert_eq!(reject_incompatible_flags(Some(Cli::ClaudeCode), &args), Ok(()), "{arg}");
+        }
     }
 
     #[test]
     fn accepts_arguments_that_do_not_touch_that_axis() {
         let args = vec!["--verbose".to_string(), "--model=opus".to_string()];
-        assert_eq!(reject_incompatible_flags(&args), Ok(()));
+        assert_eq!(reject_incompatible_flags(Some(Cli::ClaudeCode), &args), Ok(()));
     }
 
     #[test]
@@ -2298,8 +2330,8 @@ mod tests {
         .iter()
         .map(|s| s.to_string())
         .collect();
-        assert_eq!(reject_incompatible_flags(&theirs), Ok(()));
-        assert_eq!(reject_incompatible_flags(&["--channels".to_string()]), Ok(()));
+        assert_eq!(reject_incompatible_flags(Some(Cli::ClaudeCode), &theirs), Ok(()));
+        assert_eq!(reject_incompatible_flags(Some(Cli::ClaudeCode), &["--channels".to_string()]), Ok(()));
         let line = launch_args(&theirs, None, &server_name_for(LIN, ROOM), None, &[], None);
         assert_eq!(&line[..3], theirs.as_slice());
         assert_eq!(
