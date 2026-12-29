@@ -108,13 +108,25 @@ test("composer R-3: a hint wider than the room left for the keys is dropped too,
   assert.ok(!(await hints(page)).includes("cut"), String(await hints(page)));
 });
 
+/** Home, pressed again until the editor's own caret is at the line start: one
+ *  pressed right after typing can be undone by the editor (#820). */
+const home = async (page) => {
+  for (let press = 0; press < 10; press += 1) {
+    await page.keyboard.press("Home");
+    const there = await page.waitForFunction((selector) => document.querySelector(selector).editor.state.selection.$from.parentOffset === 0, editor, { timeout: 500 })
+      .then(() => true, (error) => { if (error.name === "TimeoutError") return false; throw error; });
+    if (there) return;
+  }
+  assert.fail("the caret did not reach the start of the line after 10 presses of Home");
+};
+
 test("composer R-4: three backticks at the start of a line make that line a code block as the third is typed, taking what follows it, monospace and wrapped inside, the room's face outside", { timeout: 60000 }, async (t) => {
   const page = await app.open(t);
   await page.locator(editor).click();
   await page.keyboard.type("before");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("tail");
-  await page.keyboard.press("Home");
+  await home(page);
   await page.keyboard.type("``");
   assert.equal(await page.locator("#input .code-block").count(), 0, "two are only backticks");
   await page.keyboard.type("`");
