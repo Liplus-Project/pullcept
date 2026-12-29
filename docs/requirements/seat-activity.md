@@ -21,16 +21,16 @@
   | 答え待ち | 答え待ち | 同じく `waitingOnUserInput` |
   | 実行中 | コマンド実行中 | `item/started` の `commandExecution` |
   | 編集中 | ファイル変更中 | `fileChange` |
-  | ツール | ツール使用中（server/tool） | `mcpToolCall`、`dynamicToolCall` |
+  | ツール | ツール使用中（server/tool） | `mcpToolCall`（`server`/`tool`）、`dynamicToolCall`（`namespace`/`tool`） |
   | 検索中 | Web 検索中 | `webSearch` |
   | 要約中 | 要約中 | `contextCompaction` |
   | 画像生成 | 画像生成中 | `imageGeneration` |
   | 画像参照 | 画像参照中 | `imageView` |
-  | 委任中 | サブエージェント実行中（tool） | `collabAgentToolCall` の `item/started` から `item/completed` まで |
+  | 委任中 | サブエージェント実行中（tool） | `collabAgentToolCall` の `item/started` から `item/completed` まで（`tool` は `spawnAgent`・`wait` などの操作名） |
   | 様子不明 | 様子不明（app-server との接続が切れた） | 席の server との接続が切れた |
 
   - 待ちは仕事より優先し、二つの flag が同時に立てば「許可待ち」を出す。仕事は item の id ごとの集合で持ち、札は最後に始まったものを言い、一行は残りを「ほか N 件」で足す。メッセージ・推論・計画の item は語にしない。サブエージェント自身のスレッドの知らせはこの席のものとして読まない。
-  - スレッドの様子（`idle`／`active`／不明）を別に持つ。接続中でスレッドが `idle` なら、端末に文字が届いていても「待機」（利用上限なら「制限中」）とする。起動・再開の答えの `idle` とターン前の `idle` の知らせも、受け取ったときにそのまま使う。`systemError`・`notLoaded` は不明に戻し、`thread/closed` で不明に戻す。
+  - スレッドの様子（`idle`／`active`／不明）を別に持つ。`thread/status/changed` と、起動・再開の答えの `thread.status`、`turn/started`（`active`）、`turn/completed`（`idle`）から読む。語が無いことは `idle` ではない（推論や答えを書いている間も語は無い）。接続中でスレッドが `idle` なら、端末に文字が届いていても「待機」（利用上限なら「制限中」）とする。起動・再開の答えの `idle` とターン前の `idle` の知らせも、受け取ったときにそのまま使う。`systemError`・`notLoaded` は不明に戻し、`thread/closed` で不明に戻す。
   - ターンの始まりと終わり、スレッドが active でなくなったこと、閉じたことで仕事と flag を消す。接続が切れたら仕事と flag とスレッドの様子を消し、「様子不明」を出す（「待機」には戻さない）。
   - 承認には答えない。承認は端末（TUI）で行う。
   - 起動・再開の答えを待つ間に届いた知らせも捨てずに同じ様子へ渡す。新しいスレッドの id が分かる前に届いた知らせは 256 件まで持っておき、id が決まってから席のスレッドのものだけを読む。
@@ -47,7 +47,7 @@
   - この idle は表示だけに使う。自動再開とハートビートの待機の判断（[解除予定時刻の再開の指示](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-resume.md)）は、一度もターンを聞いていない起動を待機とみなさない。
   - ツールは `tool_use_id` ごと、サブエージェントは `agent_id` ごとの集合で持ち、それぞれ 64 までで古いものから捨てる。`agent_id` の付いたツールはそのサブエージェントの側に数え、`Agent`（旧名 `Task`）ツールそのものはツールとして数えない。`agent_type` が空のサブエージェントと、始まりを数えていない `agent_id` のツールと許可は数えない。
   - 許可待ちは `PermissionRequest` から、人が答えのキーを打つまで（本体の待ちだけ）、同じエージェントの次の `PreToolUse`（拒否と読み、同じ名前のツールも消す）、同じツール名の `PostToolUse` / `PostToolUseFailure` までである。答えのキーは Enter・Esc・数字・`y` / `n`（大文字も）で、人が画面の端末の欄に打ったもの（`write_pty`）だけを数える。キーで閉じたときは「ツール」にせず、待ちとそのツールの呼び出しを外して R-1〜R-3 の語に任せる。サブエージェントの許可も待ちとして出し、キーでは閉じない。
-  - `Stop` と `UserPromptSubmit` で本体のツールと許可待ちを全部消す。サブエージェントはターンの区切りでは消さず、`Stop` の `background_tasks` に `type` が `subagent` のものが一つも無いときだけ全部消す。
+  - `Stop` と `UserPromptSubmit` で本体のツールと許可待ちを全部消す。サブエージェントはターンの区切りでは消さず、`Stop` の `background_tasks` に `type` が `subagent` のものが一つも無いときだけ全部消す。`background_tasks` の無い `Stop` では消さない。中断したターンの残りは次の `UserPromptSubmit` で消え、時間切れでは消さない。
   - 本文が JSON として読めない `PostToolUse` / `PostToolUseFailure` は、その席の動いているツールと許可待ちを全部消す（サブエージェントそのものは残す）。`Stop` と `UserPromptSubmit` は本文が読めなくても片付ける。それ以外の読めない出来事と、`hook_event_name` がパスと違う本文は数えない。どの本文も、その席の今の起動と会話のものと確かめられたときだけ数える（[Claude Code の席の hook](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-hooks.md) R-6）。
 - **R-7 言うのは種類と名前まで** — 名前は制御文字を落とし、48 文字で切る。コマンドの全文、道具の引数と結果、プロンプト、発言は語にも一行にも出さない。MCP のツールは `mcp__<server>__<tool>` の名前のまま出す。
 - **R-8 全体の優先** — 一つの席の語は次の順に決める：アプリが止まりを見つけた「制限中」（Claude の親の拒否、Codex の席の利用上限）＞席が知らせる語（待ち＞仕事）＞席が idle と分かっているとき（R-5 のスレッド、R-6 のターン）の「制限中」「待機」＞「考え中…」「出力中」＞使用率の「制限中」＞「様子不明」＞沈黙の「待機」。
@@ -60,7 +60,7 @@
 ## 適用範囲
 
 - 走っている AI の席の語（アカウントの一覧の札、会話面の下の一行）。起動前後の語（未起動・起動中・終了・起動失敗）は [アカウントの一覧](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-panel.md) が持つ。
-- 「出力中」は部屋へ発言が来ることを主張しない。「待機」は入力待ちと確認の画面での停止を区別しない。どちらも受け入れた範囲である。
+- 「出力中」は部屋へ発言が来ることを主張しない。「待機」は入力待ちと確認の画面での停止を区別しない。どちらも受け入れた範囲である。「制限中」が言うのはそのアカウントの枠が埋まっていることであり、セッションが走れなくなったことではない。
 - Claude Code の席は、次の間、動いていても「待機」と出る。hook から見分けられず、受け入れた範囲である：ほかの `Stop` hook が終わりを止めた後、最初のツールを使うまで。ターンの外で打った `/compact` の要約の間。`SessionStart` の hook だけが届き http 型の hook が届かない設定（`allowedHttpHookUrls`）の席。
 - 「制限中」の札に解除の時刻を添えない。時刻は「状態」の欄（[セッションの値と使用率](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-facts.md) R-5）が出す。
 

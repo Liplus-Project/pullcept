@@ -108,3 +108,4 @@
 **判断の記録**
 
 - [[部屋の判断の理由|records-room-decisions]]
+- [[画面の判断の理由|records-screen-decisions]]
