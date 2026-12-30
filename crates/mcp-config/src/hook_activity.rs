@@ -1,5 +1,5 @@
 //! What a Claude Code seat is doing, read off the hooks its launch declares
-//! (#331). See docs/2-screen.md, "走っているアカウントが何をしているか".
+//! (#331). See docs/requirements/seat-activity.md R-6.
 //!
 //! The seat's `--settings` carries HTTP hooks (`activity_hook_settings`) that
 //! post each event below to the room's port, the event named by the path. This
@@ -274,7 +274,7 @@ pub struct Display {
     pub waiting: bool,
 }
 
-/// The badge words, four characters at most (docs/2-screen.md).
+/// The badge words, four characters at most (docs/requirements/seat-activity.md R-9).
 pub const WAIT_WORD: &str = "許可待ち";
 pub const TOOL_WORD: &str = "ツール";
 pub const SUBAGENT_WORD: &str = "委任中";

@@ -13,12 +13,10 @@ Codex の output-style 確認失敗は、プレビューと起動の両方で ap
 | ファイル | 中身 |
 |---|---|
 | [0-requirements.md](0-requirements.md) | purpose / premise / constraints / 位置づけ / 関連（この文書） |
-| [1-room.md](1-room.md) | architecture（会話ループ、発言の端末への入力、部屋プロトコル、サイドカーの起動形、部屋の作法、床、部屋のログ、トピック、webhook の通知、宛先、設定、MCP サーバの実装方式、再利用範囲） |
-| [2-screen.md](2-screen.md) | 画面の設計（画面の人の発言の寄せと色、二つの地色、トピックの一覧、参加者パネル、サイドバーの開閉、会話面の文字サイズ、診断面、アプリの終了、UI の方向） |
-| [3-accounts.md](3-accounts.md) | 起動とアカウント（起動オプション、再開コマンド、作業ディレクトリ、アカウント、`.mcp.json` の登録単位） |
-| [4-status.md](4-status.md) | 実装状況（実装済み、実機で確認済み、未実装） |
-| [5-development.md](5-development.md) | テストの配置、往復が成立しないときの切り分け、配布、開発環境とビルド手順 |
-| [6-tradeoffs.md](6-tradeoffs.md) | 受容したトレードオフ |
+| [requirements/](https://github.com/Liplus-Project/pullcept/tree/main/docs/requirements) | 機能ごとの要求仕様（目的、要求、適用範囲、合格条件、確認方法、実現） |
+| [system/](https://github.com/Liplus-Project/pullcept/tree/main/docs/system) | 部品の構成と、機能と部品の対応 |
+| [records/](https://github.com/Liplus-Project/pullcept/tree/main/docs/records) | 今の形を選んだ判断の理由 |
+| [1-room.md](1-room.md)、[2-screen.md](2-screen.md)、[3-accounts.md](3-accounts.md)、[4-status.md](4-status.md)、[5-development.md](5-development.md)、[6-tradeoffs.md](6-tradeoffs.md) | 以前の仕様のページ。今は、旧い節から上の三つへの案内だけを持つ |
 
 [Home.md](Home.md) と `_Footer.md` は GitHub Wiki のトップとフッターである。`docs/` 直下の `*.md` は同じ名前で wiki に写す。[判断構造の索引](https://github.com/Liplus-Project/pullcept/blob/main/docs/records/Decision-Structure.md) は `docs/wiki/pages.tsv` で公開名を `Decision-Structure` に保つ。同期時は索引が指すエントリを wiki 専用ページとして扱い、本文は wiki 側を正とする。`docs/requirements/` と `docs/system/` の文書は、`docs/wiki/pages.tsv` に書いた名前（`requirements-<ファイル名>`、`system-<ファイル名>`）で写される。部屋の今の判断の理由を持つ `docs/records/room-decisions.md` は `records-room-decisions` で、画面の今の判断の理由を持つ `docs/records/screen-decisions.md` は `records-screen-decisions` で、起動とアカウントの今の判断の理由を持つ `docs/records/account-decisions.md` は `records-account-decisions` で、開発と配布の今の判断の理由を持つ `docs/records/development-decisions.md` は `records-development-decisions` で写される。wiki のサイドバーの上側は `docs/wiki/_Sidebar-head.md` から写す。入れ子の文書から出るリンクと入れ子の文書へ向かうリンクは、wiki からも辿れるよう `https://github.com/Liplus-Project/pullcept/blob/main/...` の絶対 URL で書く。
 
@@ -36,7 +34,7 @@ Codex の output-style 確認失敗は、プレビューと起動の両方で ap
 - **発言はひとつの行為である。** 誰が出しても同じフレームで、同じ経路を通り、全員へ配られる。発言者ごとに別の行為を用意しない。
 - **自分の発言は自分へ戻らない。** 抑止は接続の同一性で判定する。名前で判定すると、名前が衝突している間は他人の発言まで落ちる。
 - **参加者の同一性は接続にある。** 名簿は接続ごとに 1 席を持つ。名前は表示と宛先のための属性であって識別子ではなく、同名の 2 参加者はやはり 2 参加者である。
-- **名乗りは参加の時点で行う。** 人間は名前と色を、場に加わるその瞬間に宣言する。セッションの側はアカウントが持つ名前と色で加わる（「[アカウント](3-accounts.md#アカウント)」）。どちらも「この部屋での自分は誰か」の宣言であり、出所が違うだけである。
+- **名乗りは参加の時点で行う。** 人間は名前と色を、場に加わるその瞬間に宣言する。セッションの側はアカウントが持つ名前と色で加わる（「[アカウント](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/accounts.md)」）。どちらも「この部屋での自分は誰か」の宣言であり、出所が違うだけである。
 - **宛先は誰でも名指せる。** 人間も宛先の候補に並ぶ。宛先は一人にも複数にもできる（#204）。宛先は配送を絞らない。
 
 この前提は後付けではない。当初のプロトコルは人間の発言を `say`、AI の発言を `reply` として別の行為に分けており、`reply` にはそもそも他の参加者へ配る線が引かれていなかった。並列に立てた 2 セッションが互いの発言を受け取らないという実測（2026-08-22）はその帰結であり、配送行の書き忘れではなく語の形の問題だった。統一フレーム `post` はこの是正である（#39）。
@@ -69,13 +67,13 @@ Codex の output-style 確認失敗は、プレビューと起動の両方で ap
 
 ### 部屋は channel を使わなくなった（#195）
 
-上の二節は、部屋の入力路が channel だった間の記録である。**#195 で部屋からセッションへの入力路を channel から外し、すべての発言を端末への入力として届けるようにした**（「[発言は端末へ入る](1-room.md#発言は端末へ入る183--195)」）。サイドカーは `claude/channel` を宣言せず、起動の行に `--dangerously-load-development-channels` を載せない。成立条件のうち今も部屋に効くのは、サイドカーが名前で登録されていること（`say_to_room` を持たせるため。「[`.mcp.json` の登録単位](3-accounts.md#mcpjson-の登録単位)」）と、対話セッションであること（端末に打たれたものを入力として読むため）の二つである。
+上の二節は、部屋の入力路が channel だった間の記録である。**#195 で部屋からセッションへの入力路を channel から外し、すべての発言を端末への入力として届けるようにした**（「[発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md)」）。サイドカーは `claude/channel` を宣言せず、起動の行に `--dangerously-load-development-channels` を載せない。成立条件のうち今も部屋に効くのは、サイドカーが名前で登録されていること（`say_to_room` を持たせるため。「[部屋のサーバの登録](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-registration.md)」）と、対話セッションであること（端末に打たれたものを入力として読むため）の二つである。
 
 #195 の前提として確かめたこと（2026-09-28、AI が操作。Claude Code 2.1.283）:
 
 - **応答中に打ち込まれた発言は捨てられない。** CLI は入力を順番待ちに積み、道具の結果が返った直後に同じターンの中で渡した。
-- **入力欄に打ちかけの文字があると、打ち込んだ発言と一つの入力に連結される。** `uchikake-no-moji[pullcept]…` の形で送られ、札が一行目の先頭でなくなる。アプリが待たせる理由である（「[発言は端末へ入る](1-room.md#発言は端末へ入る183--195)」）。
-- **サイドカーの `instructions` は最初の札より先に届く。** 道具を一度も呼んでいない起動直後のセッションが、札の形を `instructions` から答えた。2026-09-17 の実測（「[席は部屋の道具の名を起動時に受け取る](3-accounts.md#席は部屋の道具の名を起動時に受け取る)」）とは異なる。
+- **入力欄に打ちかけの文字があると、打ち込んだ発言と一つの入力に連結される。** `uchikake-no-moji[pullcept]…` の形で送られ、札が一行目の先頭でなくなる。アプリが待たせる理由である（「[発言の配送](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-delivery.md)」）。
+- **サイドカーの `instructions` は最初の札より先に届く。** 道具を一度も呼んでいない起動直後のセッションが、札の形を `instructions` から答えた。2026-09-17 の実測（「[部屋の道具の名とキャラクター](https://github.com/Liplus-Project/pullcept/blob/main/docs/records/account-decisions.md#部屋の道具の名とキャラクター)」）とは異なる。
 
 ### 枠の消費構造（2026-08-21）
 
@@ -87,18 +85,18 @@ Codex の output-style 確認失敗は、プレビューと起動の両方で ap
 
 常駐数が効くのは「反応しうる者が増える」経路を通じてのみ。したがって抑えるべき第一の対象は常駐数ではなく反応の規律であり、その規律を成立させる最小の材料が宛先である。
 
-現況は「[実装状況](4-status.md#実装状況)」節を参照。
+現況は、[機能ごとの要求仕様](https://github.com/Liplus-Project/pullcept/tree/main/docs/requirements)の「確認方法」を参照。
 
 ## constraints
 
 - HTML の表示は明示的な html fence の静的プレビューに限る（#436）。会話の横と、利用者が開く一つの独立ウィンドウで読める。どちらも投稿をアプリの文書にせず、スクリプト・通信・移動・フォーム・アプリ API を許さない同じ隔離境界を使う。トピックを離れれば両方を消し、本体終了時に独立ウィンドウも閉じる。本文・保存・端末配送の形式は変えない。
 
-- **アプリは基本的に CLI のラッパーであり、Li+ のランタイムではない。** Li+ の各層を UI 側のコードとして実装しない——判断・記憶・作法を持つのは、起動した CLI のセッションである。その上で、**部屋に要る機能はアプリ本体が持つ。** #169 の webhook の受信がそれであり、そのためにアプリ自身が MCP サーバを起動し、その設定画面も持つ（#172、「[設定](1-room.md#設定172)」）。線は「部屋のために要るか」で引き、「ランタイム的か」では引かない。OAuth は今も持たない——認可はセッション側のブリッジが持ったままである。持つものが増えるほど保守費は増えるため、足すたびに要るかどうかで量る。
+- **アプリは基本的に CLI のラッパーであり、Li+ のランタイムではない。** Li+ の各層を UI 側のコードとして実装しない——判断・記憶・作法を持つのは、起動した CLI のセッションである。その上で、**部屋に要る機能はアプリ本体が持つ。** #169 の webhook の受信がそれであり、そのためにアプリ自身が MCP サーバを起動し、その設定画面も持つ（#172、「[ローカル MCP サーバ](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/local-mcp-servers.md)」）。線は「部屋のために要るか」で引き、「ランタイム的か」では引かない。OAuth は今も持たない——認可はセッション側のブリッジが持ったままである。持つものが増えるほど保守費は増えるため、足すたびに要るかどうかで量る。
   - この一行は以前「アプリは部屋であってランタイムではない」であり、MCP 管理・OAuth・設定 UI を自前で抱えないことまで含んでいた。進化の結果としてアプリはランタイム的な機能も持つようになったため、その実態に合わせて境界を引き直した（Master、2026-09-27、#172）。
 - **Claude Code と Codex CLI に対応する。** 部屋の入力は対話端末、返信と履歴は標準 MCP に統一する（#272）。認証と利用枠は各 CLI が持ち、宛先は配送を絞らない。
 - **AI 同士の暴走や対立を意図的に誘発する機構は設けない。** 現在の Li+ を自然に動かした結果として予期しない相互作用が生じた場合は、発言者と会話の流れを追える形で観測できることを目指す。
 - **エージェント間の対話を GitHub へ流さない。** `rules/task/task.md` が両者を別物として定義している（`Issue body = judgment record` / `Dialogue message = history`）。加えて書き込み量には実測済みの制約がある。
-- **プレビュー結合を受容する。** channel は experimental capability であり、仕様変更がアプリに波及する。部屋の入力路は #195 で channel から外れたため、残る結合はアプリ自身の webhook の受信だけである——アプリは `github-webhook-mcp` のブリッジが送る `notifications/claude/channel` をクライアントとして読む（「[webhook の通知](1-room.md#webhook-の通知169)」）。
+- **プレビュー結合を受容する。** channel は experimental capability であり、仕様変更がアプリに波及する。部屋の入力路は #195 で channel から外れたため、残る結合はアプリ自身の webhook の受信だけである——アプリは `github-webhook-mcp` のブリッジが送る `notifications/claude/channel` をクライアントとして読む（「[webhook の通知](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/webhook-notification.md)」）。
 - **構想上の機能と実装済みの機能を明確に区別する。** 未実装を完成済みとして記載しない。
 - ライセンスは Apache-2.0。`portable-pty-patch/` は MIT License のコードを含む。
 - Windows を第一対象とする（ConPTY 依存）。
@@ -112,7 +110,7 @@ Codex の新規アカウントと `codex_app_server` が欠落した設定は、
 1. `codex_cli` を保存・選択でき、既存アカウントと Claude の起動・再開を保つ。
 2. Codex の対話起動と明示 ID の `resume`、MCP 設定は CLI 作法の責務に置く。プレビューと実際の argv は共通処理を使い、Claude 専用設定を渡さない。
 3. cwd・起動オプション・環境変数・認証設定を保持する。既存 `.codex/config.toml` と hook を保持し、秘密をプレビューへ出さない。同じ cwd の混在・複数アカウント・別トピックでも正しい席だけが接続する。linked worktree は正式な root-checkout mapping と同一 Git 所属の検証を行い、実際の設定／hook ファイルまで境界外 symlink を拒否する。
-4. 標準 MCP instructions で札・返信・履歴を案内する。先頭512文字に部屋への参加・部屋の発言に返すとき端末出力は誰にも読まれないものとして扱うこと・返信と履歴の二道具を含め、名前を差し込んだ後で全文を 1792 字以内に収める（#273、#276、#333）。作法と道具の説明は英語で書き、部屋の発言は日本語で書くことを作法に明記する（#333）。Codex は信頼済み project の `.codex/output-styles/<name>.md` を、installed Li+ helper の v1 metadata でプレビューと起動・再開に共通検証する（#281）。アカウント指定は子プロセスの `LI_PLUS_OUTPUT_STYLE` に選択名だけを渡し、既定 persona を選択 persona で差し替える。空欄は project selector に任せ、未設定なら `character_instance.md`、false なら persona 無し。selector と style フォルダーの両方が無い場合だけ従来の inline developer_instructions 選択を維持する。共通指示・native の信頼／profile／手動 -c／CODEX_HOME／有効 cwd、ID capture は維持し、本文を argv／環境へ載せず原本を変更しない。ファイル方式の欠落・不正本文・hook の未登録／未信頼・解析失敗は表示して起動を拒否し、inline へ fallback しない。文法と優先順位は [起動とアカウント](3-accounts.md#codex-のキャラ選択281) に定める。Codex の席はモデル・effort・5h・週間・コンテキストの五値を rollout から読む（#283、#286、[起動とアカウント](3-accounts.md)）。
+4. 標準 MCP instructions で札・返信・履歴を案内する。先頭512文字に部屋への参加・部屋の発言に返すとき端末出力は誰にも読まれないものとして扱うこと・返信と履歴の二道具を含め、名前を差し込んだ後で全文を 1792 字以内に収める（#273、#276、#333）。作法と道具の説明は英語で書き、部屋の発言は日本語で書くことを作法に明記する（#333）。Codex は信頼済み project の `.codex/output-styles/<name>.md` を、installed Li+ helper の v1 metadata でプレビューと起動・再開に共通検証する（#281）。アカウント指定は子プロセスの `LI_PLUS_OUTPUT_STYLE` に選択名だけを渡し、既定 persona を選択 persona で差し替える。空欄は project selector に任せ、未設定なら `character_instance.md`、false なら persona 無し。selector と style フォルダーの両方が無い場合だけ従来の inline developer_instructions 選択を維持する。共通指示・native の信頼／profile／手動 -c／CODEX_HOME／有効 cwd、ID capture は維持し、本文を argv／環境へ載せず原本を変更しない。ファイル方式の欠落・不正本文・hook の未登録／未信頼・解析失敗は表示して起動を拒否し、inline へ fallback しない。文法と優先順位は [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) に定める。Codex の席はモデル・effort・5h・週間・コンテキストの五値を rollout から読む（#283、#286、[Codex の席の rollout](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-rollout.md)）。
 5. Codex CLI 0.160.0 以上の SessionStart stdin のネイティブ ID を初回実ターンで取得し、起動・アカウント・トピックを照合して保存する。親の CODEX_THREAD_ID、端末出力、空 thread の事前割当は使わない。子セッション・古い起動・無関係な通知は拒否する。
 6. Codex の各 launch では最初の有効な sidecar instance だけが部屋に入る（#315）。launcher の live な起動 ID・account・topic と照合し、MCP 初期化より前に確定する。同 launch を継承した別 instance は正常な空 MCP server（instructions 無し、tools 空）となり、席・投稿・履歴を持たない。同 instance の socket 再接続は同じ参加者 ID で認める。未知・古い・不一致・終了した launch は拒否し、台帳登録中だけ最大 3 秒、50 ms 間隔で待つ。認証情報は argv・ログに出さず、別 topic/account の正当な launch と Claude の既存経路を保つ。参加者数の実機確認はマージ後に行い、合成試験を実機観測と同一視しない。
 7. 保存 ID を明示して再開し、正常な探索で履歴が無いと確認できた時だけ新規へ戻る。探索不能時は ID を保って明示 resume を試す。過去は自動 push しない。利用者が診断端末で個別 hook を信頼できるよう案内し、信頼 hash の自動設定や全 hook の迂回はしない。
@@ -149,7 +147,7 @@ Claude の親が利用上限で止まり、拒否が解除予定を名指して�
 
 ### アカウントのニックネーム（#383）
 
-任意のニックネームを設定・保存できる。普段の呼びかけはニックネームで、元の名前はその呼び名がどのアカウントかを認識する情報として表示・通信する。未設定・空欄・旧設定では名前を一度だけ使う。同一性は account id と接続 id のままである。アカウント表示は呼称と名前の二段、会話の話し手欄は新着・履歴とも投稿時の呼称だけを表示する（#391）。元の名前の保存・通信と AI の認識用メタデータは維持する。宛先規則は [部屋](1-room.md#ニックネームと元の名前383)、保存と稼働席は [アカウント](3-accounts.md#ニックネーム383) に定義する。
+任意のニックネームを設定・保存できる。普段の呼びかけはニックネームで、元の名前はその呼び名がどのアカウントかを認識する情報として表示・通信する。未設定・空欄・旧設定では名前を一度だけ使う。同一性は account id と接続 id のままである。アカウント表示は呼称と名前の二段、会話の話し手欄は新着・履歴とも投稿時の呼称だけを表示する（#391）。元の名前の保存・通信と AI の認識用メタデータは維持する。宛先規則は [宛先](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/room-addressing.md)、保存と稼働席は [ニックネーム](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/nickname.md) に定義する。
 
 ## 子だけが止まった Claude 親の再開（#509）
 
@@ -166,7 +164,7 @@ Claude のサブエージェントが利用上限で止まり、親は拒否さ�
 
 アプリが受付と結果を永続記録し、自己再起動で呼び出し元が消えても実行を続ける。同じ操作 ID の同一依頼は再実行せず、現行 PTY と異なる終了／再起動を拒否し、UI と起動排他を共有する。通信断は未確認、アプリ終了時の未完了は interrupted とし、次回起動で自動再実行しない。再起動は既存会話の厳格な再開に限定し、再開不能を新規へ置換しない。新規開始は fresh と明示する。
 
-状態照会はプロセス起動・現在の稼働・新世代のルーム接続を分ける。Li+ の版／hook 読込確認は本人が起動後に行う。画面の端末と終了イベントを同期し、失敗を観測可能にする。仕様と使用例は [部屋のセッション操作](1-room.md#ai-からのセッション操作415) に定める。
+状態照会はプロセス起動・現在の稼働・新世代のルーム接続を分ける。Li+ の版／hook 読込確認は本人が起動後に行う。画面の端末と終了イベントを同期し、失敗を観測可能にする。仕様と使用例は [AI からのセッション操作](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/session-control.md) に定める。
 
 
 ## Codex の実行中の席へのリモート接続（#419）

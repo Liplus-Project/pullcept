@@ -1,4 +1,4 @@
-//! Launch-scoped sidecar admission (#315, docs/3-accounts.md).
+//! Launch-scoped sidecar admission (#315, docs/requirements/sidecar-admission.md).
 use serde_json::Value;
 
 pub const PATH: &str = "/room/sidecar-admission";

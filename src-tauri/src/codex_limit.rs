@@ -1,5 +1,5 @@
 //! A Codex CLI seat stopped on its usage limit (#294, #403). See
-//! docs/3-accounts.md, "Codex の席が利用上限で止まったとき".
+//! docs/requirements/codex-usage-limit.md.
 //!
 //! What is read and decided is `mcp_config::codex::limit`, free of tauri so a
 //! test can run it. What stays here is what needs the app: the table of

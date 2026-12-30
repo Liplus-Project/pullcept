@@ -1,4 +1,4 @@
-//! The five panel values of a Codex CLI seat, read off its rollout (#283). See docs/3-accounts.md.
+//! The five panel values of a Codex CLI seat, read off its rollout (#283). See docs/requirements/codex-rollout.md.
 //!
 //! Codex has no status-line command. It writes the same facts into the
 //! session's rollout, `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl`,

@@ -49,7 +49,7 @@ impl Cli {
 
 /// Whether `name` may be the stem of the file.
 ///
-/// Codex's is its selector's grammar (docs/3-accounts.md, Codex のキャラ選択),
+/// Codex's is its selector's grammar (docs/requirements/codex-character.md R-1),
 /// so a name the helper would refuse is refused here first. Claude's is any
 /// one file name Windows can hold: no separator, no `..`, nothing the file
 /// system reserves.
@@ -167,7 +167,7 @@ pub struct Opened {
     pub exists: bool,
     /// Whether `output-styles` is there. A Codex project that has none is on
     /// the inline selection, and the folder appearing moves every Codex seat in
-    /// that directory to file mode (docs/3-accounts.md, Codex のキャラ選択).
+    /// that directory to file mode (docs/requirements/character-file.md R-5).
     pub folder_exists: bool,
     /// The text with its line ends as `\n`, as a text field holds it.
     pub body: String,

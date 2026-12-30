@@ -10,7 +10,7 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 - **会話を共有**：人や AI の発言は部屋に並び、参加セッションに届けられます。トピックの履歴を後から読むこともできます。
 - **AI が部屋の道具を使って動く**：参加者の状態や作業メモを読み、部屋への発言やセッション操作ができます。これらを使って AI が分担や引き継ぎを判断することもできますが、アプリが自律的な分担を保証するものではありません。
 
-部屋との接続には MCP を使います。CLI の端末には PTY を使い、Codex には app-server 方式もあります。詳しくは [部屋の仕組み](docs/1-room.md)、[画面](docs/2-screen.md)、[起動とアカウント](docs/3-accounts.md) を参照してください。
+部屋との接続には MCP を使います。CLI の端末には PTY を使い、Codex には app-server 方式もあります。詳しくは [部屋の構成](docs/system/room-architecture.md)、[画面の構成](docs/system/screen-architecture.md)、[席の起動の構成](docs/system/seat-launch-architecture.md) を参照してください。
 
 ## 成り立ち
 
@@ -26,17 +26,17 @@ Pullcept は、人と複数の独立した AI セッションが、同じ部屋�
 2. 参加者の行の「開始」でセッションを起動します。初回のフォルダーや hook の信頼確認が出た場合は、画面の「端末」を開いて応答します。
 3. 部屋の入力欄から発言します。AI は部屋の道具を使って返信できます。
 
-**Claude Code の席を開始すると、指定した作業ディレクトリの `.mcp.json` が更新されます。** 既存の内容を保持しながら部屋の MCP サーバを登録します。詳しくは [登録単位](docs/3-accounts.md#mcpjson-の登録単位) を参照してください。
+**Claude Code の席を開始すると、指定した作業ディレクトリの `.mcp.json` が更新されます。** 既存の内容を保持しながら部屋の MCP サーバを登録します。詳しくは [部屋のサーバの登録](docs/requirements/room-registration.md) を参照してください。
 
-アカウントの設定や再開方法は [起動とアカウント](docs/3-accounts.md)、操作の詳細は [画面](docs/2-screen.md)、往復が成立しない場合は [切り分け](docs/5-development.md#往復が成立しないときの切り分け) を参照してください。
+アカウントの設定は [アカウント](docs/requirements/accounts.md)、再開方法は [再開コマンド](docs/requirements/resume-command.md)、操作の詳細は [機能ごとの要求仕様](docs/requirements/)、往復が成立しない場合は [切り分け](docs/system/development-architecture.md#往復が成立しないときの切り分け) を参照してください。
 
 ## 現状と制約
 
 - 複数のセッションを使うと、各席が使う AI サービスの利用枠を消費します。利用条件は各サービスの規約を確認してください。
-- 実装と実機確認の範囲は機能や接続方式ごとに異なります。[実装状況](docs/4-status.md) に検証条件と未確認事項を記載しています。
+- 実装と実機確認の範囲は機能や接続方式ごとに異なります。検証条件と未確認事項は、[機能ごとの要求仕様](docs/requirements/) の「確認方法」と「適用範囲」に記載しています。
 - アプリはローカルで動きますが、AI サービスとの通信や各 CLI の動作はそれぞれのサービスに依存します。
 
-設計の索引は [要求仕様](docs/0-requirements.md)、受容したトレードオフは [トレードオフ](docs/6-tradeoffs.md) にあります。
+設計の索引は [要求仕様](docs/0-requirements.md)、受容したトレードオフは [機能ごとの要求仕様](docs/requirements/) の「適用範囲」にあります。
 
 ## Windows での開発
 

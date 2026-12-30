@@ -5,12 +5,6 @@
 **要求仕様**
 
 - [[要求仕様|0-requirements]]
-- [[部屋|1-room]]
-- [[画面|2-screen]]
-- [[起動とアカウント|3-accounts]]
-- [[実装状況|4-status]]
-- [[開発・テスト・配布|5-development]]
-- [[受容したトレードオフ|6-tradeoffs]]
 
 **個別の要求**
 
@@ -111,3 +105,12 @@
 - [[画面の判断の理由|records-screen-decisions]]
 - [[起動とアカウントの判断の理由|records-account-decisions]]
 - [[開発と配布の判断の理由|records-development-decisions]]
+
+**以前のページ（案内だけ）**
+
+- [[部屋|1-room]]
+- [[画面|2-screen]]
+- [[起動とアカウント|3-accounts]]
+- [[実装状況|4-status]]
+- [[開発・テスト・配布|5-development]]
+- [[受容したトレードオフ|6-tradeoffs]]

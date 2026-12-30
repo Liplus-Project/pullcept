@@ -2,7 +2,8 @@
 //! Opted-in, compatible logins use an app-owned pooled backend. Each seat
 //! owns its authenticated gateway, thread reservation, observer and PTY.
 //! Opt-out/unknown-identity seats retain the dedicated process path.
-//! See docs/3-accounts.md for detach, mobile subscriber and cold-resume limits.
+//! See docs/requirements/codex-shared-backend.md for detach, mobile subscriber
+//! and cold-resume limits.
 
 use mcp_config::codex::activity::{probe_line, probe_of, Activity, Reporter};
 use mcp_config::codex::app_server as plan;

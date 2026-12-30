@@ -1,7 +1,7 @@
 // Patch @xterm/addon-webgl so block elements are painted on whole-pixel edges.
 //
 // Runs as the `postinstall` script, so every `npm install` / `npm ci` applies it
-// to the freshly installed package. See docs/2-screen.md, 診断面 (#278).
+// to the freshly installed package. See docs/requirements/terminal-pane.md R-7 (#278).
 //
 // The addon draws a block element made of several rectangles (`▛`, `▜`, ...)
 // with one `fillRect` per rectangle, at multiples of cell width / 8. When the
