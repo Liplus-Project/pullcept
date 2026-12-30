@@ -14,12 +14,13 @@
 | ページ | 中身 |
 |---|---|
 | [要求仕様](0-requirements.md) | purpose / premise / constraints / 位置づけ / 関連。要求仕様全体の索引 |
-| [部屋](1-room.md) | architecture（会話ループ、部屋プロトコル、床、部屋のログ、トピック、宛先、MCP サーバの実装方式など） |
-| [画面](2-screen.md) | 画面の設計（トピックの一覧、参加者パネル、診断面、UI の方向など） |
-| [起動とアカウント](3-accounts.md) | 起動オプション、再開コマンド、作業ディレクトリ、アカウント、`.mcp.json` の登録単位 |
-| [実装状況](4-status.md) | 実装済み、実機で確認済み、未実装 |
-| [開発・テスト・配布](5-development.md) | テストの配置、切り分け、配布、開発環境とビルド手順 |
-| [受容したトレードオフ](6-tradeoffs.md) | 受容したトレードオフ |
+| [部屋の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/room-architecture.md) | 会話ループ、部屋プロトコル、サイドカー、MCP サーバの実装方式 |
+| [画面の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/screen-architecture.md) | 画面の割り付け、部品、アプリとの受け渡し |
+| [席の起動の構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/seat-launch-architecture.md) | 起動の行、部屋のサーバの登録、Codex の席の経路 |
+| [開発とテストの構成](https://github.com/Liplus-Project/pullcept/blob/main/docs/system/development-architecture.md) | テストの置き場、ビルドの手当て、往復が成立しないときの切り分け |
+| [機能ごとの要求仕様](https://github.com/Liplus-Project/pullcept/tree/main/docs/requirements) | 一つの機能に一枚。要求、適用範囲（受け入れた妥協を含む）、合格条件、確認方法。一覧は wiki のサイドバーにある |
+
+以前の仕様のページ（[部屋](1-room.md)、[画面](2-screen.md)、[起動とアカウント](3-accounts.md)、[実装状況](4-status.md)、[開発・テスト・配布](5-development.md)、[受容したトレードオフ](6-tradeoffs.md)）は、旧い節から新しいページへの案内だけを持つ。
 
 ## 判断構造
 

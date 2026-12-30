@@ -229,7 +229,7 @@ pub struct Account {
     /// of by the Li+ output style SessionStart hook (#299).
     ///
     /// Missing values select app-server; an explicitly saved false keeps the
-    /// compatibility hook path (docs/3-accounts.md). Read only on Codex CLI.
+    /// compatibility hook path (docs/requirements/codex-app-server.md R-1). Read only on Codex CLI.
     #[serde(default = "default_codex_app_server")]
     pub codex_app_server: bool,
     /// None preserves the existing project default. False suppresses style
@@ -243,7 +243,7 @@ pub struct Account {
     /// usage limit lifts (#475): `claude_resume::PROMPT` at a Claude Code
     /// parent's reset, `codex::limit::CONTINUE` at a Codex CLI seat's confirmed
     /// recovery. Off types nothing; the stop, 制限中 and the room's notices of
-    /// the limit stay as they are (docs/3-accounts.md).
+    /// the limit stay as they are (docs/requirements/resume-notice.md R-6).
     ///
     /// Missing values keep the prompt on, which is what every account did
     /// before the switch existed. Read when the prompt is due, not held from

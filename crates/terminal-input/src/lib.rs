@@ -187,7 +187,7 @@ pub fn compose_named(
 }
 
 /// Add the recipient's current identity to an addressed post's terminal label.
-/// Room-wide posts keep their original label (#387, docs/1-room.md).
+/// Room-wide posts keep their original label (#387, docs/requirements/room-delivery.md R-3).
 pub fn with_recipient_identity(text: &str, to: &[String], nickname: &str, full_name: &str) -> String {
     if to.is_empty() {
         return text.to_string();

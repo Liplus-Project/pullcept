@@ -1,5 +1,5 @@
 //! What a Codex app-server seat is doing, read off the notifications its
-//! server sends the app (#326). See docs/2-screen.md, "走っているアカウントが何をしているか".
+//! server sends the app (#326). See docs/requirements/seat-activity.md R-5.
 //!
 //! The app is a client of the seat's thread for the life of the seat (#299,
 //! `codex_app_server`). Its server tells every client of the thread what the
@@ -124,7 +124,7 @@ impl Kind {
     }
 
     /// The row's word: four characters at most, the width 起動失敗 already
-    /// takes beside the name (docs/2-screen.md).
+    /// takes beside the name (docs/requirements/seat-activity.md R-9).
     fn word(&self) -> &'static str {
         match self {
             Kind::Command => "実行中",

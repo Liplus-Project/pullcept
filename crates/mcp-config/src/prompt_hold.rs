@@ -1,5 +1,5 @@
 //! Room posts kept for a Claude Code seat while it waits on a permission
-//! prompt (#346). See docs/2-screen.md, "許可待ちの席には投稿を打ち込まない".
+//! prompt (#346). See docs/requirements/permission-prompts.md R-9.
 //!
 //! The room types every post into each seat's terminal, the text and then the
 //! submit key (`terminal_input::SUBMIT`). A seat stopped on a permission

@@ -1,4 +1,4 @@
-//! Carrying text and options onto a Codex launch line. See docs/3-accounts.md.
+//! Carrying text and options onto a Codex launch line. See docs/requirements/codex-launch.md R-6.
 use toml_edit::Value;
 
 /// ASCII TOML basic string. Shell expansion and CRT quote parity cannot alter its body.

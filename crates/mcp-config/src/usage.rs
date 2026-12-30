@@ -1,5 +1,5 @@
 //! A seat's own usage-limit figures, as it reads them back through the room
-//! (#364). See docs/1-room.md, "席が自分の利用上限を読む（#364）".
+//! (#364). See docs/requirements/seat-usage.md.
 //!
 //! The figures are the panel's: the 5-hour and weekly used percentage and
 //! when each resets, from a Claude Code seat's status line (`/hooks/status`,

@@ -1,5 +1,5 @@
 //! A Codex CLI seat stopped on its usage limit, and resumed (#294, #403).
-//! See docs/3-accounts.md, "Codex の席が利用上限で止まったとき".
+//! See docs/requirements/codex-usage-limit.md.
 //!
 //! Three readings and one state machine, all free of the app so that a test
 //! can run them:

@@ -1,5 +1,5 @@
 //! A Claude Code seat's permission prompt, answered from the room (#336). See
-//! docs/2-screen.md, "許可の確認を部屋から答える".
+//! docs/requirements/permission-prompts.md.
 //!
 //! The seat's `PermissionRequest` hook (`activity_hook_settings`) is held open
 //! by the app for up to `HOLD_SECS`, while the room shows a card saying what is

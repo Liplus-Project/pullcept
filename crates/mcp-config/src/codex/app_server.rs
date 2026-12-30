@@ -1,5 +1,5 @@
-//! A Codex seat launched through its own app-server (#299). See docs/3-accounts.md,
-//! "Codex の席を app-server 経由で起動する".
+//! A Codex seat launched through its own app-server (#299). See
+//! docs/requirements/codex-app-server.md.
 //!
 //! Pure parts only: which of the person's launch options go to the server, to
 //! the terminal and to `thread/start`; the two lines; the requests; and the

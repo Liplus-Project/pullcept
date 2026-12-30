@@ -1,5 +1,5 @@
 //! What each Claude Code seat is doing, as its hooks tell it (#331). See
-//! docs/3-accounts.md, "Claude Code の席は自分の様子を hook で知らせる".
+//! docs/requirements/claude-hooks.md.
 //!
 //! The room's listener hands every authorized activity hook here
 //! (`room::read_hook`). What a hook means is `mcp_config::hook_activity`, free

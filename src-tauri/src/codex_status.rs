@@ -18,7 +18,7 @@
 //!
 //! The thread ends when its launch no longer holds the seat or its PTY has
 //! exited. The panel then keeps the last values, as it does for a Claude Code
-//! seat whose session has ended (docs/3-accounts.md).
+//! seat whose session has ended (docs/requirements/claude-status-line.md R-12).
 //!
 //! What reaches the screen is the same `session-stats` the status-line receiver
 //! emits (`SessionStats::emit`), carrying the five as read so far and 制限中,
