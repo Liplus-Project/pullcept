@@ -41,6 +41,32 @@ export function stub(overrides = {}) {
   };
 }
 
+/**
+ * Where a page that did not start in time stands, for the CI log (#826). A stuck
+ * page may never answer, so the wait for its answer ends on this side; the page
+ * waits for a frame against a timer, so stopped frames do not stop the answer.
+ */
+async function startState(page, errors, failedRequests) {
+  let timer;
+  const state = await Promise.race([
+    page.evaluate(async () => ({
+      started: window.started ?? false,
+      readyState: document.readyState,
+      visibilityState: document.visibilityState,
+      frame: await Promise.race([
+        new Promise((resolve) => requestAnimationFrame(() => resolve("came"))),
+        new Promise((resolve) => setTimeout(resolve, 1000, "none within 1s")),
+      ]),
+      calls: window.calls?.length ?? 0,
+      lastCall: window.calls?.at(-1)?.cmd ?? "none",
+    })).catch((error) => ({ page: `could not be asked: ${error.message}` })),
+    new Promise((resolve) => { timer = setTimeout(resolve, 5000, { page: "did not answer within 5s" }); }),
+  ]);
+  clearTimeout(timer);
+  return Object.entries({ ...state, pageErrors: errors, failedRequests })
+    .map(([name, value]) => `  ${name}: ${Array.isArray(value) ? value.join("; ") || "none" : value}`).join("\n");
+}
+
 /** Register the file's server and browser; `open(t, options)` gives a page. */
 export function useApp() {
   let server;
@@ -84,6 +110,9 @@ export function useApp() {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(String(error)));
+      const failedRequests = [];
+      page.on("requestfailed", (request) => failedRequests.push(`${request.url()} ${request.failure()?.errorText}`));
+      page.on("response", (response) => { if (response.status() >= 400) failedRequests.push(`${response.url()} ${response.status()}`); });
       t.after(async () => {
         await context.close();
         assert.deepEqual(errors, [], "no error on the page");
@@ -141,7 +170,14 @@ export function useApp() {
       }, { data, storage });
       if (init) await page.addInitScript(init);
       await page.goto(server.resolvedUrls.local[0]);
-      if (wait) await page.waitForFunction(() => window.started);
+      if (wait) {
+        try {
+          await page.waitForFunction(() => window.started);
+        } catch (error) {
+          if (error.name !== "TimeoutError") throw error;
+          throw new Error(`${error.message}\nThe page did not start in time:\n${await startState(page, errors, failedRequests)}`, { cause: error });
+        }
+      }
       return page;
     },
   };
