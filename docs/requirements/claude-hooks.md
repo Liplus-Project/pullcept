@@ -18,12 +18,13 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - **R-10 端末に打たれた答えのキー** — hook のほかに一つだけ、人が画面の端末の欄に打ったキーを使う。答えのキー（Enter・Esc・数字・`y` / `n`）が打たれたことだけを読み、打った文字は持たない。部屋の発言をアプリが打ち込む経路は数えない。
 - **R-11 載せる席** — 載せる席はステータスラインと同じである（[Claude Code の席のステータスライン](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-status-line.md) R-2・R-3）。ステータスラインが載らない行には hook も載らない。
 - **R-12 利用者の hooks は消さない** — `hooks` は設定の層をまたいで足し合わされるため、利用者の hooks はそのまま働く。
-- **R-13 会話が移ったら付いていく（#725）** — 席の CLI は、同じ端末のまま別の会話 id へ移ることがある（違うアカウントの会話を写しで続ける、`/clear`、`/resume`、`/branch`）。`--settings` の `SessionStart`（matcher なし、timeout 5 秒）の command 型 hook が `<Node.js> <…>/claude-session.mjs <アドレス>` を走らせ、`hook_event_name`・`session_id`・`source`・`agent_id` だけを `/hooks/claude-session/<トピック>/<アカウント>` へ、トークンと起動の印のヘッダを付けて送る（CLI は `SessionStart` に http 型の hook を受けない）。
+- **R-13 会話が移ったら付いていく（#725）** — 席の CLI は、同じ端末のまま別の会話 id へ移ることがある（違うアカウントの会話を写しで続ける、`/clear`、`/resume`、`/branch`）。`--settings` の `SessionStart`（matcher なし、timeout 10 秒）の command 型 hook が `<Node.js> <…>/claude-session.mjs <アドレス>` を走らせ、`hook_event_name`・`session_id`・`source`・`agent_id` だけを `/hooks/claude-session/<トピック>/<アカウント>` へ、トークンと起動の印のヘッダを付けて送る（CLI は `SessionStart` に http 型の hook を受けない）。
   - **移す条件** — 印がその席の今の起動のものであり、その起動の端末が生きていて（端末がまだ無い起動の途中は、印だけで見る）、`hook_event_name` が `SessionStart` で、`agent_id` が無く、`session_id` が UUID の形で、今の会話と違うとき。`source` の値では分けない。今の会話と同じ id なら会話は何も変えずに受ける。どれかが合わなければ `409` で答え、何も変えない。起動の会話 id をアプリが知らない席（[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-1）は移さない。
   - **一緒に移るもの** — トピックの再開の記録（[トピック](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/topics.md) R-12）、走っているセッションの会話 id（再起動の照合が見る）、ステータスラインと hook の照合、利用上限の判定（[Claude Code の親の利用上限](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/claude-usage-limit.md) R-18）。再開の記録を書けなければ、どれも移さず、書けなかったことを画面に出す。席の様子は空から始める。部屋から預かっている発言は残す。
   - **裏で走る写しには付いていかない** — `/fork` などが作る裏のセッションは、この席の `--settings` を引き継いで同じ hook を走らせるが、席は元の会話に居る。スクリプトは、裏のセッションにだけ在る環境変数 `CLAUDE_JOB_DIR` があれば何も送らない。
   - **席の起動を止めない** — スクリプトは標準出力に何も書かず（`SessionStart` の hook の標準出力は会話に足されるため）、失敗しても終了コード 0 で終わる。
-  - **失敗の種類を残す（#822）** — 失敗したら、標準エラーに一行だけ `pullcept claude-session: <種類>` を書く。種類は、時間切れ（`timed out`）、つながらない（`could not connect`）、成功でない応答の番号（`the app answered 409` など）、入力が読めない（`could not read the input`）の四つである。トークン・起動の印・アドレス・本文・エラーの原文は書かない。裏のセッションと、アドレス・トークン・起動の印のどれかが無い起動は失敗ではなく、何も書かない。終了コード 0 の hook の標準エラーは Claude には見えず、debug log で読む（Claude Code の公式 docs `hooks` の「Exit code 0」、2026-12-30 確認）。
+  - **時間切れは一度だけ送り直す（#828）** — スクリプトは答えを 3 秒待ち、時間切れなら同じ知らせをもう一度だけ送って、また 3 秒待つ。PC が重いと、送る前にスクリプトが止まったまま 3 秒が過ぎ、知らせが届かないことがあるためである。hook の timeout の 10 秒は、この二回を待てる長さである。時間切れでない失敗は送り直さない。一回目も届いていて同じ知らせが二回来ても、同じ id なので会話は変わらない。
+  - **失敗の種類を残す（#822）** — 送り直しも含めた最後の結果が失敗なら、標準エラーに一行だけ `pullcept claude-session: <種類>` を書く。種類は、時間切れ（`timed out`）、つながらない（`could not connect`）、成功でない応答の番号（`the app answered 409` など）、入力が読めない（`could not read the input`）の四つである。トークン・起動の印・アドレス・本文・エラーの原文は書かない。裏のセッションと、アドレス・トークン・起動の印のどれかが無い起動は失敗ではなく、何も書かない。終了コード 0 の hook の標準エラーは Claude には見えず、debug log で読む（Claude Code の公式 docs `hooks` の「Exit code 0」、2026-12-30 確認）。
 
 ## 適用範囲
 
@@ -34,11 +35,11 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 
 - **R-1**・**R-2** — `Claude Code` の起動の行の `hooks` が R-1 の十の鍵だけを持ち、`SessionStart` だけが command 型、ほかは http 型で、トークンの値を含まない。
 - **R-3** — 宣言していない出来事の名前のパスへの POST は `404` を受け、席の様子は変わらない。
-- **R-5** — `PermissionRequest` の timeout だけが 190 秒で、他は 5 秒である。
+- **R-5** — `PermissionRequest` の timeout だけが 190 秒で、`SessionStart` は 10 秒（R-13）、他は 5 秒である。
 - **R-6** — 同じ席を起動し直した後に前の起動から届いた hook は、席の様子を変えない。4 MiB を超えた本文でも、別の会話のものは席の様子を変えない。
 - **R-7** — `PreToolUse` の `tool_input` に書かれたコマンドが、語にも一行にも出ない。
 - **R-9** — 起動し直した席の様子が、前の起動のツールを言わない。
-- **R-13** — 写しで続けた席の値と様子が画面に届き、起動し直すと写しの続きから始まる。前の起動の `SessionStart` と、裏で走る写しの `SessionStart` では、席の会話は変わらない。スクリプトの失敗は、種類だけが標準エラーに残り、標準出力は空で、終了コードは 0 である。
+- **R-13** — 写しで続けた席の値と様子が画面に届き、起動し直すと写しの続きから始まる。前の起動の `SessionStart` と、裏で走る写しの `SessionStart` では、席の会話は変わらない。一回目が時間切れでも、二回目が通れば知らせは届き、標準エラーは空である。時間切れでない失敗は一回しか送らない。スクリプトの失敗は、最後の結果の種類だけが標準エラーに残り、標準出力は空で、終了コードは 0 である。
 
 ## 確認方法
 
@@ -52,7 +53,7 @@ Claude Code の席が今していること（ツール・許可待ち・サブ�
 - **R-10** — `mcp-config` の `an_answer_typed_into_the_terminal_drops_the_wait_and_claims_nothing`、`moving_in_the_prompt_answers_nothing`。
 - **R-11** — `mcp-config` の `a_line_left_alone_for_its_own_settings_carries_no_status_line_either`、`a_kind_naming_no_cli_is_handed_nothing_of_the_apps`。
 - **R-12** — 利用者の設定のファイルを変えず、hooks を止める設定を行に載せないことは `src-tauri` の `claude_requirements_tests::a_launch_hands_its_values_over_in_the_environment_and_its_character_only_in_settings`。層をまたいで足し合わされることは未（CLI の挙動で、CI に CLI は無い）。
-- **R-13** — 移す条件は `mcp-config` の `only_this_launchs_own_session_start_names_another_conversation`、宛先は `the_session_address_names_the_seat_and_no_other_path_does`。一緒に移るものは `src-tauri` の `claude_limit::requirements_tests::a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there`、起動の途中の移りは `claude_limit::requirements_tests::a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record`、行に載った hook をそのまま走らせることと裏の写しは `claude_limit::requirements_tests::the_declared_session_start_hook_moves_the_seat_and_a_background_copys_does_not`。スクリプトは `sidecar/test/claude-session.test.mjs`。CLI が写しで `SessionStart` を走らせることは公式 docs と会話の記録による（CI に CLI は無い）。
+- **R-13** — 移す条件は `mcp-config` の `only_this_launchs_own_session_start_names_another_conversation`、宛先は `the_session_address_names_the_seat_and_no_other_path_does`。一緒に移るものは `src-tauri` の `claude_limit::requirements_tests::a_seat_that_goes_on_in_a_copy_is_read_there_and_comes_back_there`、起動の途中の移りは `claude_limit::requirements_tests::a_move_made_while_the_seat_is_starting_outlives_the_launchs_own_record`、行に載った hook をそのまま走らせることと裏の写しは `claude_limit::requirements_tests::the_declared_session_start_hook_moves_the_seat_and_a_background_copys_does_not`。スクリプト（送り直しを含む）は `sidecar/test/claude-session.test.mjs`、hook の timeout は `mcp-config` の `a_claude_code_line_declares_the_activity_http_hooks_and_the_session_start`。CLI が写しで `SessionStart` を走らせることは公式 docs と会話の記録による（CI に CLI は無い）。
 
 ## 実現
 

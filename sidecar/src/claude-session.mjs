@@ -20,6 +20,7 @@
  */
 const env = process.env;
 const url = process.argv[2];
+const TIMED_OUT = "timed out";
 
 /** What this seat's conversation is, or `undefined` when stdin does not say. */
 async function read() {
@@ -36,11 +37,8 @@ async function read() {
   }
 }
 
-/** Tells the app; the kind of failure, or `undefined` when it went through. */
-async function report() {
-  if (!url || !env.PULLCEPT_ROOM_TOKEN || !env.PULLCEPT_CLAUDE_LAUNCH || env.CLAUDE_JOB_DIR) return undefined;
-  const started = await read();
-  if (!started) return "could not read the input";
+/** One POST to the app; the kind of failure, or `undefined` when it went through. */
+async function send(started) {
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -54,8 +52,22 @@ async function report() {
     });
     return response.ok ? undefined : `the app answered ${response.status}`;
   } catch (error) {
-    return error?.name === "TimeoutError" ? "timed out" : "could not connect";
+    return error?.name === "TimeoutError" ? TIMED_OUT : "could not connect";
   }
+}
+
+/**
+ * Tells the app; the kind of the last failure, or `undefined` when it went
+ * through. A time-out alone is sent once more (#828): on a busy PC this process
+ * can stand still past the limit before anything leaves it. A notice that
+ * arrives twice names the same conversation, which changes nothing.
+ */
+async function report() {
+  if (!url || !env.PULLCEPT_ROOM_TOKEN || !env.PULLCEPT_CLAUDE_LAUNCH || env.CLAUDE_JOB_DIR) return undefined;
+  const started = await read();
+  if (!started) return "could not read the input";
+  const failure = await send(started);
+  return failure === TIMED_OUT ? send(started) : failure;
 }
 
 const failure = await report();

@@ -1059,6 +1059,10 @@ pub const ACTIVITY_HOOK_EVENTS: &[&str] = &[
 /// The `timeout` of every activity hook but `PermissionRequest`, in seconds.
 pub const ACTIVITY_HOOK_TIMEOUT_SECS: u64 = 5;
 
+/// The `timeout` of the `SessionStart` hook, in seconds: its script waits 3
+/// seconds for the app, twice at most (#828).
+pub const SESSION_HOOK_TIMEOUT_SECS: u64 = 10;
+
 /// The `timeout` one activity hook is declared with (#336): the permission
 /// hook's is long enough for the room's answer, every other is short.
 pub fn activity_hook_timeout(event: &str) -> u64 {
@@ -1189,7 +1193,7 @@ impl SeatReport {
             &session_hook_url(port, room_id, account_id),
         )?;
         hooks["SessionStart"] = json!([{"hooks": [
-            {"type": "command", "command": started, "timeout": ACTIVITY_HOOK_TIMEOUT_SECS}
+            {"type": "command", "command": started, "timeout": SESSION_HOOK_TIMEOUT_SECS}
         ]}]);
         Some(Self { status_command, hooks })
     }
@@ -2795,7 +2799,7 @@ mod tests {
                     "node C:/pullcept/sidecar/src/claude-session.mjs {}",
                     session_hook_url(1234, ROOM, LIN)
                 ),
-                "timeout": 5,
+                "timeout": 10,
             }]}])
         );
     }
