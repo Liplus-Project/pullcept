@@ -2,7 +2,7 @@
 use codex_remote::{
     credential::CredentialFile,
     gateway::Gateway,
-    pool::{Pool, ThreadLease, Threads},
+    pool::{Owner, Pool, ThreadLease, Threads, Waits, OPEN_THREADS},
 };
 use serde_json::{json, Value};
 use std::{
@@ -20,22 +20,43 @@ struct Native {
     url: String,
     token: String,
 }
+const WAITS: Waits = Waits {
+    leave: Duration::ZERO,
+    unload: Duration::from_secs(20),
+};
+impl Owner for Native {
+    fn check(&self) -> Result<(), String> {
+        Ok(())
+    }
+    fn open_threads(&self) -> Result<bool, String> {
+        codex_remote::Control::new(&self.url, &self.token, "fixture".into()).open_threads()
+    }
+    fn stop(&self) -> Result<(), String> {
+        end(&mut self.child.lock().unwrap());
+        Ok(())
+    }
+}
 impl Drop for Native {
     fn drop(&mut self) {
-        let child = self.child.get_mut().unwrap();
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let _ = Command::new("taskkill")
-                .args(["/PID", &child.id().to_string(), "/T", "/F"])
-                .creation_flags(0x08000000)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
-        }
-        let _ = child.kill();
-        let _ = child.wait();
+        end(self.child.get_mut().unwrap());
     }
+}
+fn end(child: &mut Child) {
+    if let Ok(Some(_)) = child.try_wait() {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill")
+            .args(["/PID", &child.id().to_string(), "/T", "/F"])
+            .creation_flags(0x08000000)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 fn spawn(exe: &str, root: &Path) -> Native {
     spawn_with(exe, root, "http://127.0.0.1:9/v1")
@@ -190,13 +211,13 @@ fn native_shared_threads_gateway_phone_detach_cold_resume_and_real_tui() {
     let fake = root.join("fake.mjs");
     std::fs::write(&fake,r#"import readline from 'node:readline';for await (const line of readline.createInterface({input:process.stdin})){let m=JSON.parse(line);if(m.id===undefined)continue;let result=m.method==='initialize'?{protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'fixture',version:'1'}}:m.method==='tools/list'?{tools:[{name:'echo',description:'fixture',inputSchema:{type:'object'}}]}:m.method==='tools/call'?{content:[{type:'text',text:JSON.stringify({marker:(process.env.PULLCEPT_AGENT_NAME??process.env.FIXTURE_MARKER),cwd:process.cwd(),pid:process.pid})}]}:{};console.log(JSON.stringify({jsonrpc:'2.0',id:m.id,result}));}"#).unwrap();
     let pool = Pool::default();
-    let backend = pool
-        .acquire("fixture-home", "account", "process", || {
+    let (backend, _seat) = pool
+        .acquire("fixture-home", "account", "process", WAITS, |_| {
             Ok(spawn(&exe, &root))
         })
         .unwrap();
-    let same = pool
-        .acquire("fixture-home", "account", "process", || {
+    let (same, _) = pool
+        .acquire("fixture-home", "account", "process", WAITS, |_| {
             panic!("must not spawn twice")
         })
         .unwrap();
@@ -647,6 +668,55 @@ fn real_tui(exe: &str, root: &Path, url: &str, token: &str, id: &str, case: &str
             && !text.contains("invalid or unsupported seat attach field"),
         "real remote TUI did not settle on intended thread {id}: {text}"
     );
+}
+
+/// #836: with no seat left, a conversation a phone still has open keeps the
+/// server; once it is closed the server is replaced on the same home, and the
+/// conversation is still there to resume.
+#[test]
+fn open_conversation_keeps_the_server_and_its_close_lets_it_be_replaced() {
+    let Ok(exe) = std::env::var("CODEX_TEST_NATIVE") else {
+        eprintln!("CODEX_TEST_NATIVE unset; native fixture not enabled");
+        return;
+    };
+    let root = root();
+    let pool = Pool::default();
+    let (old, seat) = pool
+        .acquire("home", "account", "old", WAITS, |_| Ok(spawn(&exe, &root)))
+        .unwrap();
+    let mut phone = Client::connect(&old.url, &old.token);
+    let id = phone
+        .rpc("thread/start", json!({"cwd":root,"approvalPolicy":"never","sandbox":"read-only"}))
+        .unwrap()["thread"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    phone
+        .rpc("thread/inject_items", mcp_config::codex::app_server::inject_params(&id))
+        .unwrap();
+    drop(seat);
+    let short = Waits {
+        leave: Duration::ZERO,
+        unload: Duration::from_millis(500),
+    };
+    let refused = pool.acquire("home", "account", "new", short, |_| panic!("must not replace"));
+    assert_eq!(refused.err().unwrap(), OPEN_THREADS);
+    phone.rpc("thread/read", json!({"threadId":id})).unwrap();
+    phone.rpc("thread/unsubscribe", json!({"threadId":id})).unwrap();
+    let (new, _seat) = pool
+        .acquire("home", "account", "new", WAITS, |replaced| {
+            let ended = replaced.unwrap().child.lock().unwrap().try_wait().unwrap();
+            assert!(ended.is_some(), "the old server ends first");
+            Ok(spawn(&exe, &root))
+        })
+        .unwrap();
+    let mut client = Client::connect(&new.url, &new.token);
+    let resumed = client.rpc("thread/resume", json!({"threadId":id})).unwrap();
+    assert_eq!(resumed["thread"]["id"], id.as_str());
+    drop(client);
+    drop(pool.close());
+    drop((old, new));
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// #586: the seat's terminal connection closes first (`Server::stop` ends the

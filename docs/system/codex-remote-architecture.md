@@ -8,7 +8,7 @@ Codex の席をスマホから続けるための server・関所・資格の置�
 
 | | 共有の形 | 席別の形 |
 |---|---|---|
-| server | 認証 HOME ごとに一つ。最初の席で作り、アプリの終了まで残す | 席ごとに一つ。席とともに止まる |
+| server | 認証 HOME ごとに一つ。最初の席で作り、アプリの終了まで残す。使う席も開いた会話も無いときに限り、設定の違う席の起動で作り直す | 席ごとに一つ。席とともに止まる |
 | server の作業先 | アプリデータの `codex-shared-runtime` | アカウントの作業ディレクトリ |
 | 保存先（`sqlite_home`） | `codex-seat-sqlite/<SHA-256(名前空間, ログインの識別, 認証 HOME)>` | `codex-seat-sqlite/<SHA-256(トピック, アカウント)>` |
 | 部屋の MCP と hook の設定 | 会話ごとの設定（`thread/start`・`thread/resume` の `config`） | server の行 |
@@ -24,7 +24,9 @@ Codex の席をスマホから続けるための server・関所・資格の置�
     Pool.acquire(認証 HOME, 識別, 鍵)
       無ければ server を起動（codex … -c sqlite_home=… app-server --listen ws://127.0.0.1:0 …）
         → 標準エラーを見張る（中継の 409）→ スマホ接続を一度始める
-      あれば識別と鍵を照合（違えば止める）
+      あれば識別と鍵を照合（識別が違えば止める）
+        鍵が違えば: 止めた席の後始末を待つ（〜12 秒）→ 会話が閉じるのを待つ（〜5 秒）
+                    → 使う席も開いた会話も無ければ、server を止めてから起動し直す。あれば止める
     アプリが server に繋ぐ
       再開なら: 会話の予約を待つ（〜12 秒）→ loaded でなくなるのを待つ（〜5 秒）
                → まだ loaded なら codex-thread-hold.log に held の行を書いて止める

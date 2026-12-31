@@ -55,6 +55,8 @@ const LEAVE_WAIT: Duration = Duration::from_secs(12);
 /// How long a resume waits for native to unload the thread once no one holds
 /// it; the unload follows the last unsubscribe asynchronously (#586).
 const UNLOAD_WAIT: Duration = Duration::from_secs(5);
+/// How long a server stopped for its replacement has to let go of its port.
+const STOP_WAIT: Duration = Duration::from_secs(5);
 
 /// Every running seat server, by its terminal.
 #[derive(Default)]
@@ -79,11 +81,29 @@ struct SharedBackend {
     threads: Arc<codex_remote::pool::Threads>,
 }
 impl SharedBackend {
+    fn stop(&self) { self.remote.end(); stop_tree(&mut self.child.lock()); }
+}
+impl codex_remote::pool::Owner for SharedBackend {
     fn check(&self) -> Result<(), String> {
         if matches!(self.child.lock().try_wait(), Ok(None)) { Ok(()) }
         else { self.remote.end(); Err("共有 Codex 接続が終了しました。Pullcept を起動し直してください。".into()) }
     }
-    fn stop(&self) { self.remote.end(); stop_tree(&mut self.child.lock()); }
+    fn open_threads(&self) -> Result<bool, String> { self.remote.open_threads() }
+    /// The child may be the shell the CLI runs under, so the server itself is
+    /// seen to have ended by its port, which nothing else listens on (#836).
+    fn stop(&self) -> Result<(), String> {
+        SharedBackend::stop(self);
+        let port = self.url.rsplit(':').next().and_then(|p| p.parse::<u16>().ok()).ok_or("共有 Codex 接続の終了を確認できません。")?;
+        let address = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        let deadline = Instant::now() + STOP_WAIT;
+        while TcpStream::connect_timeout(&address, Duration::from_millis(300)).is_ok() {
+            if Instant::now() >= deadline {
+                return Err("前の共有 Codex 接続が終わったことを確認できないため、新しい接続を起動しません。Pullcept を起動し直してください。".into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Ok(())
+    }
 }
 
 pub use codex_remote::credential::CredentialFile;
@@ -95,6 +115,8 @@ struct Server {
     _credential: Option<Arc<CredentialFile>>,
     epoch: String,
     lease: Option<Arc<codex_remote::pool::ThreadLease>>,
+    /// This seat's use of the shared server, held like the lease (#836).
+    shared_use: Option<Arc<codex_remote::pool::Use>>,
     remote_notice: Option<&'static str>,
     alive: Arc<AtomicBool>,
     child: Arc<Mutex<Child>>,
@@ -112,8 +134,11 @@ impl Server {
         self.alive.store(false, Ordering::Release);
         if let Some(gateway) = &self.gateway { gateway.end(); }
         if let Some(shared) = &self.shared {
-            // The thread reservation is released by its observer after detach.
-            let _ = shared; return;
+            // The thread reservation and the use of the server are released by
+            // its observer after detach.
+            let _ = shared;
+            if let Some(shared_use) = &self.shared_use { shared_use.leave(); }
+            return;
         }
         if let Some(control) = &self.remote { control.end(); }
         stop_tree(&mut self.child.lock());
@@ -142,6 +167,28 @@ fn stop_tree(child: &mut Child) {
 pub fn stop_one(app: &AppHandle, pty_id: &str) {
     let server = app.state::<CodexServers>().servers.lock().remove(pty_id);
     if let Some(server) = server { server.stop(); }
+}
+
+/// Stop the seats whose terminal has ended but whose watcher has not looked
+/// yet, so a start or restart right after counts them as leaving (#836).
+fn stop_ended(app: &AppHandle) {
+    let ptys = app.state::<crate::pty::PtyState>();
+    let ended: Vec<Server> = {
+        let state = app.state::<CodexServers>();
+        let mut servers = state.servers.lock();
+        let ids: Vec<String> = servers.keys().filter(|id| !ptys.is_running(id)).cloned().collect();
+        ids.iter().filter_map(|id| servers.remove(id)).collect()
+    };
+    for server in ended { server.stop(); }
+}
+
+/// Refuse a restart of the seat on `pty_id`, before it is stopped, when its
+/// settings no longer match the shared server another seat uses (#836).
+pub fn check_restart(app: &AppHandle, pty_id: &str, home: &str, identity: &str, key: &str) -> Result<(), String> {
+    stop_ended(app);
+    let state = app.state::<CodexServers>();
+    let own = state.servers.lock().get(pty_id).and_then(|server| server.shared_use.clone());
+    state.shared.check_restart(home, identity, key, own.as_deref())
 }
 
 pub fn stop_all(app: &AppHandle) {
@@ -482,6 +529,7 @@ impl Started {
         } = self;
         let alive = Arc::clone(&server.alive);
         let lease = server.lease.clone();
+        let shared_use = server.shared_use.clone();
         let prompts = Arc::new(Mutex::new(PromptTurns::default()));
         server.prompts = Some(Arc::clone(&prompts));
         let mut seat = Seat {
@@ -545,6 +593,7 @@ impl Started {
             // it is not lengthened (#592).
             let shared = lease.is_some();
             drop(lease);
+            drop(shared_use);
             if let (true, Some(left)) = (shared, left) {
                 hold_log(&seat.app, &plan::left_log_line(&thread_id, turn_id.as_deref(), left.turn_ended, left.unsubscribed, &crate::room::now_iso()));
             }
@@ -590,7 +639,7 @@ pub fn start(app: &AppHandle, request: Request) -> Result<Started, String> {
     let (child, port) = spawn(&request, &relay_in_use)?;
     let url = format!("ws://127.0.0.1:{port}");
     let server = Server {
-        shared: None, gateway: None, _credential: request.credential.clone(), epoch: uuid::Uuid::new_v4().to_string(), lease: None, remote_notice: request.remote_notice, alive: Arc::new(AtomicBool::new(true)),
+        shared: None, gateway: None, _credential: request.credential.clone(), epoch: uuid::Uuid::new_v4().to_string(), lease: None, shared_use: None, remote_notice: request.remote_notice, alive: Arc::new(AtomicBool::new(true)),
         relay_in_use,
         child: Arc::new(Mutex::new(child)),
         remote: request.remote_enabled.then(|| Arc::new(remote::Control::new(&url, request.token, uuid::Uuid::new_v4().to_string()))),
@@ -632,8 +681,11 @@ fn with_config(mut params: Value, extra: &Value) -> Value {
 }
 
 fn start_shared(app: &AppHandle, request: Request) -> Result<Started, String> {
+    use codex_remote::pool::Owner;
+    stop_ended(app);
     let state = app.state::<CodexServers>();
-    let backend = state.shared.acquire(request.shared_home.as_deref().ok_or("認証 HOME がありません。")?, request.shared_identity.as_deref().ok_or("ログイン識別子がありません。")?, request.shared_key.as_deref().unwrap(), || {
+    let waits = codex_remote::pool::Waits { leave: LEAVE_WAIT, unload: UNLOAD_WAIT };
+    let (backend, shared_use) = state.shared.acquire(request.shared_home.as_deref().ok_or("認証 HOME がありません。")?, request.shared_identity.as_deref().ok_or("ログイン識別子がありません。")?, request.shared_key.as_deref().unwrap(), waits, |replaced: Option<&SharedBackend>| {
         let token = new_token();
         let mut spawning = request.clone();
         let digest = token_sha256(&token);
@@ -643,6 +695,7 @@ fn start_shared(app: &AppHandle, request: Request) -> Result<Started, String> {
         let (child,port) = spawn(&spawning, &relay)?;
         let url = format!("ws://127.0.0.1:{port}");
         let backend = SharedBackend { child: Arc::new(Mutex::new(child)), remote: Arc::new(remote::Control::new(&url, &token, uuid::Uuid::new_v4().to_string())), url, token, relay_in_use: relay, threads: Arc::new(Default::default()) };
+        if let Some(replaced) = replaced { backend.remote.keep_stop_of(&replaced.remote); }
         let control = Arc::clone(&backend.remote);
         std::thread::spawn(move || control.enable_on_start());
         Ok(backend)
@@ -650,7 +703,7 @@ fn start_shared(app: &AppHandle, request: Request) -> Result<Started, String> {
     backend.check()?;
     if let Some(on_spawn) = request.on_spawn { on_spawn(Arc::clone(&backend.child)); }
     let socket = connect(&backend.url, &backend.token)?;
-    let server = Server { child: Arc::clone(&backend.child), remote: Some(Arc::clone(&backend.remote)), relay_in_use: Arc::clone(&backend.relay_in_use), shared: Some(Arc::clone(&backend)), gateway: None, _credential: request.credential.clone(), epoch: uuid::Uuid::new_v4().to_string(), lease: None, remote_notice: request.remote_notice, alive: Arc::new(AtomicBool::new(true)), prompts: None };
+    let server = Server { child: Arc::clone(&backend.child), remote: Some(Arc::clone(&backend.remote)), relay_in_use: Arc::clone(&backend.relay_in_use), shared: Some(Arc::clone(&backend)), gateway: None, _credential: request.credential.clone(), epoch: uuid::Uuid::new_v4().to_string(), lease: None, shared_use: Some(Arc::new(shared_use)), remote_notice: request.remote_notice, alive: Arc::new(AtomicBool::new(true)), prompts: None };
     let mut started = Started { server, socket, url: backend.url.clone(), thread_id: String::new(), created: false, next_id: 0, activity: Activity::new(), probe: Vec::new() };
     // A known conversation can only be cold-resumed. Loaded native resume
     // ignores new room/launch settings, even if that call reports success.

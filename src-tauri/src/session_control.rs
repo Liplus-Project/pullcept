@@ -500,7 +500,11 @@ impl mcp_config::session_control::Driver for AppDriver<'_> {
             .state::<RoomState>()
             .topic_of(&request.topic_id)
             .ok_or("Target topic is not open")?;
-        session::preflight_resume(self.app, &self.account, &topic)
+        let id = session::preflight_resume(self.app, &self.account, &topic)?;
+        if let (Action::Restart, Some(pty)) = (request.action, request.expected_pty_id.as_deref()) {
+            session::preflight_shared(self.app, &self.account, pty)?;
+        }
+        Ok(id)
     }
     fn stop(&mut self, request: &Request) -> Result<(), String> {
         let id = request
