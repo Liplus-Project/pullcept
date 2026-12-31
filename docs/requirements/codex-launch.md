@@ -19,6 +19,7 @@
 - **R-11 プレビューは画面を止めない** — 種別 `Codex CLI` のアカウントの窓のプレビューは、欄の変更から 250ms 待ってから作り、作る処理は一度に一つだけ走らせる。走っている間に欄が変われば、終わった後に最新の欄でもう一度作る。CLI と読み込み役を呼ぶ探索は画面の処理の外で走らせる。
 - **R-12 起動の前に用意する物** — 有効 cwd に `.codex` フォルダーが無ければ、フォルダーだけを作る。`config.toml` は作らない。
 - **R-13 専用 hook の場所（hook 方式）** — 専用 hook を足す `hooks.json` は、起動と同じ条件の native `config/read` が返す project layer から決める。Git の外のフォルダー・リポジトリの root・その下のフォルダーに加え、linked worktree では、`.git` の gitdir・commondir・登録された checkout・main の checkout が同じリポジトリの物だと確かめた上で、main の checkout の同じ相対位置を使う。確かめられなければ起動を止める。書く設定と hook の場所が、リンクを辿ると配置先の外になるときも止める。登録の後、フォルダーが信頼済みなら `hooks/list` にその hook が並ぶことを確かめ、並ばなければ起動を止める。信頼していないフォルダーでは、CLI の信頼の画面へ進む。
+- **R-14 探索は答えと CLI の終わりだけを待つ** — 起動の前の探索（`codex app-server` への `config/read`・`hooks/list`）と、読み込み役の承認（[アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md)）は、CLI が終われば、届いた答えを読み切ってすぐ終わる。CLI が残した別のプロセス（プラグインの更新を調べる `git` など）は待たず、止めもしない。
 
 ## 適用範囲
 
@@ -40,6 +41,7 @@
 - **R-11** — 欄を続けて打っている間、プレビューの探索が重なって走らず、打ち終えた後のプレビューは最後の欄の内容である。
 - **R-12** — `.codex` の無いフォルダーで起動すると、フォルダーだけができ、`config.toml` はできない。
 - **R-13** — linked worktree で起動した席の hook が、main の checkout の同じ相対位置に登録される。別のリポジトリを指す `.git` のフォルダーでは起動しない。
+- **R-14** — CLI が答えて終わった後に、CLI の残したプロセスが標準出力を開いたままでも、探索と承認はその終わりを待たずに終わる。
 
 ## 確認方法
 
@@ -55,11 +57,13 @@
 - **R-11** — `tests/account-dialog.browser.test.mjs`「Codex preview debounces edits and renders only the newest queued result」。処理中に予約が入った後の再編集でも 250 ms 待つことは同ファイルの「codex-launch R-11: an edit after a queued preview waits its own 250 ms」。
 - **R-12** — `mcp-config` の `launch_writes_no_room_registration_and_removes_what_old_builds_left`。
 - **R-13** — `mcp-config` の `linked_worktree_maps_only_the_verified_repository_and_relative_directory`、`codex_directory_link_cannot_redirect_config_or_hook_outside_the_boundary`、`native_layers_select_only_a_real_ancestor_and_io_errors_are_unknown`。登録の後の `hooks/list` の確かめは `src-tauri` の `hook_launches_use_new_admission_ids_and_claude_clears_inherited_admission`（並ぶ場合）。
+- **R-14** — `sidecar/test/codex-output.test.mjs` の各テスト。
 
 ## 実現
 
 - [crates/mcp-config/src/codex.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex.rs) — 部屋の定義（`room_server_definition`）、有効 cwd、旧い登録の削除、`--no-alt-screen`、会話 id の照合と会話ファイルの探索
 - [crates/mcp-config/src/codex/character.rs](https://github.com/Liplus-Project/pullcept/blob/main/crates/mcp-config/src/codex/character.rs) — 行へ載せる値の符号化（`transport_options`）と長さの判定
+- [sidecar/src/codex-output.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-output.mjs) — CLI の終わりと、届いた答えの読み切り
 - [sidecar/src/codex-session.mjs](https://github.com/Liplus-Project/pullcept/blob/main/sidecar/src/codex-session.mjs) — hook 方式の会話 id の知らせ
 - [src-tauri/src/session.rs](https://github.com/Liplus-Project/pullcept/blob/main/src-tauri/src/session.rs) — 起動・再開・プレビューの合成
 - [src/session-controller.ts](https://github.com/Liplus-Project/pullcept/blob/main/src/session-controller.ts) — 起動のお知らせ（登録先、または hook が未登録である理由）

@@ -74,9 +74,9 @@ server の停止は三重である: 席ごとの見張り（端末の終わり�
 | 機能 | アプリ（src-tauri） | crate | サイドカー | 画面（src） |
 |---|---|---|---|---|
 | [アカウント設定の保存](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/account-save.md) | `config.rs` | — | — | `account-dialog.ts` |
-| [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) | `session.rs` | `mcp-config`（`codex`・`codex::character`） | `codex-session.mjs`・`codex-project.mjs` | `account-dialog.ts` |
+| [Codex CLI の起動と再開](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-launch.md) | `session.rs` | `mcp-config`（`codex`・`codex::character`） | `codex-session.mjs`・`codex-project.mjs`・`codex-output.mjs` | `account-dialog.ts` |
 | [Codex のキャラ選択](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-character.md) | `session.rs` | `mcp-config`（`codex::style_diagnostic`・`codex::instructions_diagnostic`） | `codex-style.mjs`・`codex-character.mjs`・`codex-project.mjs` | `account-dialog.ts` |
-| [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) | `session.rs` | `mcp-config`（`codex::style_setup`） | `codex-style-setup.mjs` | `account-dialog.ts` |
+| [アカウントから読み込み役を用意する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-style-setup.md) | `session.rs` | `mcp-config`（`codex::style_setup`） | `codex-style-setup.mjs`・`codex-output.mjs` | `account-dialog.ts` |
 | [Codex の席を app-server 経由で起動する](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/codex-app-server.md) | `codex_app_server.rs`・`config/account.rs` | `mcp-config`（`codex::app_server`） | `codex-style.mjs` | `account-dialog.ts` |
 | [起動オプション](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/launch-options.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
 | [再開コマンド](https://github.com/Liplus-Project/pullcept/blob/main/docs/requirements/resume-command.md) | `session.rs` | `mcp-config` | — | `account-dialog.ts` |
