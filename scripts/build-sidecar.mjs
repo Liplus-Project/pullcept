@@ -43,10 +43,10 @@ const TARGETS = new Set(["x86_64-pc-windows-msvc", "x86_64-pc-windows-gnu"]);
 const BUNDLED = { "index.mjs": "index.ts", "webhook-bridge.mjs": "webhook-bridge.mjs" };
 
 /**
- * Copied as written: each imports only Node built-ins, and several are found
- * beside the entry by name (`status.mjs`, `shared-seat.mjs`, …) or check
- * `import.meta.url` against `process.argv[1]`, which bundling one into another
- * would break.
+ * Copied as written: each imports only Node built-ins and files in this list,
+ * and several are found beside the entry by name (`status.mjs`,
+ * `shared-seat.mjs`, …) or check `import.meta.url` against `process.argv[1]`,
+ * which bundling one into another would break.
  */
 export const COPIED = [
   "status.mjs",
@@ -54,6 +54,7 @@ export const COPIED = [
   "shared-seat.mjs",
   "codex-session.mjs",
   "codex-character.mjs",
+  "codex-output.mjs",
   "codex-project.mjs",
   "codex-style.mjs",
   "codex-style-setup.mjs",

@@ -2,6 +2,7 @@
 import {spawn,execFileSync} from "node:child_process";
 import {createInterface} from "node:readline";
 import {resolve,isAbsolute} from "node:path";
+import {outputAfterExit} from "./codex-output.mjs";
 const [rawBin,initialCwd,rawOptions] = process.argv.slice(2);
 const bin=/[\\/]/.test(rawBin) && !isAbsolute(rawBin) ? resolve(initialCwd,rawBin) : rawBin;
 let cwd=initialCwd;
@@ -34,7 +35,10 @@ const deadline=setTimeout(()=>{
   finish({error:"Codex project discovery timed out"});
 },5000);
 child.once("error",()=>finish({error:"Could not start Codex project discovery"}));
-child.once("exit",()=>{clearTimeout(deadline);lines.close();if(!finished)finish({error:"Codex project discovery exited before config/read"});});
+// A reply read after the exit still triggers the next request; that write fails.
+child.stdin.on("error",()=>{});
+child.once("exit",()=>clearTimeout(deadline));
+outputAfterExit(child).then(()=>{lines.close();finish({error:"Codex project discovery exited before config/read"});});
 lines.on("line",line=>{let response;try{response=JSON.parse(line)}catch{return;}
   if(response.id===1){
     if(response.error)return finish({error:"Codex initialize failed"});

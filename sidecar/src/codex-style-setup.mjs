@@ -5,6 +5,7 @@ import {readFile, realpath, lstat} from "node:fs/promises";
 import {resolve, join, isAbsolute} from "node:path";
 import {createHash} from "node:crypto";
 import {pathToFileURL} from "node:url";
+import {outputAfterExit} from "./codex-output.mjs";
 
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const spelling = path => process.platform === "win32" ? path.replaceAll("/", "\\").replace(/^\\\\\?\\/, "").replace(/\\+$/, "").toLowerCase() : path;
@@ -74,13 +75,13 @@ export async function approveStyle(bin, cwd, options, root, expectedHash, homeSc
   if (shell && [bin, ...words].some(word => /[&|<>^()%\r\n]/.test(word))) throw Error("Unsupported Windows command characters");
   const child = spawn(shell ? `"${bin}"` : bin, shell ? words.map(word => `"${word.replaceAll('"','\\"')}"`) : words,
     {cwd, env:process.env, windowsHide:true, shell, stdio:["pipe", "pipe", "ignore"]});
-  const closed = new Promise(accept => child.once("close", accept));
+  const ended = outputAfterExit(child);
   const lines = createInterface({input:child.stdout});
   let id = 0;
   const pending = new Map();
   const rejectAll = error => { for (const {reject} of pending.values()) reject(error); pending.clear(); };
   child.on("error", () => rejectAll(Error("Codex の設定 API を起動できません。")));
-  child.on("exit", () => rejectAll(Error("Codex の設定 API が終了しました。")));
+  ended.then(() => rejectAll(Error("Codex の設定 API が終了しました。")));
   lines.on("line", line => {
     let reply; try { reply = JSON.parse(line); } catch { return; }
     const request = pending.get(reply.id); if (!request) return;
@@ -139,7 +140,7 @@ export async function approveStyle(bin, cwd, options, root, expectedHash, homeSc
   } finally {
     clearTimeout(timeout); lines.close(); child.stdin.end();
     const kill = setTimeout(stop, 1000);
-    await closed;
+    await ended;
     clearTimeout(kill);
   }
 }
