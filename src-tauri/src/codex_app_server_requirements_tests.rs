@@ -178,3 +178,83 @@ input.on('line', line => {
     );
     started.abandon();
 }
+
+/// codex-shared-backend R-4 (#836): a seat with other settings gets a new
+/// server once the old one is unused, and never while a seat is on it. R-9: a
+/// phone connection the person stopped is not started again by that.
+#[test]
+fn changed_settings_replace_an_unused_shared_server_and_keep_the_persons_stop() {
+    let scratch = Scratch::new();
+    let app = TestApp::new();
+    let exe = std::env::var("CODEX_TEST_NATIVE").unwrap();
+    let token = new_token();
+    let settings = plan::ThreadSettings::default();
+    let request = |key: &str| {
+        let mut request = native_request(&exe, scratch.path(), &token, &settings);
+        request.env.push(("FIXTURE_SETTING".into(), key.into()));
+        request.shared_key = Some(key.into());
+        request.shared_home = Some(scratch.path().to_string_lossy().into_owned());
+        request.shared_identity = Some("fixture-user".into());
+        request
+    };
+    let first = start(app.handle(), request("first")).unwrap();
+    let old = first.server.shared.clone().unwrap();
+    let status = |backend: &SharedBackend| {
+        backend.remote.call(mcp_config::codex::remote::Action::Status).unwrap()["status"].clone()
+    };
+    wait_for("the first server's own enable", || (status(&old) != "disabled").then_some(()));
+    let refused = start(app.handle(), request("second")).err().unwrap();
+    assert_eq!(refused, codex_remote::pool::OTHER_SEATS);
+    assert!(!refused.contains("second"));
+    assert!(old.child.lock().try_wait().unwrap().is_none());
+    old.remote.accept(mcp_config::codex::remote::Action::Disable, Some(old.remote.epoch())).unwrap();
+    first.abandon();
+    assert!(old.child.lock().try_wait().unwrap().is_none(), "the last seat leaves the server up");
+    let second = start(app.handle(), request("second")).unwrap();
+    let new = second.server.shared.clone().unwrap();
+    assert!(!Arc::ptr_eq(&old, &new));
+    assert!(old.child.lock().try_wait().unwrap().is_some());
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(status(&new), "disabled");
+    second.abandon();
+}
+
+/// codex-shared-backend R-4 (#836): the settings a restart would come back
+/// with are held against the shared server before the seat is stopped.
+#[test]
+fn restart_with_changed_settings_is_refused_while_another_seat_is_on_the_server() {
+    let scratch = Scratch::new();
+    let app = TestApp::new();
+    let exe = std::env::var("CODEX_TEST_NATIVE").unwrap();
+    let token = new_token();
+    let settings = plan::ThreadSettings::default();
+    let auth = json!({"auth_mode":"chatgpt","tokens":{"account_id":"fixture","id_token":"h.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF91c2VyX2lkIjoiZml4dHVyZS11c2VyIn19.s"}});
+    let home = fs::canonicalize(scratch.path()).unwrap();
+    fs::write(home.join("auth.json"), auth.to_string()).unwrap();
+    let account = |setting: &str| {
+        let env = crate::config::seal_account_env(
+            format!("CODEX_HOME={}\nFIXTURE_SETTING={setting}", scratch.path().display()),
+            Vec::new(),
+        )
+        .unwrap();
+        serde_json::from_value::<crate::config::Account>(json!({
+            "id": "seat", "name": "Seat", "command": exe, "args": [], "kind": "codex_cli",
+            "cwd": scratch.path(), "env": env, "codex_app_server": true, "codex_remote_control": true,
+        }))
+        .unwrap()
+    };
+    let preflight = |setting: &str| crate::session::preflight_shared(app.handle(), &account(setting), "fixture-pty");
+    assert_eq!(preflight("changed"), Ok(()), "no shared server yet");
+    let mut request = native_request(&exe, scratch.path(), &token, &settings);
+    request.shared_key = Some("the running server's own".into());
+    request.shared_home = Some(home.to_string_lossy().into_owned());
+    request.shared_identity = mcp_config::codex::remote::auth_identity(&home).unwrap();
+    assert!(request.shared_identity.is_some());
+    let other = start(app.handle(), request).unwrap();
+    let refused = preflight("changed-value").unwrap_err();
+    assert_eq!(refused, codex_remote::pool::RESTART_REFUSED);
+    let backend = other.server.shared.clone().unwrap();
+    assert!(backend.child.lock().try_wait().unwrap().is_none());
+    other.abandon();
+    assert_eq!(preflight("changed"), Ok(()), "left to the start once the other seat is gone");
+}

@@ -14,12 +14,17 @@ use tungstenite::{
 };
 type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
 
+/// How long the look at the open conversations may take in all.
+const OPEN_THREADS_TIMEOUT: Duration = Duration::from_secs(5);
+
 pub struct Control {
     url: String,
     token: String,
     epoch: String,
     alive: AtomicBool,
     explicit: AtomicBool,
+    /// The person's last start / stop was a stop.
+    stopped: AtomicBool,
     serial: Mutex<()>,
     timeout: Duration,
     startup_error: Mutex<Option<String>>,
@@ -33,6 +38,7 @@ impl Control {
             epoch,
             alive: AtomicBool::new(true),
             explicit: AtomicBool::new(false),
+            stopped: AtomicBool::new(false),
             timeout: Duration::from_secs(30),
             serial: Mutex::new(()),
             startup_error: Mutex::new(None),
@@ -56,9 +62,22 @@ impl Control {
         }
         if action != Action::Status {
             self.explicit.store(true, Ordering::Release);
+            match action {
+                Action::Disable => self.stopped.store(true, Ordering::Release),
+                Action::Enable => self.stopped.store(false, Ordering::Release),
+                Action::Status | Action::Pair => {}
+            }
             *self.startup_error.lock() = None;
         }
         Ok(())
+    }
+    /// Take over the person's stop from the server this one replaces: the
+    /// startup enable then does nothing (#836). Call before that enable.
+    pub fn keep_stop_of(&self, replaced: &Control) {
+        if replaced.stopped.load(Ordering::Acquire) {
+            self.stopped.store(true, Ordering::Release);
+            self.explicit.store(true, Ordering::Release);
+        }
     }
     pub fn end(&self) {
         self.alive.store(false, Ordering::Release);
@@ -97,6 +116,45 @@ impl Control {
         if Instant::now() >= deadline {
             return Err("接続操作が時間切れになりました。".into());
         }
+        let mut socket = self.connect()?;
+        let result = (|| {
+            self.initialize(&mut socket, deadline)?;
+            let (method, params) = action.request();
+            self.rpc(&mut socket, 2, method, params, deadline)
+        })();
+        // Each call has its own socket and ids. A timed-out reply cannot be
+        // consumed by another operation or a replacement seat.
+        drop(socket);
+        self.check()?;
+        result
+    }
+    /// Whether the server has any conversation loaded, whoever holds it.
+    /// Does not wait for a remote-control operation in flight.
+    pub fn open_threads(&self) -> Result<bool, String> {
+        let deadline = Instant::now() + self.timeout.min(OPEN_THREADS_TIMEOUT);
+        let mut socket = self.connect()?;
+        self.initialize(&mut socket, deadline)?;
+        let mut cursor = Value::Null;
+        for id in 2.. {
+            let page = self.rpc(
+                &mut socket,
+                id,
+                "thread/loaded/list",
+                json!({"cursor":cursor,"limit":100}),
+                deadline,
+            )?;
+            let threads = page["data"].as_array().ok_or("会話の一覧を読み取れません。")?;
+            if !threads.is_empty() {
+                return Ok(true);
+            }
+            cursor = page["nextCursor"].clone();
+            if cursor.is_null() {
+                break;
+            }
+        }
+        Ok(false)
+    }
+    fn connect(&self) -> Result<Socket, String> {
         // All addresses originate in spawn's loopback banner. Bound connect,
         // handshake and writes too, not only the JSON-RPC response loop.
         let port: u16 = self
@@ -124,30 +182,24 @@ impl Control {
             HeaderValue::from_str(&format!("Bearer {}", self.token))
                 .map_err(|_| "接続認証を準備できません。")?,
         );
-        let (mut socket, _) = tungstenite::client(request, MaybeTlsStream::Plain(stream))
+        let (socket, _) = tungstenite::client(request, MaybeTlsStream::Plain(stream))
             .map_err(|_| "席との認証接続に失敗しました。")?;
         if let MaybeTlsStream::Plain(stream) = socket.get_ref() {
             let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
         }
-        let result = (|| {
-            self.rpc(
-                &mut socket,
-                1,
-                "initialize",
-                mcp_config::codex::app_server::initialize_params(env!("CARGO_PKG_VERSION")),
-                deadline,
-            )?;
-            socket
-                .send(Message::text(json!({"method":"initialized"}).to_string()))
-                .map_err(|_| "席との接続が切れました。")?;
-            let (method, params) = action.request();
-            self.rpc(&mut socket, 2, method, params, deadline)
-        })();
-        // Each call has its own socket and ids. A timed-out reply cannot be
-        // consumed by another operation or a replacement seat.
-        drop(socket);
-        self.check()?;
-        result
+        Ok(socket)
+    }
+    fn initialize(&self, socket: &mut Socket, deadline: Instant) -> Result<(), String> {
+        self.rpc(
+            socket,
+            1,
+            "initialize",
+            mcp_config::codex::app_server::initialize_params(env!("CARGO_PKG_VERSION")),
+            deadline,
+        )?;
+        socket
+            .send(Message::text(json!({"method":"initialized"}).to_string()))
+            .map_err(|_| "席との接続が切れました。".to_string())
     }
     fn rpc(
         &self,
@@ -381,6 +433,58 @@ mod tests {
         assert_eq!(control.call(Action::Disable).unwrap()["status"], "disabled");
         thread.join().unwrap();
         worker.join().unwrap();
+    }
+    #[test]
+    fn a_replacement_keeps_the_persons_stop_and_nothing_else() {
+        // No server listens: an enable that is sent leaves its failure behind.
+        let control = || Control::new("ws://127.0.0.1:1", "t", "seat-1".into());
+        let enables = |replaced: &Control| {
+            let new = control();
+            new.keep_stop_of(replaced);
+            new.enable_on_start();
+            (new.startup_error().is_some(), new)
+        };
+        let old = control();
+        assert!(enables(&old).0);
+        old.accept(Action::Pair, Some("seat-1")).unwrap();
+        assert!(enables(&old).0);
+        old.accept(Action::Disable, Some("seat-1")).unwrap();
+        let (enabled, second) = enables(&old);
+        assert!(!enabled);
+        // Kept across a second replacement, until the person starts it again.
+        assert!(!enables(&second).0);
+        second.accept(Action::Enable, Some("seat-1")).unwrap();
+        assert!(enables(&second).0);
+    }
+    #[test]
+    fn open_threads_reads_every_page_and_an_unreadable_answer_is_not_empty() {
+        let (control, worker) = fake(4, |index, socket| {
+            let mut answer = |result: Value| {
+                let request = read(socket);
+                assert_eq!(request["method"], "thread/loaded/list");
+                send(socket, json!({"id":request["id"],"result":result}));
+                request["params"]["cursor"].clone()
+            };
+            match index {
+                0 => assert!(answer(json!({"data":[],"nextCursor":null})).is_null()),
+                1 => assert!(answer(json!({"data":["T"],"nextCursor":null})).is_null()),
+                2 => {
+                    answer(json!({"data":[],"nextCursor":"next"}));
+                    assert_eq!(answer(json!({"data":["T"],"nextCursor":null})), "next");
+                }
+                _ => {
+                    answer(json!({}));
+                }
+            }
+        });
+        // An enable still waiting for its answer does not hold the look up.
+        let _busy = control.serial.lock();
+        assert_eq!(control.open_threads(), Ok(false));
+        assert_eq!(control.open_threads(), Ok(true));
+        assert_eq!(control.open_threads(), Ok(true));
+        assert!(control.open_threads().is_err());
+        worker.join().unwrap();
+        assert!(control.open_threads().is_err());
     }
     #[test]
     fn unsupported_enable_is_sanitized_and_control_connection_remains_retryable() {

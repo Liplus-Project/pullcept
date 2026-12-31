@@ -1579,6 +1579,26 @@ pub(crate) fn preflight_resume(app: &AppHandle, account: &Account, topic: &Topic
     line.resumed_from.ok_or_else(|| "No conversation to resume".into())
 }
 
+/// Before a restart stops the seat on `pty_id`: whether the shared server it
+/// would come back to has other settings and another seat on it (#836). What
+/// fails here would fail the start the same way, with the seat already gone.
+pub(crate) fn preflight_shared(app: &AppHandle, account: &Account, pty_id: &str) -> Result<(), String> {
+    if account.kind != AccountKind::CodexCli || !account.codex_app_server || !account.codex_remote_control { return Ok(()); }
+    let cwd = PathBuf::from(account.cwd.as_deref().map(str::trim).unwrap_or_default());
+    let account_env = crate::config::open_account_env(&account.env)
+        .map_err(|err| format!("「{}」は起動できません。{err}", account.address_name()))?;
+    let style_home = mcp_config::codex::style_setup::codex_home(&cwd, &account_env)?;
+    let Some(identity) = mcp_config::codex::remote::auth_identity(&style_home).ok().flatten() else { return Ok(()) };
+    let home = std::fs::canonicalize(&style_home).unwrap_or(style_home.clone());
+    let root = app.path().app_data_dir().map_err(|_| "席の保存先が見つかりません。")?;
+    let db = mcp_config::codex::remote::shared_sqlite_home(&root, &home, &identity)?;
+    let project_cwd = mcp_config::codex::effective_cwd(&cwd, &account.args)?;
+    let character = account.character.as_deref().map(str::trim).filter(|value| !value.is_empty());
+    let plan = codex_plan(account, character, &project_cwd, &style_home)?;
+    let process = shared_process(account, &plan, &home, &db, &account_env, "")?;
+    crate::codex_app_server::check_restart(app, pty_id, &home.to_string_lossy(), &identity, &process.key)
+}
+
 pub(crate) fn start_session_with_policy(
     app: AppHandle, room: tauri::State<RoomState>, pty_state: tauri::State<PtyState>,
     seats: tauri::State<RoomSeats>, account: Account, topic_id: String, cols: u16, rows: u16,
@@ -2240,6 +2260,40 @@ fn log_session_hook_skip(app: &AppHandle, topic_id: &str, account_id: &str, reas
     }
 }
 
+/// The account's options, each in its place (#299).
+fn codex_plan(account: &Account, character: Option<&str>, project_cwd: &Path, style_home: &Path) -> Result<mcp_config::codex::app_server::Plan, String> {
+    let options = if account.codex_output_style != Some(false) && (account.codex_output_style == Some(true) || character.is_some_and(|c| !c.trim().is_empty())) {
+        mcp_config::codex::style_setup::scoped_options(&account.args, project_cwd, style_home)?
+    } else { mcp_config::codex::transport_options(&account.args)? };
+    mcp_config::codex::app_server::plan(&options)
+}
+
+/// What a shared server is started with, and the key two seats share it by.
+struct SharedProcess {
+    args: Vec<String>,
+    env: Vec<(String, String)>,
+    key: String,
+    /// The options that go to the thread instead of the server.
+    thread_config: serde_json::Value,
+}
+
+/// One composition for the launch and for the look before a restart (#836):
+/// the two must never disagree about whether the settings match.
+fn shared_process(account: &Account, plan: &mcp_config::codex::app_server::Plan, home: &Path, db: &Path, account_env: &[(String, String)], digest: &str) -> Result<SharedProcess, String> {
+    use mcp_config::codex::app_server;
+    let (process, thread_config) = app_server::shared_options(plan)?;
+    let mut args = app_server::shared_server_args(process, digest);
+    mcp_config::codex::remote::isolate(&mut args, db)?;
+    let mut effective: std::collections::BTreeMap<String,String> = std::env::vars().map(|(k,v)|(k.to_ascii_uppercase(),v)).collect();
+    for (k,v) in account_env { effective.insert(k.to_ascii_uppercase(),v.clone()); }
+    effective.retain(|k,_| !k.starts_with("PULLCEPT_") && k != mcp_config::codex::OUTPUT_STYLE_ENV);
+    effective.insert("CODEX_HOME".into(),home.to_string_lossy().into_owned());
+    let env: Vec<_> = effective.into_iter().collect();
+    // Hash in memory; neither env values nor auth contents are logged.
+    let key = mcp_config::codex::remote::process_key(&account.command,&args,&env)?;
+    Ok(SharedProcess { args, env, key, thread_config })
+}
+
 /// A Codex seat through its own app-server (#299): the server first, with the
 /// room on its line and the thread ready, then the real TUI attached to it.
 ///
@@ -2284,10 +2338,7 @@ fn launch_codex_app_server(
     // Before `codex_delivery` lists the hooks. The hook is not this seat's, so
     // failing to take it out does not stop the launch (#795).
     let _ = mcp_config::codex::remove_stale_session_hook(&project_cwd, &style_home);
-    let scoped_options = if account.codex_output_style != Some(false) && (account.codex_output_style == Some(true) || character.is_some_and(|c| !c.trim().is_empty())) {
-        mcp_config::codex::style_setup::scoped_options(&account.args, &project_cwd, &style_home)?
-    } else { mcp_config::codex::transport_options(&account.args)? };
-    let plan = app_server::plan(&scoped_options)?;
+    let plan = codex_plan(account, character, &project_cwd, &style_home)?;
     let delivery = codex_delivery(&app, &account.command, &account.args, cwd, account_env, sidecar, character, server_name, account.codex_output_style)?;
     let launch_id = uuid::Uuid::new_v4().to_string();
     let token = crate::codex_app_server::new_token();
@@ -2342,10 +2393,9 @@ fn launch_codex_app_server(
         std::fs::create_dir_all(&db).map_err(|_| "共通接続の保存先を作れません。")?;
         process_cwd = root.join("codex-shared-runtime");
         std::fs::create_dir_all(&process_cwd).map_err(|_| "共通接続の作業先を作れません。")?;
-        let (process, config) = app_server::shared_options(&plan)?;
-        thread_config = config;
-        server_args = app_server::shared_server_args(process, &crate::codex_app_server::token_sha256(&token));
-        mcp_config::codex::remote::isolate(&mut server_args, &db)?;
+        let process = shared_process(account, &plan, &home, db, account_env, &crate::codex_app_server::token_sha256(&token))?;
+        thread_config = process.thread_config;
+        server_args = process.args;
         // Only room identity enters this disposable, single-use bootstrap.
         // Native records its path in config, never the room credentials.
         let secrets: BTreeMap<_,_> = server_env.iter().filter(|(key,_)| mcp_config::codex::SIDECAR_ENV.iter().any(|k| key.eq_ignore_ascii_case(k))).cloned().collect();
@@ -2354,13 +2404,8 @@ fn launch_codex_app_server(
         let bootstrap = sidecar.beside("shared-seat.mjs");
         if !bootstrap.is_file() { return Err("共有接続の起動補助がありません。Pullcept を更新してください。".into()); }
         app_server::shared_room_config(&mut thread_config, server_name, &bootstrap, &path, sidecar, &delivery.hook_keys);
-        let mut effective: BTreeMap<String,String> = std::env::vars().map(|(k,v)|(k.to_ascii_uppercase(),v)).collect();
-        for (k,v) in account_env { effective.insert(k.to_ascii_uppercase(),v.clone()); }
-        effective.retain(|k,_| !k.starts_with("PULLCEPT_") && k != mcp_config::codex::OUTPUT_STYLE_ENV);
-        effective.insert("CODEX_HOME".into(),home.to_string_lossy().into_owned());
-        server_env = effective.into_iter().collect();
-        // Hash in memory; neither env values nor auth contents are logged.
-        shared_key = Some(mcp_config::codex::remote::process_key(&account.command,&server_args,&server_env)?);
+        server_env = process.env;
+        shared_key = Some(process.key);
         mcp_config::codex::check_command_length(&account.command, &server_args)?;
     }
     if account.codex_remote_control && shared_key.is_none() {

@@ -74,7 +74,7 @@ export function openCodexRemote(ptyId: string, name: string, isLive: () => boole
       if (reply.notice) description.textContent = reply.notice;
       if (shared) {
         heading.textContent = "共通の Codex スマホ接続";
-        description.textContent = "同じログインと互換な設定の席で共有します。別のトピック・作業フォルダーでもペアリングは共通です。初回移行は再ペアリングが必要です。席を停止しても共通接続は維持します。スマホで会話を開いたままでは、席を再開できない場合があります。会話を閉じてから再試行してください。QR やコードは他の人に渡さないでください。";
+        description.textContent = "同じログインと互換な設定の席で共有します。別のトピック・作業フォルダーでもペアリングは共通です。初回移行は再ペアリングが必要です。席を停止しても共通接続は維持します。起動の設定や環境変数を変えて起動すると、ほかの席も開いたままの会話も無ければ、接続を作り直します。スマホで会話を開いたままでは、席を再開できない場合があります。会話を閉じてから再試行してください。QR やコードは他の人に渡さないでください。";
         refreshButtons();
       }
       error.textContent = reply.error ?? "";
