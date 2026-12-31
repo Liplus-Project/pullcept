@@ -57,41 +57,73 @@ test("a seat names the conversation it starts in and prints nothing, and a backg
   });
   try {
     assert.deepEqual(await run(url, SEAT, STARTED), SILENT);
-    assert.equal(received.length, 1);
-    const [post] = received;
-    assert.equal(post.url, "/hooks/claude-session/room/seat?private=query");
-    assert.equal(post.headers.authorization, "Bearer secret-token");
-    assert.equal(post.headers["x-pullcept-claude-launch"], "this-launch");
-    assert.deepEqual(post.body, { hook_event_name: "SessionStart", session_id: ID, source: "fork" });
+    // One, or two when a busy machine let the first run out of time (#828).
+    const sent = received.length;
+    assert.ok(sent === 1 || sent === 2, `${sent} posts`);
+    for (const post of received) {
+      assert.equal(post.url, "/hooks/claude-session/room/seat?private=query");
+      assert.equal(post.headers.authorization, "Bearer secret-token");
+      assert.equal(post.headers["x-pullcept-claude-launch"], "this-launch");
+      assert.deepEqual(post.body, { hook_event_name: "SessionStart", session_id: ID, source: "fork" });
+    }
 
     for (const env of [
       { ...SEAT, CLAUDE_JOB_DIR: "/home/jobs/1" },
       { ...SEAT, PULLCEPT_CLAUDE_LAUNCH: "" },
       { ...SEAT, PULLCEPT_ROOM_TOKEN: "" },
     ]) assert.deepEqual(await run(url, env, STARTED), SILENT);
-    assert.equal(received.length, 1);
+    assert.equal(received.length, sent);
   } finally {
     await close();
   }
 });
 
-test("an answer that is not a success leaves its number", { timeout: 60_000 }, async () => {
+test("an answer that is not a success leaves its number and is not asked for again", { timeout: 60_000 }, async () => {
+  let requests = 0;
   const { url, close } = await listen((request, response) => {
+    requests += 1;
     request.resume().on("end", () => response.writeHead(409).end("private answer"));
   });
   try {
     assert.deepEqual(await run(url, SEAT, STARTED), failed("the app answered 409"));
+    assert.equal(requests, 1);
   } finally {
     await close();
   }
 });
 
-test("an app that does not answer in time leaves that the time ran out", { timeout: 60_000 }, async () => {
-  const { url, close } = await listen((request) => request.resume());
+test("an app that does not answer in time is told once more, and only then is it said that the time ran out", { timeout: 60_000 }, async () => {
+  let requests = 0;
+  const { url, close } = await listen((request) => {
+    requests += 1;
+    request.resume();
+  });
   try {
     assert.deepEqual(await run(url, SEAT, STARTED), failed("timed out"));
+    assert.equal(requests, 2);
   } finally {
     await close();
+  }
+});
+
+test("a notice that ran out of time once is sent again whole, and only the last result counts", { timeout: 60_000 }, async () => {
+  for (const [status, result] of [[200, SILENT], [409, failed("the app answered 409")]]) {
+    const bodies = [];
+    const { url, close } = await listen((request, response) => {
+      let raw = "";
+      request.on("data", (chunk) => (raw += chunk));
+      request.on("end", () => {
+        bodies.push(JSON.parse(raw));
+        if (bodies.length > 1) response.writeHead(status).end("{}");
+      });
+    });
+    try {
+      assert.deepEqual(await run(url, SEAT, STARTED), result);
+      const body = { hook_event_name: "SessionStart", session_id: ID, source: "fork" };
+      assert.deepEqual(bodies, [body, body]);
+    } finally {
+      await close();
+    }
   }
 });
 
