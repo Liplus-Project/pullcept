@@ -129,7 +129,7 @@ GPL など縛りの強いものは入れない。採用した版ごとの名前�
 
 ## 設計キャンバス
 
-[Pullcept UI 設計](https://claude.ai/artifact/DzcKz75r1XnB2TbU5QAPAA) に二枚のアートボードを置く。左（`design/Main.dc.html`）は今の画面を描いたもので、色と寸法は `src/styles/base.css` のライトの実値を写す。右（`design/Vision.dc.html`）は初期の構想であり、基準ではない。実装の値を変えたら今の画面の絵も合わせる（`design/README.md`）。この UI は段階的に作り、機能と並行して改善する前提の暫定のものである。
+絵の正本は `design/` の元ファイルで、二枚のアートボードを置く。左（[`design/Main.dc.html`](https://github.com/Liplus-Project/pullcept/blob/main/design/Main.dc.html)）は今の画面を描いたもので、色と寸法は `src/styles/base.css` のライトの実値を写す。右（[`design/Vision.dc.html`](https://github.com/Liplus-Project/pullcept/blob/main/design/Vision.dc.html)）は初期の構想であり、基準ではない。実装の値を変えたら今の画面の絵も合わせる（[`design/README.md`](https://github.com/Liplus-Project/pullcept/blob/main/design/README.md)）。この UI は段階的に作り、機能と並行して改善する前提の暫定のものである。
 
 ## 機能と部品の対応
 
